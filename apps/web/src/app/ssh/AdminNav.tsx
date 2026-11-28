@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/ssh/emaily", label: "E-maily" },
   { href: "/ssh/zpravy", label: "Zprávy" },
   { href: "/ssh/chyby", label: "Chyby" },
+  { href: "/ssh/hodnoceni", label: "Hodnocení" },
   { href: "/ssh/ai", label: "AI" },
 ];
 

@@ -67,6 +67,13 @@ export default async function ManageInquiryPage({ searchParams }: PageProps<"/po
             {offers.length > 0 && <a href="#nabidky" className="btn-primary mt-3 w-full">Porovnat nabídky ({offers.length})</a>}
           </section>
           {q.status !== "pending" && <OfferCompare token={token} offers={offers} open={q.status === "open"} />}
+          {offers.some((o) => o.status === "accepted") && (
+            <section className="card mx-auto max-w-md p-5 text-center" aria-labelledby="hodnoceni-h">
+              <h2 id="hodnoceni-h" className="font-display text-[20px] font-extrabold">Jak jste byli spokojeni?</h2>
+              <p className="mt-1 text-[15px] text-muted">Po dokončení práce ohodnoťte firmu – pomůžete dalším zákazníkům vybrat.</p>
+              <Link href={`/hodnoceni?t=${token}`} className="btn-primary mt-4 w-full">Ohodnotit firmu</Link>
+            </section>
+          )}
           </>
         )}
       </div>

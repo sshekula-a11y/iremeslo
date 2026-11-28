@@ -4,11 +4,14 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { czk, formatDate } from "@/lib/format";
 import { decideOffer } from "./actions";
+import { RatingLine, REVIEW_VERIFIED_NOTE } from "@/components/Stars";
 
 export interface CustomerOffer {
   id: string; firm: string; ico: string | null; city: string | null; web: string | null; professions: string[] | null;
   price: string; vat_note: "with_vat" | "non_payer"; start_date: string | null; duration: string | null; message: string;
   valid_until: string; status: "sent" | "accepted" | "declined"; created_at: string; phone: string | null; email: string | null;
+  rating?: { avg: number | null; count: number };
+  reviews?: { rating: number; text: string | null; author: string; city: string | null; created_at: string; reply: string | null }[];
 }
 
 /** Porovnání nabídek pro zákazníka: vedle sebe (na telefonu pod sebou), od nejlevnější. */
@@ -73,6 +76,22 @@ export function OfferCompare({ token, offers, open }: { token: string; offers: C
                 <p className="font-semibold">{o.firm}</p>
                 <p className="text-[13px] text-muted">{[o.ico && `IČO ${o.ico} ✓ ARES`, o.city].filter(Boolean).join(" · ")}</p>
                 {o.professions && o.professions.length > 0 && <p className="text-[13px] text-muted">{o.professions.join(", ")}</p>}
+                <p className="mt-1"><RatingLine avg={o.rating?.avg ?? null} count={o.rating?.count ?? 0} /></p>
+                {o.reviews && o.reviews.length > 0 && (
+                  <details className="mt-1 text-[13px]">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent-ink sm:min-h-0">Co píšou zákazníci</summary>
+                    <ul className="mt-1 space-y-2">
+                      {o.reviews.map((r, i) => (
+                        <li key={i} className="rounded-lg bg-paper p-2">
+                          <p><span className="text-accent" aria-label={`${r.rating} z 5`}>{"★".repeat(r.rating)}</span> <span className="text-muted">{r.author}{r.city ? `, ${r.city}` : ""}</span></p>
+                          {r.text && <p className="mt-0.5">{r.text}</p>}
+                          {r.reply && <p className="mt-1 border-l-2 border-line pl-2 text-muted">Odpověď firmy: {r.reply}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-1 text-[12px] text-muted">{REVIEW_VERIFIED_NOTE}</p>
+                  </details>
+                )}
                 {o.web && <a href={/^https?:/.test(o.web) ? o.web : `https://${o.web}`} target="_blank" rel="noopener noreferrer nofollow" className="text-[13px] font-semibold text-accent-ink underline">Web firmy</a>}
               </div>
               <p className="mt-3 flex-1 whitespace-pre-line rounded-xl bg-paper p-3 text-[14px]">{o.message}</p>

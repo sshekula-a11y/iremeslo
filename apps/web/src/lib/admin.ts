@@ -37,6 +37,8 @@ export const ACTION_LABELS: Record<string, string> = {
   inquiry_hidden: "Skryta poptávka",
   profession_save: "Uložena profese",
   profession_delete: "Smazána profese",
+  review_hidden: "Skryto hodnocení",
+  review_published: "Zveřejněno hodnocení",
 };
 
 export const SUB_STATUS_LABELS: Record<string, string> = {

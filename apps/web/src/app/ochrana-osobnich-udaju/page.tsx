@@ -93,6 +93,19 @@ export default function PrivacyPage() {
           </p>
         </Part>
 
+        <Part id="hodnoceni" title="Hodnocení firem">
+          <p>
+            Pokud jste u poptávky vybrali nabídku firmy, můžete ji ohodnotit (hvězdičky a nepovinný text). Hodnocení zveřejníme u nabídek
+            této firmy spolu s obcí poptávky a se jménem ve tvaru „Jana D.“ – nebo jen „Zákazník“, pokud zobrazení jména nezvolíte.
+            Firma vidí hodnocení ve své aplikaci a může na něj odpovědět. Hodnocení je ověřené: napsat ho může jen zákazník, který
+            nabídku firmy přes iRemeslo.cz vybral (odkazem ze svého e-mailu).
+          </p>
+          <p>
+            Právním základem je váš souhlas (čl. 6 odst. 1 písm. a GDPR) daný odesláním hodnocení. Hodnocení uchováváme po dobu
+            provozu firmy na platformě; na požádání ho smažeme. Nevhodná hodnocení (urážky, osobní údaje, reklama) skrýváme.
+          </p>
+        </Part>
+
         <Part title="Jak dlouho údaje uchováváme">
           <p>
             Po dobu, kdy máte účet. Po jeho zrušení údaje smažeme nejpozději do 90 dnů, s výjimkou toho, co musíme uchovávat

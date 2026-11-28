@@ -233,3 +233,16 @@ export async function setErrorHandled(_: AdminState, form: FormData): Promise<Ad
   revalidatePath("/ssh/chyby");
   return { ok: true, message: "Uloženo." };
 }
+
+export async function setReviewStatus(_: AdminState, form: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const id = String(form.get("id") ?? "");
+  const status = String(form.get("status") ?? "");
+  if (!uuid.safeParse(id).success || !["published", "hidden"].includes(status)) return { error: "Neplatný požadavek." };
+  const r = reason.safeParse(form.get("reason"));
+  if (!r.success) return { error: r.error.issues[0]?.message };
+  const { error } = await supabase.rpc("admin_review_status", { p_id: id, p_status: status, p_reason: r.data });
+  if (error) return fail(error, "Nepodařilo se uložit.");
+  revalidatePath("/ssh/hodnoceni");
+  return { ok: true, message: status === "hidden" ? "Skryto." : "Zveřejněno." };
+}

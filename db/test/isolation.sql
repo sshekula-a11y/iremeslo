@@ -1128,5 +1128,51 @@ select t_eq(((admin_funnel() -> 'total' ->> 'offers')::int >= 2)::int, 1, 'trych
 select t_eq((jsonb_array_length(admin_funnel() -> 'weekly')), 12, 'trychtýř má 12 týdnů');
 reset role;
 
+-- ---------- ověřená hodnocení (035) ----------
+-- Olga vybrala nabídku firmy A (sekce 029, :'oinq', odkaz :'otok').
+select name as firm_a from companies where id = :'company_a' \gset
+set role anon;
+select t_text(review_form(:'otok') ->> 'firm', :'firm_a', 'formulář hodnocení zná vybranou firmu');
+select t_text(review_form(:'otok') ->> 'name_preview', 'Olga Z.', 'jméno se zobrazí zkráceně');
+select t_fails(format('select submit_review(%L, 6, null, true)', :'otok'), 'víc než 5 hvězdiček nejde');
+select t_eq((submit_review(:'otok', 5, 'Rychlé a čisté, doporučuji.', true) ->> 'updated')::boolean::int, 0, 'zákazník ohodnotí firmu');
+select t_eq((submit_review(:'otok', 4, 'Rychlé a čisté.', false) ->> 'updated')::boolean::int, 1, 'hodnocení jde upravit, ne zdvojit');
+select t_fails(format('select submit_review(%L, 5, null, true)', repeat('a', 64)), 'vymyšlený odkaz hodnotit nedovolí');
+select t_fails('select * from app.reviews', 'tabulka hodnocení není přímo čitelná');
+reset role;
+select t_eq((select count(*)::int from app.reviews where inquiry_id = :'oinq'), 1, 'k poptávce je jedno hodnocení');
+select t_text((select author from app.reviews where inquiry_id = :'oinq'), 'Zákazník', 'zákazník může hodnotit anonymně');
+-- firma B (odmítnutá nabídka) hodnotit nejde: poptávka bez vybrané nabídky
+insert into app.inquiries (status, confirmed_at, category, region, title, description, city, term, contact_name, contact_email, token_hash)
+values ('open', now(), 'malovani', 'praha', 'Bez výběru', 'Poptávka bez vybrané nabídky.', 'Praha', 'flexible', 'Ivan', 'ivan@example.cz', encode(extensions.digest('rev-tok-x', 'sha256'), 'hex'))
+returning id as rinq \gset
+set role anon;
+select t_fails($q$select submit_review('rev-tok-x', 5, null, true)$q$, 'bez vybrané nabídky hodnotit nejde');
+select t_eq(((inquiry_offers(:'otok') -> 0 -> 'rating' ->> 'count')::int), 1, 'u nabídky je vidět počet hodnocení');
+reset role;
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select reply_review(:'company_a', (select (my_reviews(:'company_a') -> 'items' -> 0 ->> 'id')::uuid), 'Děkujeme za důvěru!') \g /dev/null
+select t_text(my_reviews(:'company_a') -> 'items' -> 0 ->> 'reply', 'Děkujeme za důvěru!', 'firma odpoví na hodnocení');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select my_reviews(%L)', :'company_a'), 'cizí firma hodnocení neupravuje ani nevidí v aplikaci');
+reset role;
+select id as rev_id from app.reviews where inquiry_id = :'oinq' \gset
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000000ad');
+select admin_review_status(:'rev_id', 'hidden', 'test') \g /dev/null
+reset role;
+select t_eq((app.company_rating(:'company_a') ->> 'count')::int, 0, 'skryté hodnocení se nepočítá');
+-- výzva k hodnocení
+update app.reviews set status = 'published';
+delete from app.reviews where inquiry_id = :'oinq';
+update app.inquiry_offers set start_date = current_date + 7, decided_at = now() - interval '15 days', review_requested_at = null where inquiry_id = :'oinq' and status = 'accepted';
+select t_eq(app.process_review_requests(), 0, 'před zahájením prací výzva nepřijde');
+update app.inquiry_offers set start_date = current_date - 10 where inquiry_id = :'oinq' and status = 'accepted';
+delete from net._test_requests;
+select t_eq(app.process_review_requests(), 1, 'po 14 dnech přijde výzva k hodnocení');
+select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = 'olga@example.cz' and body ->> 'html' ~ '/hodnoceni\?t=[0-9a-f]{64}'), 1, 'výzva obsahuje odkaz na hodnocení');
+select t_eq(app.process_review_requests(), 0, 'výzva přijde jen jednou');
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'
