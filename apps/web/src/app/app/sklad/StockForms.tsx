@@ -62,7 +62,7 @@ function ItemFields({ p, item }: { p: string; item?: StockItem }) {
 export function AddStockForm() {
   const [state, action, pending] = useActionState<StockState, FormData>(addStockItem, {});
   return (
-    <form action={action} className="space-y-3" key={state.ok ? state.message : "f"}>
+    <form action={action} className="space-y-3">
       <ItemFields p="new" />
       <div>
         <label className="label" htmlFor="new-qty">Počáteční stav</label>
@@ -91,7 +91,7 @@ export function MoveForm({ item, jobs }: { item: StockItem; jobs: { id: string; 
   const [kind, setKind] = useState<"in" | "out" | "count">("out");
   const label = { in: "Přijmout", out: "Vydat", count: "Uložit stav" }[kind];
   return (
-    <form action={action} className="space-y-3" key={state.ok ? state.message : "m"}>
+    <form action={action} className="space-y-3">
       <input type="hidden" name="id" value={item.id} />
       <fieldset>
         <legend className="label">Pohyb</legend>

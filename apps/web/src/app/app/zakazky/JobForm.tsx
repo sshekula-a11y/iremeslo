@@ -8,7 +8,7 @@ import { parseInput, toInput } from "@/lib/money";
 import { saveJob } from "./actions";
 import { createQuote } from "../doklady/actions";
 import { safeSummary } from "./summary";
-import type { CatalogOption, ClientOption, EmployeeOption, ExpenseRow, JobDraft, LaborRow, MaterialRow, WorkRow } from "./types";
+import type { AssetOption, CatalogOption, ClientOption, EmployeeOption, ExpenseRow, JobDraft, LaborRow, MaterialRow, WorkRow } from "./types";
 
 let seq = 0;
 const key = () => `r${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -24,6 +24,7 @@ export function JobForm({
   clients,
   employees,
   catalog,
+  assets = [],
   markupPct,
   minMarginPct,
 }: {
@@ -31,6 +32,7 @@ export function JobForm({
   clients: ClientOption[];
   employees: EmployeeOption[];
   catalog: CatalogOption[];
+  assets?: AssetOption[];
   markupPct: string;
   minMarginPct: string;
 }) {
@@ -88,6 +90,11 @@ export function JobForm({
   function onWorkDescription(row: WorkRow, value: string) {
     const c = fromCatalog("work", value);
     updateRow("work", row.key, c ? { description: c.name, unit: c.unit, unitPrice: toInput(parseInput(c.salePrice)) } : { description: value });
+  }
+  /** Stroj nebo auto ze seznamu: doplní se sazba za km / hodinu / den (amortizace + provoz). */
+  function onExpenseDescription(row: ExpenseRow, value: string) {
+    const a = assets.find((x) => x.label === value.trim());
+    updateRow("expenses", row.key, a ? { description: a.label, unitPrice: a.rate } : { description: value });
   }
   function onMaterialDescription(row: MaterialRow, value: string) {
     const c = fromCatalog("material", value);
@@ -300,11 +307,12 @@ export function JobForm({
         </Section>}
 
         {/* Výdaje */}
-        {open.expenses && <Section title="Výdaje" hint="Doprava, plošina, ubytování, skládka, subdodavatel" total={summary ? formatCzk(summary.costs.expenses) : "—"}
+        {open.expenses && <Section title="Výdaje" hint={assets.length ? "Stroje a auta ze seznamu (množství = km / hodiny / dny), doprava, plošina, skládka…" : "Doprava, plošina, ubytování, skládka, subdodavatel"} total={summary ? formatCzk(summary.costs.expenses) : "—"}
           onAdd={() => addRow("expenses", emptyExpense())}>
           {d.expenses.map((x, i) => (
             <Row key={x.key} tools={rowTools("expenses", x.key, i, d.expenses.length)}>
-              <input className="field col-span-2 sm:col-span-6" aria-label="Popis výdaje" placeholder="Výdaj" value={x.description} onChange={(e) => updateRow("expenses", x.key, { description: e.target.value })} />
+              <input className="field col-span-2 sm:col-span-6" aria-label="Popis výdaje" placeholder={assets.length ? "Výdaj, nebo stroj či auto ze seznamu" : "Výdaj"}
+                list={assets.length ? "assets-list" : undefined} value={x.description} onChange={(e) => onExpenseDescription(x, e.target.value)} />
               <NumField label="Množství" value={x.qty} onChange={(v) => updateRow("expenses", x.key, { qty: v })} className="sm:col-span-3" />
               <NumField label="Kč/j" value={x.unitPrice} onChange={(v) => updateRow("expenses", x.key, { unitPrice: v })} className="sm:col-span-3" />
               <LineTotal value={lineTotal(parseInput(x.qty), parseInput(x.unitPrice))} note="náklad" />
@@ -420,6 +428,9 @@ export function JobForm({
         {message && <p className={`px-4 pb-2 text-[13px] font-medium kb:hidden ${message.ok ? "text-ok" : "text-warn"}`} role="status">{message.text}</p>}
       </div>
       <div className="h-20 lg:hidden" aria-hidden="true" />
+      <datalist id="assets-list">
+        {assets.map((a) => <option key={a.label} value={a.label}>{`${a.rate} Kč / ${a.unit}`}</option>)}
+      </datalist>
       <datalist id="catalog-work">
         {catalog.filter((c) => c.kind === "work").map((c) => <option key={c.name} value={c.name} />)}
       </datalist>

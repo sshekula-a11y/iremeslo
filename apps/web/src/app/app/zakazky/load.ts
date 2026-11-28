@@ -3,20 +3,22 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { toHundredths, toInput } from "@/lib/money";
 import type { ActiveCompany } from "@/lib/data";
-import type { CatalogOption, ClientOption, EmployeeOption, JobDraft } from "./types";
+import type { AssetOption, CatalogOption, ClientOption, EmployeeOption, JobDraft } from "./types";
+import { rateOf, type AssetRow } from "@/lib/assets";
 import type { JobStatus } from "@/lib/labels";
 
 const t = (v: string | number | null | undefined) => toInput(toHundredths(v));
 const tOpt = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : toInput(toHundredths(v)) || "0");
 
-export interface JobOptions { clients: ClientOption[]; employees: EmployeeOption[]; catalog: CatalogOption[] }
+export interface JobOptions { clients: ClientOption[]; employees: EmployeeOption[]; catalog: CatalogOption[]; assets: AssetOption[] }
 
 export async function loadOptions(companyId: string): Promise<JobOptions> {
   const supabase = await createClient();
-  const [{ data: clients }, { data: employees }, { data: catalog }] = await Promise.all([
+  const [{ data: clients }, { data: employees }, { data: catalog }, { data: assets }] = await Promise.all([
     supabase.from("clients").select("id, name").eq("company_id", companyId).order("name"),
     supabase.from("employees").select("id, name, rate_hour, rate_day").eq("company_id", companyId).eq("active", true).order("name"),
     supabase.from("catalog_items").select("kind, name, unit, purchase_price, sale_price").eq("company_id", companyId).eq("active", true).order("name"),
+    supabase.from("assets").select("*").eq("company_id", companyId).eq("active", true).order("name"),
   ]);
   return {
     clients: (clients ?? []).map((c) => ({ id: c.id, name: c.name })),
@@ -24,6 +26,9 @@ export async function loadOptions(companyId: string): Promise<JobOptions> {
     catalog: (catalog ?? []).map((c) => ({
       kind: c.kind as CatalogOption["kind"], name: c.name, unit: c.unit, purchasePrice: String(c.purchase_price), salePrice: String(c.sale_price),
     })),
+    assets: ((assets ?? []) as AssetRow[]).flatMap((a) => {
+      try { return [{ label: `${a.name} (${a.unit})`, unit: a.unit, rate: toInput(rateOf(a).total) }]; } catch { return []; }
+    }),
   };
 }
 

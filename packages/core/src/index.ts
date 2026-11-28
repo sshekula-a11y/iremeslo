@@ -9,3 +9,4 @@ export * from "./spayd.ts";
 export * from "./document.ts";
 export * from "./tax.ts";
 export * from "./receipt.ts";
+export * from "./asset.ts";

@@ -1246,5 +1246,19 @@ select t_eq(t_affected(format('delete from stock_items where id = %L', :'stk')),
 select t_eq((select count(*)::int from stock_movements where item_id = :'stk'), 0, 's položkou zmizí i její pohyby');
 reset role;
 
+-- ---------- stroje a auta (038) ----------
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+insert into assets (company_id, name, kind, unit, purchase_price, residual_value, lifetime_units, running_cost, annual_costs, units_per_year)
+values (:'company_a', 'Dodávka Transit', 'vehicle', 'km', 900000, 200000, 250000, 3.5, 36000, 40000) returning id as asset_id \gset
+select t_fails(format($q$insert into assets (company_id, name, unit, purchase_price, residual_value, lifetime_units) values (%L, 'X', 'km', 100, 200, 10)$q$, :'company_a'), 'zůstatková hodnota nesmí být vyšší než cena');
+select t_fails(format($q$insert into assets (company_id, name, unit, purchase_price, lifetime_units) values (%L, 'X', 'km', 100, 0)$q$, :'company_a'), 'životnost musí být kladná');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_eq((select count(*)::int from assets where id = :'asset_id'), 0, 'cizí firma stroje nevidí');
+select t_eq(t_affected(format('delete from assets where id = %L', :'asset_id')), 0, 'cizí firma stroj nesmaže');
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq(t_affected(format('delete from assets where id = %L', :'asset_id')), 1, 'stroj jde smazat');
+reset role;
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

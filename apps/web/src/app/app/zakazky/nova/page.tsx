@@ -44,7 +44,7 @@ async function draftFromOffer(company: ActiveCompany, offerId: string): Promise<
 
 export default async function NewJobPage({ searchParams }: PageProps<"/app/zakazky/nova">) {
   const company = await requireStaff();
-  const { clients, employees, catalog } = await loadOptions(company.id);
+  const { clients, employees, catalog, assets } = await loadOptions(company.id);
   const offer = (await searchParams).nabidka;
   const fromOffer = typeof offer === "string" ? await draftFromOffer(company, offer) : null;
   return (
@@ -55,7 +55,7 @@ export default async function NewJobPage({ searchParams }: PageProps<"/app/zakaz
           Předvyplněno z vybrané nabídky: zákazník, místo, termín a cena. Doplňte materiál a lidi – uvidíte náklady a zisk.
         </p>
       )}
-      <JobForm initial={fromOffer ?? emptyDraft(company)} clients={clients} employees={employees} catalog={catalog} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct} />
+      <JobForm initial={fromOffer ?? emptyDraft(company)} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct} />
     </>
   );
 }

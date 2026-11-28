@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Zakázka" };
 export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">) {
   const { id } = await params;
   const company = await requireStaff();
-  const [draft, { clients, employees, catalog }, documents] = await Promise.all([loadDraft(company.id, id), loadOptions(company.id), listJobDocuments(company.id, id)]);
+  const [draft, { clients, employees, catalog, assets }, documents] = await Promise.all([loadDraft(company.id, id), loadOptions(company.id), listJobDocuments(company.id, id)]);
   const today = todayInPrague();
   const invoiced = documents.some((d) => (d.type === "invoice" || d.type === "invoice_non_payer") && d.status !== "canceled");
 
@@ -56,7 +56,7 @@ export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">
         )}
       </section>
 
-      <JobForm key={draft.id} initial={draft} clients={clients} employees={employees} catalog={catalog} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct} />
+      <JobForm key={draft.id} initial={draft} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct} />
     </>
   );
 }
