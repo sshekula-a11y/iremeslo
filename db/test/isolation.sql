@@ -1174,5 +1174,57 @@ select t_eq(app.process_review_requests(), 1, 'po 14 dnech přijde výzva k hodn
 select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = 'olga@example.cz' and body ->> 'html' ~ '/hodnoceni\?t=[0-9a-f]{64}'), 1, 'výzva obsahuje odkaz na hodnocení');
 select t_eq(app.process_review_requests(), 0, 'výzva přijde jen jednou');
 
+-- ---------- zapomenuté heslo a pozvánky (036) ----------
+delete from net._test_requests;
+set role anon;
+select set_config('request.headers', '{"cf-connecting-ip":"192.0.2.77"}', false) \g /dev/null
+select t_eq(request_password_reset('nikdo-takovy@example.cz')::int, 1, 'neznámý e-mail: stejná odpověď jako u existujícího');
+select t_eq(request_password_reset('novy.remeslnik@example.cz')::int, 1, 'žádost o nové heslo');
+select set_config('request.headers', '', false) \g /dev/null
+reset role;
+select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = 'nikdo-takovy@example.cz'), 0, 'neznámému e-mailu nic neposíláme');
+select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = 'novy.remeslnik@example.cz' and body ->> 'subject' = 'Nové heslo k iRemeslo.cz'), 1, 'e-mail s odkazem na nové heslo');
+select substring((select body ->> 'html' from net._test_requests where body -> 'to' ->> 0 = 'novy.remeslnik@example.cz' limit 1) from '/prihlaseni/nove-heslo\?t=([0-9a-f]{64})') as reset_tok \gset
+set role anon;
+select t_eq((password_reset_info(:'reset_tok') ->> 'ok')::boolean::int, 1, 'odkaz na nové heslo platí');
+select t_fails(format('select reset_password(%L, %L)', :'reset_tok', 'kratke'), 'krátké nové heslo neprojde');
+select t_text(reset_password(:'reset_tok', 'NoveHeslo2026'), 'novy.remeslnik@example.cz', 'heslo se změní');
+select t_fails(format('select reset_password(%L, %L)', :'reset_tok', 'JesteJine2026'), 'odkaz nejde použít dvakrát');
+select t_fails(format('select reset_password(%L, %L)', repeat('b', 64), 'JesteJine2026'), 'vymyšlený odkaz heslo nezmění');
+reset role;
+select t_eq((select count(*)::int from auth.users where email = 'novy.remeslnik@example.cz' and encrypted_password = extensions.crypt('NoveHeslo2026', encrypted_password)), 1, 'nové heslo platí');
+
+-- pozvánky
+update subscriptions set plan_id = 'bez_limitu' where company_id = :'company_a';
+insert into employees (company_id, name) values (:'company_a', 'Nový Pracovník') returning id as inv_emp \gset
+delete from net._test_requests;
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select invite_member(%L, %L, %L)', :'company_a', 'novy.remeslnik@example.cz', 'worker'), 'cizí firma zvát nemůže');
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_fails(format('select invite_member(%L, %L, %L)', :'company_a', 'neni-email', 'worker'), 'pozvánka na neplatný e-mail neprojde');
+select t_eq((invite_member(:'company_a', 'Novy.Remeslnik@example.cz', 'worker', :'inv_emp') ->> 'ok')::boolean::int, 1, 'majitel pozve člověka e-mailem');
+select t_eq(jsonb_array_length(company_invitations(:'company_a')), 1, 'majitel vidí čekající pozvánku');
+reset role;
+select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = 'novy.remeslnik@example.cz' and body ->> 'subject' like '% vás zve do aplikace iRemeslo.cz'), 1, 'pozvánka přijde e-mailem');
+select substring((select body ->> 'html' from net._test_requests where body -> 'to' ->> 0 = 'novy.remeslnik@example.cz' limit 1) from '/pozvanka\?t=([0-9a-f]{64})') as inv_tok \gset
+set role anon;
+select t_text(invitation_info(:'inv_tok') ->> 'email', 'novy.remeslnik@example.cz', 'stránka pozvánky zná e-mail');
+reset role;
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select accept_invitation(%L)', :'inv_tok'), 'pozvánku nepřijme jiný e-mail');
+select t_login(:'new_user');
+select t_eq((accept_invitation(:'inv_tok') = :'company_a'::uuid)::int, 1, 'pozvaný pozvánku přijme');
+reset role;
+select t_text((select role from memberships where company_id = :'company_a' and user_id = :'new_user'), 'worker', 'pozvaný je pracovník firmy');
+select t_eq((select count(*)::int from employees where id = :'inv_emp' and user_id = :'new_user'), 1, 'přihlášení se propojí s kartou zaměstnance');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_fails(format('select invite_member(%L, %L, %L)', :'company_a', 'novy.remeslnik@example.cz', 'worker'), 'člena firmy nejde pozvat znovu');
+reset role;
+delete from memberships where company_id = :'company_a' and user_id = :'new_user';
+update employees set user_id = null where id = :'inv_emp';
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

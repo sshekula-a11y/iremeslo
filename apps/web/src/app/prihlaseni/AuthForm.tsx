@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { completeSignUp, signIn, type AuthState } from "./actions";
 
@@ -14,10 +15,12 @@ function signupError(message: string): string {
   return "Registrace se nezdařila. Zkuste to prosím znovu.";
 }
 
-export function AuthForm({ initialMode, next, linkFailed, confirmed }: { initialMode: "login" | "register"; next: string; linkFailed?: boolean; confirmed?: boolean }) {
+export function AuthForm({ initialMode, next, linkFailed, confirmed, initialEmail = "", passwordChanged }: {
+  initialMode: "login" | "register"; next: string; linkFailed?: boolean; confirmed?: boolean; initialEmail?: string; passwordChanged?: boolean;
+}) {
   const [mode, setMode] = useState(initialMode);
   // E-mail zůstane vyplněný i po chybě a po přepnutí na registraci.
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [loginState, loginAction, loginPending] = useActionState<AuthState, FormData>(signIn, {});
   const [regState, regAction, regPending] = useActionState<AuthState, FormData>(completeSignUp, {});
   const [regError, setRegError] = useState<string | null>(null);
@@ -51,6 +54,9 @@ export function AuthForm({ initialMode, next, linkFailed, confirmed }: { initial
       <p className="mb-4 rounded-xl bg-ok-soft px-3 py-2.5 text-[14px] text-ok" role="status">
         E-mail je potvrzený. Přihlaste se a pokračujte zadáním IČO.
       </p>
+    )}
+    {passwordChanged && (
+      <p className="mb-4 rounded-xl bg-ok-soft px-3 py-2.5 text-[14px] text-ok" role="status">Heslo je změněné. Přihlaste se novým heslem.</p>
     )}
     {linkFailed && (
       <p className="mb-4 rounded-xl bg-warn-soft px-3 py-2.5 text-[14px] text-warn">
@@ -109,6 +115,10 @@ export function AuthForm({ initialMode, next, linkFailed, confirmed }: { initial
             </button>
           </div>
           {mode === "register" && <p className="mt-1 text-[13px] text-muted">Alespoň 8 znaků.</p>}
+          {mode === "login" && (
+            <Link href={`/prihlaseni/zapomenute-heslo${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+              className="mt-1 inline-flex min-h-11 items-center text-[14px] font-semibold text-accent-ink hover:underline sm:min-h-0">Zapomněli jste heslo?</Link>
+          )}
         </div>
         {mode === "register" && (
           <label className="flex items-start gap-2.5 text-[14px] text-muted">

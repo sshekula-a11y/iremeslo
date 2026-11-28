@@ -32,3 +32,39 @@ export async function addEmployee(form: FormData) {
   if (error) throw new Error("Nepodařilo se uložit.");
   revalidatePath("/app/zamestnanci");
 }
+
+export type InviteState = { ok?: boolean; error?: string; message?: string };
+
+/** Pozvánka e-mailem (jen majitel); volitelně k existující kartě zaměstnance. */
+export async function inviteMember(_: InviteState, form: FormData): Promise<InviteState> {
+  const company = await requireStaff();
+  if (company.role !== "owner") return { error: "Zvát může jen majitel firmy." };
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const role = String(form.get("role") ?? "worker");
+  const employee = String(form.get("employee") ?? "");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Zadejte platný e-mail." };
+  if (!["worker", "office"].includes(role)) return { error: "Vyberte roli." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("invite_member", {
+    p_company: company.id, p_email: email, p_role: role, p_employee: /^[0-9a-f-]{36}$/.test(employee) ? employee : null,
+  });
+  if (error) {
+    const m = error.message;
+    if (m.includes("už do firmy patří")) return { error: "Tento e-mail už do firmy patří." };
+    if (m.includes("tarif dovoluje")) return { error: `Tarif nedovoluje dalšího uživatele (${m.replace(/\D+/g, "")} max.). Přejděte na tarif Bez limitu.` };
+    if (m.includes("příliš mnoho")) return { error: "Dnes už jste poslali hodně pozvánek, zkuste to zítra." };
+    return { error: "Pozvánku se nepodařilo odeslat." };
+  }
+  revalidatePath("/app/zamestnanci");
+  const sent = (data as { email_sent?: boolean } | null)?.email_sent;
+  return { ok: true, message: sent === false ? "Pozvánka je založená, ale e-mail se nepodařilo odeslat." : `Pozvánka odešla na ${email}.` };
+}
+
+export async function cancelInvite(form: FormData) {
+  const company = await requireStaff();
+  const id = String(form.get("id") ?? "");
+  if (company.role !== "owner" || !/^[0-9a-f-]{36}$/.test(id)) return;
+  const supabase = await createClient();
+  await supabase.rpc("cancel_invitation", { p_company: company.id, p_id: id });
+  revalidatePath("/app/zamestnanci");
+}

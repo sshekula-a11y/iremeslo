@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { czk } from "@/lib/format";
-import { addEmployee } from "./actions";
+import { formatDate } from "@/lib/format";
+import { addEmployee, cancelInvite } from "./actions";
+import { InviteForm } from "./InviteForm";
 
 export const metadata: Metadata = { title: "Zaměstnanci" };
 
@@ -11,9 +13,12 @@ export default async function EmployeesPage() {
   const supabase = await createClient();
   const { data: employees } = await supabase
     .from("employees")
-    .select("id, name, phone, rate_hour, rate_day, active")
+    .select("id, name, phone, rate_hour, rate_day, active, user_id")
     .eq("company_id", company.id)
     .order("name");
+  const isOwner = company.role === "owner";
+  const { data: inv } = isOwner ? await supabase.rpc("company_invitations", { p_company: company.id }) : { data: null };
+  const invitations = (inv ?? []) as { id: string; email: string; role: string; employee_id: string | null; employee: string | null; expires_at: string; expired: boolean }[];
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
@@ -31,6 +36,16 @@ export default async function EmployeesPage() {
                 <p className="num text-[14px] text-muted">
                   {czk(e.rate_hour)} / hod · {czk(e.rate_day)} / den
                 </p>
+                {e.user_id ? (
+                  <p className="w-full text-[13px] font-semibold text-ok">✓ Má přístup do aplikace</p>
+                ) : isOwner && (
+                  <details className="w-full">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-[14px] font-semibold text-accent-ink sm:min-h-0">
+                      {invitations.some((i) => i.employee_id === e.id && !i.expired) ? "Pozvánka odeslána – poslat znovu" : "Pozvat do aplikace"}
+                    </summary>
+                    <InviteForm employeeId={e.id} compact />
+                  </details>
+                )}
               </div>
             ))
           ) : (
@@ -38,7 +53,35 @@ export default async function EmployeesPage() {
           )}
         </div>
       </section>
-      <aside>
+      <aside className="space-y-5">
+        {isOwner && invitations.length > 0 && (
+          <section className="card p-4" aria-labelledby="pozvanky">
+            <h2 id="pozvanky" className="font-display text-[17px] font-bold">Odeslané pozvánky</h2>
+            <ul className="mt-2 divide-y divide-line">
+              {invitations.map((i) => (
+                <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[14px]">
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{i.email}</span>
+                    <span className="block text-[13px] text-muted">
+                      {i.employee ? `${i.employee} · ` : ""}{i.role === "worker" ? "pracovník" : "kancelář"} · {i.expired ? "vypršela" : `platí do ${formatDate(i.expires_at.slice(0, 10))}`}
+                    </span>
+                  </span>
+                  <form action={cancelInvite}>
+                    <input type="hidden" name="id" value={i.id} />
+                    <button className="min-h-11 text-[13px] text-muted underline hover:text-warn sm:min-h-0">Zrušit</button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {isOwner && (
+          <section className="card p-4" aria-labelledby="pozvat">
+            <h2 id="pozvat" className="font-display text-[17px] font-bold">Pozvat kolegu do aplikace</h2>
+            <p className="mb-3 mt-1 text-[13px] text-muted">Třeba kancelář nebo účetní. Pracovníka pozvete přímo u jeho karty vlevo – pak uvidí své zakázky.</p>
+            <InviteForm />
+          </section>
+        )}
         <form action={addEmployee} className="card space-y-3 p-4">
           <h2 className="font-display text-[17px] font-bold">Přidat zaměstnance</h2>
           <div>

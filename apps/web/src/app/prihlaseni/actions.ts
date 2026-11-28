@@ -42,6 +42,9 @@ export async function completeSignUp(_prev: AuthState, form: FormData): Promise<
   await supabase.auth.updateUser({ data: { terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() } });
   // Gratulace a další kroky jsou na stránce zadání IČO.
   // Řemeslník, který přišel z poptávky, se po zadání IČO vrátí zpět k ní.
+  // Pozvaný zaměstnanec firmu nezakládá – vrátí se k pozvánce a připojí se k firmě.
+  const invite = safeNext(form.get("next"), "");
+  if (/^\/pozvanka\?t=[0-9a-f]{40,64}$/.test(invite)) redirect(invite);
   const back = inquiryReturn(form.get("next"));
   redirect(back ? `/registrace-firmy?vitejte=1&next=${encodeURIComponent(back)}` : "/registrace-firmy?vitejte=1");
 }

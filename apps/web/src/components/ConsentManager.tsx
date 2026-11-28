@@ -34,6 +34,8 @@ export function ConsentManager() {
 
   return (
     <>
+      {/* Volné místo pod obsahem, aby lišta nezakryla tlačítka na konci krátkých stránek (jde k nim doscrollovat). */}
+      {!decided && !settingsOpen && <div aria-hidden="true" className="h-44 sm:h-24" />}
       {!decided && !settingsOpen && (
         <div role="region" aria-label="Souhlas s cookies"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink/95 pb-[env(safe-area-inset-bottom)] text-white backdrop-blur">
