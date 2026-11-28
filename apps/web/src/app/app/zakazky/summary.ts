@@ -1,4 +1,4 @@
-import { summarizeJob, type Job } from "@iremeslo/core";
+import { summarizeJob, type Job, type JobSummary } from "@iremeslo/core";
 import { parseInput } from "@/lib/money";
 import type { JobDraft } from "./types";
 
@@ -6,7 +6,7 @@ import type { JobDraft } from "./types";
 export function draftToJob(d: JobDraft, minMarginPct: string): Job {
   const opt = (s: string) => (s.trim() === "" ? null : parseInput(s));
   return {
-    work: d.work.map((w) => ({ description: w.description, qty: parseInput(w.qty), unit: w.unit, unitPrice: parseInput(w.unitPrice) })),
+    work: d.work.map((w) => ({ description: w.description, qty: parseInput(w.qty), qtyActual: opt(w.qtyActual ?? ""), unit: w.unit, unitPrice: parseInput(w.unitPrice), extra: !!w.extra })),
     materials: d.materials.map((m) => ({
       description: m.description,
       qtyPlanned: parseInput(m.qty),
@@ -15,6 +15,7 @@ export function draftToJob(d: JobDraft, minMarginPct: string): Job {
       purchasePrice: parseInput(m.purchasePrice),
       salePrice: parseInput(m.salePrice),
       billable: m.billable,
+      extra: !!m.extra,
     })),
     labor: d.labor.map((l) => ({
       name: l.employeeId,
@@ -23,12 +24,14 @@ export function draftToJob(d: JobDraft, minMarginPct: string): Job {
       qtyActual: opt(l.qtyActual),
       unit: l.unit,
       rate: parseInput(l.rate),
+      extra: !!l.extra,
     })),
     expenses: d.expenses.map((e) => ({
       description: e.description,
       qtyPlanned: parseInput(e.qty),
       qtyActual: opt(e.qtyActual),
       unitPrice: parseInput(e.unitPrice),
+      extra: !!e.extra,
     })),
     discount:
       d.discountKind === "percent"
@@ -42,10 +45,12 @@ export function draftToJob(d: JobDraft, minMarginPct: string): Job {
   };
 }
 
-export function safeSummary(d: JobDraft, minMarginPct: string) {
+/** Plán (původní kalkulace) i skutečnost (zapsaná množství + vícepráce = faktura). */
+export function safeSummary(d: JobDraft, minMarginPct: string): { summary: JobSummary | null; actual: JobSummary | null; error: string | null } {
   try {
-    return { summary: summarizeJob(draftToJob(d, minMarginPct)), error: null as string | null };
+    const job = draftToJob(d, minMarginPct);
+    return { summary: summarizeJob(job, "plan"), actual: summarizeJob(job, "actual"), error: null };
   } catch (e) {
-    return { summary: null, error: e instanceof Error ? e.message : "Chyba výpočtu" };
+    return { summary: null, actual: null, error: e instanceof Error ? e.message : "Chyba výpočtu" };
   }
 }

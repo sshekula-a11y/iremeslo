@@ -8,9 +8,13 @@ export type Unit = string;
 export interface WorkItem {
   description: string;
   qty: Qty;
+  /** skutečně provedené množství (např. naměřené m²); null = jako v plánu. Fakturuje se skutečnost. */
+  qtyActual?: Qty | null;
   unit: Unit;
   /** cena za jednotku bez DPH */
   unitPrice: Money;
+  /** vícepráce: není v původním plánu ani nabídce, ve skutečnosti a na faktuře ano */
+  extra?: boolean;
 }
 
 export interface MaterialItem {
@@ -25,6 +29,8 @@ export interface MaterialItem {
   salePrice: Money;
   /** false = materiál je zahrnutý v ceně práce, je to jen náklad */
   billable: boolean;
+  /** navíc oproti plánu (dodatečný materiál / vícepráce): jen ve skutečnosti a na faktuře */
+  extra?: boolean;
 }
 
 export interface LaborItem {
@@ -35,6 +41,8 @@ export interface LaborItem {
   unit: "hod" | "den";
   /** nákladová sazba za hodinu nebo den */
   rate: Money;
+  /** dodatečný náklad mimo plán */
+  extra?: boolean;
 }
 
 export interface ExpenseItem {
@@ -42,6 +50,8 @@ export interface ExpenseItem {
   qtyPlanned: Qty;
   qtyActual?: Qty | null;
   unitPrice: Money;
+  /** dodatečný náklad mimo plán */
+  extra?: boolean;
 }
 
 export type Discount =
@@ -68,8 +78,10 @@ export interface JobSummary {
   revenue: { work: Money; materials: Money; subtotal: Money; discount: Money; net: Money };
   /** výdělek = cena bez DPH − náklady */
   profit: Money;
-  /** marže v basis points (3918 = 39,18 %); null, když je cena nulová */
+  /** marže = výdělek ÷ cena bez DPH, v basis points (3918 = 39,18 %); null, když je cena nulová */
   marginBp: BasisPoints | null;
+  /** přirážka = výdělek ÷ náklady (není to marže!); null, když jsou náklady nulové */
+  markupBp: BasisPoints | null;
   lowMargin: boolean;
   vatRate: VatRate;
   vat: Money;
@@ -102,34 +114,45 @@ export function discountAmount(subtotal: Money, discount: Discount | null | unde
   return discount.amount;
 }
 
-/** Souhrn zakázky podle vzorců ze zadání (všechno bez DPH, DPH až na konci). */
+/** Účtované množství práce: skutečnost, pokud je zapsaná (jen ve scénáři „actual“). */
+export function workQty(w: WorkItem, scenario: Scenario): Qty {
+  return scenario === "actual" && w.qtyActual !== null && w.qtyActual !== undefined ? w.qtyActual : w.qty;
+}
+
+/** Účtované množství materiálu: v plánu plánované, ve skutečnosti skutečná spotřeba (pokud je zapsaná). */
+export function materialBilledQty(m: MaterialItem, scenario: Scenario): Qty {
+  return scenario === "actual" || m.extra ? (m.qtyActual ?? m.qtyPlanned) : m.qtyPlanned;
+}
+
+/**
+ * Souhrn zakázky podle vzorců ze zadání (všechno bez DPH, DPH až na konci).
+ * plan = původní kalkulace bez víceprací a dodatečných nákladů; actual = skutečnost včetně nich (= faktura).
+ */
 export function summarizeJob(job: Job, scenario: Scenario = "plan"): JobSummary {
   let missing = 0;
+  const inScenario = (x: { extra?: boolean }) => scenario === "actual" || !x.extra;
+  /** dodatečné řádky nemají plán – jejich skutečnost je zadané množství, nechybí nic */
+  const costQty = (x: { qtyPlanned: Qty; qtyActual?: Qty | null; extra?: boolean }) => {
+    if (x.extra) return x.qtyActual ?? x.qtyPlanned;
+    const r = pickQty(x.qtyPlanned, x.qtyActual, scenario);
+    if (r.missing) missing++;
+    return r.qty;
+  };
 
-  const work = job.work.reduce((s, w) => s + lineTotal(w.qty, w.unitPrice), 0);
+  const work = job.work.filter(inScenario).reduce((s, w) => s + lineTotal(workQty(w, scenario), w.unitPrice), 0);
 
   let materialCost = 0;
   let materialSale = 0;
-  for (const m of job.materials) {
-    const { qty, missing: miss } = pickQty(m.qtyPlanned, m.qtyActual, scenario);
-    if (miss) missing++;
-    materialCost += lineTotal(qty, m.purchasePrice);
-    if (m.billable) materialSale += lineTotal(qty, m.salePrice);
+  for (const m of job.materials.filter(inScenario)) {
+    materialCost += lineTotal(costQty(m), m.purchasePrice);
+    if (m.billable) materialSale += lineTotal(materialBilledQty(m, scenario), m.salePrice);
   }
 
   let labor = 0;
-  for (const l of job.labor) {
-    const { qty, missing: miss } = pickQty(l.qtyPlanned, l.qtyActual, scenario);
-    if (miss) missing++;
-    labor += lineTotal(qty, l.rate);
-  }
+  for (const l of job.labor.filter(inScenario)) labor += lineTotal(costQty(l), l.rate);
 
   let expenses = 0;
-  for (const e of job.expenses) {
-    const { qty, missing: miss } = pickQty(e.qtyPlanned, e.qtyActual, scenario);
-    if (miss) missing++;
-    expenses += lineTotal(qty, e.unitPrice);
-  }
+  for (const e of job.expenses.filter(inScenario)) expenses += lineTotal(costQty(e), e.unitPrice);
 
   const subtotal = work + materialSale;
   const discount = discountAmount(subtotal, job.discount);
@@ -147,6 +170,7 @@ export function summarizeJob(job: Job, scenario: Scenario = "plan"): JobSummary 
     revenue: { work, materials: materialSale, subtotal, discount, net },
     profit,
     marginBp,
+    markupBp: costsTotal === 0 ? null : mulDivRound(profit, 10_000, costsTotal),
     lowMargin: marginBp !== null && marginBp < minMargin,
     vatRate: rate,
     vat,
@@ -168,7 +192,9 @@ export function planVsActual(job: Job) {
       labor: actual.costs.labor - plan.costs.labor,
       expenses: actual.costs.expenses - plan.costs.expenses,
       net: actual.revenue.net - plan.revenue.net,
+      work: actual.revenue.work - plan.revenue.work,
       profit: actual.profit - plan.profit,
+      marginBp: actual.marginBp !== null && plan.marginBp !== null ? actual.marginBp - plan.marginBp : null,
     },
   };
 }

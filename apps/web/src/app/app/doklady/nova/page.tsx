@@ -122,8 +122,8 @@ async function ContractPage({ company, jobId, today }: { company: ActiveCompany;
 
   const summary = summarizeJob(draftToJob(draft, company.minMarginPct));
   const lines = [
-    ...draft.work.filter((w) => w.description.trim()).map((w) => `– ${w.description.trim()}${w.qty ? ` – ${w.qty} ${w.unit}` : ""}`),
-    ...draft.materials.filter((m) => m.description.trim() && m.billable).map((m) => `– ${m.description.trim()}${m.qty ? ` – ${m.qty} ${m.unit}` : ""}`),
+    ...draft.work.filter((w) => w.description.trim() && !w.extra).map((w) => `– ${w.description.trim()}${w.qty ? ` – ${w.qty} ${w.unit}` : ""}`),
+    ...draft.materials.filter((m) => m.description.trim() && m.billable && !m.extra).map((m) => `– ${m.description.trim()}${m.qty ? ` – ${m.qty} ${m.unit}` : ""}`),
   ];
   const canEdit = company.role === "owner";
 

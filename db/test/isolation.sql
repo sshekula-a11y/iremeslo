@@ -1385,5 +1385,23 @@ select t_fails('select count(*) from app.barcode_names', 'sdílené názvy nejdo
 reset role;
 delete from stock_items where company_id = :'company_a' and code in ('8594000123453', 'SR-12');
 
+-- ---------- skutečnost a vícepráce u zakázky (044) ----------
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select save_job(:'company_a', jsonb_build_object('title', 'Skutečnost test', 'vat_mode', 'standard', 'vat_rate', 21,
+  'work', jsonb_build_array(jsonb_build_object('description', 'Výmalba', 'qty', 100, 'qty_actual', 110, 'unit', 'm²', 'unit_price', 100),
+                            jsonb_build_object('description', 'Oprava omítky', 'qty', 5, 'unit', 'm²', 'unit_price', 300, 'extra', true)),
+  'materials', jsonb_build_array(jsonb_build_object('description', 'Sádra', 'qty_planned', 2, 'unit', 'bal.', 'purchase_price', 100, 'sale_price', 150, 'billable', true, 'extra', true)),
+  'expenses', jsonb_build_array(jsonb_build_object('description', 'Lešení navíc', 'qty_planned', 1, 'unit_price', 1200, 'extra', true)))) as act_job \gset
+select t_eq((select count(*)::int from job_work_items where job_id = :'act_job' and qty_actual = 110 and not extra), 1, 'uloží se skutečně provedené množství práce');
+select t_eq((select count(*)::int from job_work_items where job_id = :'act_job' and extra), 1, 'uloží se vícepráce');
+select t_eq((select count(*)::int from job_materials where job_id = :'act_job' and extra), 1, 'uloží se dodatečný materiál');
+select t_eq((select count(*)::int from job_expenses where job_id = :'act_job' and extra), 1, 'uloží se dodatečný náklad');
+select save_job(:'company_a', jsonb_build_object('id', :'act_job', 'title', 'Skutečnost test', 'vat_mode', 'standard', 'vat_rate', 21,
+  'work', jsonb_build_array(jsonb_build_object('description', 'Výmalba', 'qty', 100, 'unit', 'm²', 'unit_price', 100)))) \g /dev/null
+select t_eq((select count(*)::int from job_work_items where job_id = :'act_job' and qty_actual is null and not extra), 1, 'starý formát bez nových polí funguje (zpětná kompatibilita)');
+reset role;
+delete from jobs where id = :'act_job';
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

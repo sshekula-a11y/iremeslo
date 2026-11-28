@@ -47,7 +47,7 @@ export function emptyDraft(company: ActiveCompany): JobDraft {
     discountKind: "",
     discountValue: "",
     note: "",
-    work: [{ key: "w0", description: "", qty: "", unit: "m²", unitPrice: "" }],
+    work: [{ key: "w0", description: "", qty: "", qtyActual: "", unit: "m²", unitPrice: "" }],
     materials: [],
     labor: [],
     expenses: [],
@@ -60,10 +60,10 @@ export async function loadDraft(companyId: string, jobId: string): Promise<JobDr
     .from("jobs")
     .select(
       "id, number, title, status, client_id, site_address, date_from, date_to, vat_mode, vat_rate, discount_kind, discount_value, note," +
-        "job_work_items(id, position, description, qty, unit, unit_price)," +
-        "job_materials(id, position, description, qty_planned, qty_actual, unit, purchase_price, sale_price, billable)," +
-        "job_labor(id, position, employee_id, qty_planned, qty_actual, unit, rate)," +
-        "job_expenses(id, position, description, qty_planned, qty_actual, unit_price)",
+        "job_work_items(id, position, description, qty, qty_actual, unit, unit_price, extra)," +
+        "job_materials(id, position, description, qty_planned, qty_actual, unit, purchase_price, sale_price, billable, extra)," +
+        "job_labor(id, position, employee_id, qty_planned, qty_actual, unit, rate, extra)," +
+        "job_expenses(id, position, description, qty_planned, qty_actual, unit_price, extra)",
     )
     .eq("company_id", companyId)
     .eq("id", jobId)
@@ -89,16 +89,20 @@ export async function loadDraft(companyId: string, jobId: string): Promise<JobDr
     discountKind: job.discount_kind ?? "",
     discountValue: job.discount_value === null ? "" : t(job.discount_value),
     note: job.note ?? "",
-    work: [...job.job_work_items].sort(byPos).map((w: any) => ({ key: w.id, description: w.description, qty: t(w.qty), unit: w.unit, unitPrice: t(w.unit_price) })),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    work: [...job.job_work_items].sort(byPos).map((w: any) => ({ key: w.id, description: w.description, qty: t(w.qty), qtyActual: tOpt(w.qty_actual), unit: w.unit, unitPrice: t(w.unit_price), extra: !!w.extra })),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     materials: [...job.job_materials].sort(byPos).map((m: any) => ({
       key: m.id, description: m.description, qty: t(m.qty_planned), qtyActual: tOpt(m.qty_actual), unit: m.unit,
-      purchasePrice: t(m.purchase_price), salePrice: t(m.sale_price), billable: m.billable,
+      purchasePrice: t(m.purchase_price), salePrice: t(m.sale_price), billable: m.billable, extra: !!m.extra,
     })),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     labor: [...job.job_labor].sort(byPos).map((l: any) => ({
-      key: l.id, employeeId: l.employee_id, qty: t(l.qty_planned), qtyActual: tOpt(l.qty_actual), unit: l.unit, rate: t(l.rate),
+      key: l.id, employeeId: l.employee_id, qty: t(l.qty_planned), qtyActual: tOpt(l.qty_actual), unit: l.unit, rate: t(l.rate), extra: !!l.extra,
     })),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expenses: [...job.job_expenses].sort(byPos).map((e: any) => ({
-      key: e.id, description: e.description, qty: t(e.qty_planned), qtyActual: tOpt(e.qty_actual), unitPrice: t(e.unit_price),
+      key: e.id, description: e.description, qty: t(e.qty_planned), qtyActual: tOpt(e.qty_actual), unitPrice: t(e.unit_price), extra: !!e.extra,
     })),
   };
 }

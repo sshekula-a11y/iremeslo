@@ -31,10 +31,10 @@ export async function loadJobProfits(company: ActiveCompany, from: string, to: s
     .from("jobs")
     .select(
       "id, number, title, status, date_from, date_to, created_at, vat_mode, vat_rate, discount_kind, discount_value, clients(name)," +
-        "job_work_items(qty, unit, unit_price)," +
-        "job_materials(qty_planned, qty_actual, unit, purchase_price, sale_price, billable)," +
-        "job_labor(qty_planned, qty_actual, unit, rate)," +
-        "job_expenses(qty_planned, qty_actual, unit_price)",
+        "job_work_items(qty, qty_actual, unit, unit_price, extra)," +
+        "job_materials(qty_planned, qty_actual, unit, purchase_price, sale_price, billable, extra)," +
+        "job_labor(qty_planned, qty_actual, unit, rate, extra)," +
+        "job_expenses(qty_planned, qty_actual, unit_price, extra)",
     )
     .eq("company_id", company.id)
     .in("status", COUNTED)
@@ -48,14 +48,14 @@ export async function loadJobProfits(company: ActiveCompany, from: string, to: s
     const opt = (v: unknown) => (v === null || v === undefined ? null : h(v as string));
     const job: Job = {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      work: j.job_work_items.map((w: any) => ({ description: "", qty: h(w.qty), unit: w.unit, unitPrice: h(w.unit_price) })),
+      work: j.job_work_items.map((w: any) => ({ description: "", qty: h(w.qty), qtyActual: opt(w.qty_actual), unit: w.unit, unitPrice: h(w.unit_price), extra: !!w.extra })),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       materials: j.job_materials.map((m: any) => ({ description: "", qtyPlanned: h(m.qty_planned), qtyActual: opt(m.qty_actual), unit: m.unit,
-        purchasePrice: h(m.purchase_price), salePrice: h(m.sale_price), billable: m.billable })),
+        purchasePrice: h(m.purchase_price), salePrice: h(m.sale_price), billable: m.billable, extra: !!m.extra })),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      labor: j.job_labor.map((l: any) => ({ name: "", qtyPlanned: h(l.qty_planned), qtyActual: opt(l.qty_actual), unit: l.unit, rate: h(l.rate) })),
+      labor: j.job_labor.map((l: any) => ({ name: "", qtyPlanned: h(l.qty_planned), qtyActual: opt(l.qty_actual), unit: l.unit, rate: h(l.rate), extra: !!l.extra })),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expenses: j.job_expenses.map((e: any) => ({ description: "", qtyPlanned: h(e.qty_planned), qtyActual: opt(e.qty_actual), unitPrice: h(e.unit_price) })),
+      expenses: j.job_expenses.map((e: any) => ({ description: "", qtyPlanned: h(e.qty_planned), qtyActual: opt(e.qty_actual), unitPrice: h(e.unit_price), extra: !!e.extra })),
       discount: j.discount_kind === "percent" ? { kind: "percent", bp: Math.min(10_000, Math.max(0, h(j.discount_value))) }
         : j.discount_kind === "amount" ? { kind: "amount", amount: Math.max(0, h(j.discount_value)) } : null,
       vatMode: j.vat_mode, vatRate: j.vat_rate, minMarginBp,

@@ -1,13 +1,14 @@
 import type { JobStatus } from "@/lib/labels";
 
 /** Zakázka ve formuláři: čísla jako text (tak, jak je uživatel píše), přepočet běží v @iremeslo/core. */
-export interface WorkRow { key: string; description: string; qty: string; unit: string; unitPrice: string }
+/** extra = vícepráce / dodatečný náklad: není v původní kalkulaci, počítá se jen do skutečnosti (a faktury). */
+export interface WorkRow { key: string; description: string; qty: string; qtyActual: string; unit: string; unitPrice: string; extra?: boolean }
 export interface MaterialRow {
   key: string; description: string; qty: string; qtyActual: string; unit: string;
-  purchasePrice: string; salePrice: string; billable: boolean;
+  purchasePrice: string; salePrice: string; billable: boolean; extra?: boolean;
 }
-export interface LaborRow { key: string; employeeId: string; qty: string; qtyActual: string; unit: "hod" | "den"; rate: string }
-export interface ExpenseRow { key: string; description: string; qty: string; qtyActual: string; unitPrice: string }
+export interface LaborRow { key: string; employeeId: string; qty: string; qtyActual: string; unit: "hod" | "den"; rate: string; extra?: boolean }
+export interface ExpenseRow { key: string; description: string; qty: string; qtyActual: string; unitPrice: string; extra?: boolean }
 
 export interface JobDraft {
   id?: string;

@@ -24,7 +24,8 @@ const GROUPS: { id: string; title: string; items: { t: string; d: string; plan?:
   ] },
   { id: "kalkulace", title: "Zakázky a kalkulace", items: [
     { t: "Kalkulace zakázky", d: "Práce, materiál s přirážkou, mzdy podle sazeb zaměstnanců a výdaje. Cena, náklady, výdělek a marže hned." },
-    { t: "Hlídání marže", d: "Upozornění, když zakázka klesne pod vaši minimální marži." },
+    { t: "Hlídání marže", d: "Upozornění, když zakázka klesne pod vaši minimální marži. Vedle marže vidíte i přirážku." },
+    { t: "Plán proti skutečnosti", d: "Skutečně provedená práce, spotřeba materiálu, odpracovaný čas, vícepráce a dodatečné náklady. Zisk a marže plán × skutečnost, faktura ze skutečnosti." },
     { t: "Ceník prací a materiálu", d: "Položky, které často používáte, vložíte do zakázky jedním klepnutím." },
     { t: "Stroje, auta a nářadí", d: "Z ceny a životnosti spočítáme cenu za kilometr, hodinu nebo den a přidáme ji do kalkulace.", plan: "Tarif Profi a Firma" },
     { t: "Sklad materiálu", d: "Zásoby, příjem, výdej na zakázku, inventura a upozornění pod minimem. Čtečka čárových kódů kamerou telefonu nebo ruční čtečkou.", plan: "Tarif Profi a Firma" },

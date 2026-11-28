@@ -25,17 +25,17 @@ const draftSchema = z.object({
   discountKind: z.enum(["", "percent", "amount"]),
   discountValue: z.string(),
   note: z.string().max(4000),
-  work: z.array(z.object({ description: z.string().max(300), qty: z.string(), unit: z.string().max(12), unitPrice: z.string() })).max(200),
+  work: z.array(z.object({ description: z.string().max(300), qty: z.string(), qtyActual: z.string().optional().default(""), unit: z.string().max(12), unitPrice: z.string(), extra: z.boolean().optional() })).max(200),
   materials: z
     .array(
       z.object({
         description: z.string().max(300), qty: z.string(), qtyActual: z.string(), unit: z.string().max(12),
-        purchasePrice: z.string(), salePrice: z.string(), billable: z.boolean(),
+        purchasePrice: z.string(), salePrice: z.string(), billable: z.boolean(), extra: z.boolean().optional(),
       }),
     )
     .max(200),
-  labor: z.array(z.object({ employeeId: z.string().uuid("Vyberte pracovníka"), qty: z.string(), qtyActual: z.string(), unit: z.enum(["hod", "den"]), rate: z.string() })).max(100),
-  expenses: z.array(z.object({ description: z.string().max(300), qty: z.string(), qtyActual: z.string(), unitPrice: z.string() })).max(200),
+  labor: z.array(z.object({ employeeId: z.string().uuid("Vyberte pracovníka"), qty: z.string(), qtyActual: z.string(), unit: z.enum(["hod", "den"]), rate: z.string(), extra: z.boolean().optional() })).max(100),
+  expenses: z.array(z.object({ description: z.string().max(300), qty: z.string(), qtyActual: z.string(), unitPrice: z.string(), extra: z.boolean().optional() })).max(200),
 });
 
 export type SaveResult = { ok: true; id: string } | { ok: false; error: string };
@@ -64,17 +64,17 @@ export async function saveJob(draft: JobDraft): Promise<SaveResult> {
     note: d.note,
     work: d.work
       .filter((w) => w.description.trim() || parseInput(w.qty))
-      .map((w) => ({ description: w.description.trim() || "Práce", qty: num(w.qty), unit: w.unit, unit_price: num(w.unitPrice) })),
+      .map((w) => ({ description: w.description.trim() || "Práce", qty: num(w.qty), qty_actual: w.extra ? "" : optNum(w.qtyActual), unit: w.unit, unit_price: num(w.unitPrice), extra: !!w.extra })),
     materials: d.materials
       .filter((m) => m.description.trim() || parseInput(m.qty))
       .map((m) => ({
         description: m.description.trim() || "Materiál", qty_planned: num(m.qty), qty_actual: optNum(m.qtyActual), unit: m.unit,
-        purchase_price: num(m.purchasePrice), sale_price: num(m.salePrice), billable: m.billable,
+        purchase_price: num(m.purchasePrice), sale_price: num(m.salePrice), billable: m.billable, extra: !!m.extra,
       })),
-    labor: d.labor.map((l) => ({ employee_id: l.employeeId, qty_planned: num(l.qty), qty_actual: optNum(l.qtyActual), unit: l.unit, rate: num(l.rate) })),
+    labor: d.labor.map((l) => ({ employee_id: l.employeeId, qty_planned: num(l.qty), qty_actual: optNum(l.qtyActual), unit: l.unit, rate: num(l.rate), extra: !!l.extra })),
     expenses: d.expenses
       .filter((e) => e.description.trim() || parseInput(e.unitPrice))
-      .map((e) => ({ description: e.description.trim() || "Výdaj", qty_planned: num(e.qty), qty_actual: optNum(e.qtyActual), unit_price: num(e.unitPrice) })),
+      .map((e) => ({ description: e.description.trim() || "Výdaj", qty_planned: num(e.qty), qty_actual: optNum(e.qtyActual), unit_price: num(e.unitPrice), extra: !!e.extra })),
   };
 
   const supabase = await createClient();

@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { DEFAULT_UNITS, formatCzk, formatPercent, lineTotal, salePriceFromMarkup } from "@iremeslo/core";
+import { DEFAULT_UNITS, formatCzk, formatPercent, lineTotal, salePriceFromMarkup, type JobSummary } from "@iremeslo/core";
 import { JOB_STATUSES, VAT_MODE_LABELS, type JobStatus } from "@/lib/labels";
 import { parseInput, toInput } from "@/lib/money";
 import { saveJob } from "./actions";
@@ -13,7 +14,15 @@ import type { AssetOption, CatalogOption, ClientOption, EmployeeOption, ExpenseR
 let seq = 0;
 const key = () => `r${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-const emptyWork = (): WorkRow => ({ key: key(), description: "", qty: "", unit: "m²", unitPrice: "" });
+const emptyWork = (): WorkRow => ({ key: key(), description: "", qty: "", qtyActual: "", unit: "m²", unitPrice: "" });
+
+/** Ve kterých stavech se zakázka už realizuje – pak formulář rovnou ukazuje skutečnost. */
+const ACTUAL_STATUSES: JobStatus[] = ["approved", "in_progress", "done", "invoiced", "paid"];
+const hasActuals = (d: JobDraft) =>
+  [...d.work, ...d.materials, ...d.labor, ...d.expenses].some((r) => r.extra || (r.qtyActual ?? "").trim() !== "");
+/** Množství pro řádek: ve skutečnosti zapsaná hodnota, jinak plán. */
+const qtyFor = (actual: boolean, r: { qty: string; qtyActual: string; extra?: boolean }) =>
+  actual && !r.extra && r.qtyActual.trim() !== "" ? r.qtyActual : r.qty;
 const emptyMaterial = (): MaterialRow => ({ key: key(), description: "", qty: "", qtyActual: "", unit: "ks", purchasePrice: "", salePrice: "", billable: true });
 const emptyExpense = (): ExpenseRow => ({ key: key(), description: "", qty: "1", qtyActual: "", unitPrice: "" });
 
@@ -50,7 +59,10 @@ export function JobForm({
     extras: Boolean(initial.discountKind || initial.note),
   });
   const reveal = (k: keyof typeof open) => setOpen((o) => ({ ...o, [k]: true }));
-  const { summary, error: calcError } = useMemo(() => safeSummary(d, minMarginPct), [d, minMarginPct]);
+  const { summary: plan, actual, error: calcError } = useMemo(() => safeSummary(d, minMarginPct), [d, minMarginPct]);
+  // Plán = původní kalkulace (a nabídka). Skutečnost = zapsaná množství + vícepráce (a faktura).
+  const [actualMode, setActualMode] = useState(() => ACTUAL_STATUSES.includes(initial.status) || hasActuals(initial));
+  const summary = actualMode ? actual : plan;
 
   const set = <K extends keyof JobDraft>(k: K, v: JobDraft[K]) => setD((x) => ({ ...x, [k]: v }));
 
@@ -154,7 +166,7 @@ export function JobForm({
   );
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+    <div className={`grid gap-5 ${actualMode ? "lg:grid-cols-[1fr_24rem]" : "lg:grid-cols-[1fr_20rem]"}`}>
       <div className="space-y-5">
         {/* Hlavička */}
         <section className="card space-y-4 p-4">
@@ -232,26 +244,44 @@ export function JobForm({
           </div>
         </section>
 
+        <section className="card flex flex-wrap items-center justify-between gap-3 p-4" aria-labelledby="plan-skutecnost">
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 id="plan-skutecnost" className="font-display text-[17px] font-bold">{actualMode ? "Zapisujete skutečnost" : "Kalkulace – plán"}</h2>
+            <p className="text-[13px] text-muted">
+              {actualMode
+                ? "U položek doplňte, kolik se skutečně provedlo, spotřebovalo a odpracovalo (prázdné = podle plánu). Přidejte vícepráce a dodatečné náklady. Faktura se vystaví ze skutečnosti."
+                : "Plán je podklad pro nabídku. Po zahájení prací přepněte na skutečnost a uvidíte skutečný zisk zakázky."}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-paper p-1 ring-1 ring-line" role="radiogroup" aria-label="Zobrazení zakázky">
+            {([[false, "Plán"], [true, "Skutečnost"]] as const).map(([v, l]) => (
+              <button key={l} type="button" role="radio" aria-checked={actualMode === v} onClick={() => setActualMode(v)}
+                className={`min-h-10 rounded-lg px-3 text-[14px] font-semibold ${actualMode === v ? "bg-ink text-white" : "text-ink hover:bg-white"}`}>{l}</button>
+            ))}
+          </div>
+        </section>
+
         {/* 1. Práce */}
-        <Section title="Práce" hint="Co se účtuje zákazníkovi" total={summary ? formatCzk(summary.revenue.work) : "—"}
-          onAdd={() => addRow("work", emptyWork())}>
+        <Section title="Práce" hint={actualMode ? "Co se účtuje zákazníkovi – podle skutečně provedeného množství" : "Co se účtuje zákazníkovi"} total={summary ? formatCzk(summary.revenue.work) : "—"}
+          onAdd={() => addRow("work", emptyWork())} extraAdd={actualMode ? { label: "+ Vícepráce", onClick: () => addRow("work", { ...emptyWork(), extra: true }) } : undefined}>
           {d.work.map((w, i) => (
-            <Row key={w.key} tools={rowTools("work", w.key, i, d.work.length)}>
+            <Row key={w.key} tools={rowTools("work", w.key, i, d.work.length)} badge={w.extra ? "Vícepráce – není v nabídce, bude na faktuře" : undefined}>
               <input className="field col-span-2 sm:col-span-6" aria-label="Popis práce" placeholder={hasWorkCatalog ? "Popis práce nebo položka z ceníku" : "Popis práce"}
                 list={hasWorkCatalog ? "catalog-work" : undefined} value={w.description} onChange={(e) => onWorkDescription(w, e.target.value)} />
               <NumField label="Množství" value={w.qty} onChange={(v) => updateRow("work", w.key, { qty: v })} className="sm:col-span-2" />
               <UnitSelect value={w.unit} onChange={(v) => updateRow("work", w.key, { unit: v })} />
               <NumField label="Kč/j bez DPH" value={w.unitPrice} onChange={(v) => updateRow("work", w.key, { unitPrice: v })} className="sm:col-span-2" />
-              <LineTotal value={lineTotal(parseInput(w.qty), parseInput(w.unitPrice))} />
+              {actualMode && !w.extra && <NumField label="Skutečně provedeno" placeholder={w.qty} value={w.qtyActual} onChange={(v) => updateRow("work", w.key, { qtyActual: v })} className="sm:col-span-3" />}
+              <LineTotal value={!actualMode && w.extra ? 0 : lineTotal(parseInput(qtyFor(actualMode, w)), parseInput(w.unitPrice))} note={!actualMode && w.extra ? "jen ve skutečnosti" : undefined} />
             </Row>
           ))}
         </Section>
 
         {/* Materiály */}
         {open.materials && <Section title="Materiál" hint={`Prodejní cena = nákup + ${markupPct.replace(".", ",")} % přirážka`} total={summary ? formatCzk(summary.revenue.materials) : "—"}
-          onAdd={() => addRow("materials", emptyMaterial())}>
+          onAdd={() => addRow("materials", emptyMaterial())} extraAdd={actualMode ? { label: "+ Dodatečný materiál", onClick: () => addRow("materials", { ...emptyMaterial(), extra: true }) } : undefined}>
           {d.materials.map((m, i) => (
-            <Row key={m.key} tools={rowTools("materials", m.key, i, d.materials.length)}>
+            <Row key={m.key} tools={rowTools("materials", m.key, i, d.materials.length)} badge={m.extra ? (m.billable ? "Vícepráce – materiál navíc, bude na faktuře" : "Dodatečný náklad – mimo plán") : undefined}>
               <input className="field col-span-2 sm:col-span-6" aria-label="Popis materiálu" placeholder={hasMaterialCatalog ? "Materiál nebo položka z ceníku" : "Materiál"}
                 list={hasMaterialCatalog ? "catalog-material" : undefined} value={m.description} onChange={(e) => onMaterialDescription(m, e.target.value)} />
               <NumField label="Množství" value={m.qty} onChange={(v) => updateRow("materials", m.key, { qty: v })} className="sm:col-span-2" />
@@ -267,19 +297,22 @@ export function JobForm({
                 <input type="checkbox" className="size-5 accent-accent" checked={m.billable} onChange={(e) => updateRow("materials", m.key, { billable: e.target.checked })} />
                 Účtovat zákazníkovi
               </label>
-              <LineTotal value={m.billable ? lineTotal(parseInput(m.qty), parseInput(m.salePrice)) : 0} note={m.billable ? undefined : "jen náklad"} />
+              {actualMode && !m.extra && <NumField label="Skutečně spotřebováno" placeholder={m.qty} value={m.qtyActual} onChange={(v) => updateRow("materials", m.key, { qtyActual: v })} className="sm:col-span-3" />}
+              <LineTotal value={m.billable && (actualMode || !m.extra) ? lineTotal(parseInput(qtyFor(actualMode, m)), parseInput(m.salePrice)) : 0}
+                note={!actualMode && m.extra ? "jen ve skutečnosti" : m.billable ? undefined : `jen náklad ${formatCzk(lineTotal(parseInput(qtyFor(actualMode, m)), parseInput(m.purchasePrice)))}`} />
             </Row>
           ))}
         </Section>}
 
         {/* Zaměstnanci */}
         {open.labor && <Section title="Zaměstnanci" hint="Nákladová sazba se předvyplní z karty zaměstnance" total={summary ? formatCzk(summary.costs.labor) : "—"}
-          onAdd={employees.length ? () => addRow("labor", newLabor()) : undefined}>
-          {employees.length === 0 && <p className="px-1 text-[14px] text-muted">Nejdřív přidejte zaměstnance v sekci <a className="text-accent-ink underline" href="/app/zamestnanci">Zaměstnanci</a>.</p>}
+          onAdd={employees.length ? () => addRow("labor", newLabor()) : undefined}
+          extraAdd={actualMode && employees.length ? { label: "+ Dodatečný čas", onClick: () => addRow("labor", { ...newLabor(), extra: true }) } : undefined}>
+          {employees.length === 0 && <p className="px-1 text-[14px] text-muted">Nejdřív přidejte zaměstnance v sekci <Link className="text-accent-ink underline" href="/app/zamestnanci">Zaměstnanci</Link>.</p>}
           {d.labor.map((l, i) => {
             const emp = employees.find((e) => e.id === l.employeeId);
             return (
-              <Row key={l.key} tools={rowTools("labor", l.key, i, d.labor.length)}>
+              <Row key={l.key} tools={rowTools("labor", l.key, i, d.labor.length)} badge={l.extra ? "Dodatečný náklad – mimo plán" : undefined}>
                 <select className="field col-span-2 sm:col-span-6" aria-label="Pracovník" value={l.employeeId}
                   onChange={(e) => {
                     const ne = employees.find((x) => x.id === e.target.value);
@@ -300,7 +333,8 @@ export function JobForm({
                 </select>
                 </label>
                 <NumField label={`Kč/${l.unit === "den" ? "den" : "hod"}`} value={l.rate} onChange={(v) => updateRow("labor", l.key, { rate: v })} className="sm:col-span-2" />
-                <LineTotal value={lineTotal(parseInput(l.qty), parseInput(l.rate))} note="náklad" />
+                {actualMode && !l.extra && <NumField label="Skutečně odpracováno" placeholder={l.qty} value={l.qtyActual} onChange={(v) => updateRow("labor", l.key, { qtyActual: v })} className="sm:col-span-3" />}
+                <LineTotal value={!actualMode && l.extra ? 0 : lineTotal(parseInput(qtyFor(actualMode, l)), parseInput(l.rate))} note={!actualMode && l.extra ? "jen ve skutečnosti" : "náklad"} />
               </Row>
             );
           })}
@@ -308,14 +342,15 @@ export function JobForm({
 
         {/* Výdaje */}
         {open.expenses && <Section title="Výdaje" hint={assets.length ? "Stroje a auta ze seznamu (množství = km / hodiny / dny), doprava, plošina, skládka…" : "Doprava, plošina, ubytování, skládka, subdodavatel"} total={summary ? formatCzk(summary.costs.expenses) : "—"}
-          onAdd={() => addRow("expenses", emptyExpense())}>
+          onAdd={() => addRow("expenses", emptyExpense())} extraAdd={actualMode ? { label: "+ Dodatečný náklad", onClick: () => addRow("expenses", { ...emptyExpense(), extra: true }) } : undefined}>
           {d.expenses.map((x, i) => (
-            <Row key={x.key} tools={rowTools("expenses", x.key, i, d.expenses.length)}>
+            <Row key={x.key} tools={rowTools("expenses", x.key, i, d.expenses.length)} badge={x.extra ? "Dodatečný náklad – mimo plán" : undefined}>
               <input className="field col-span-2 sm:col-span-6" aria-label="Popis výdaje" placeholder={assets.length ? "Výdaj, nebo stroj či auto ze seznamu" : "Výdaj"}
                 list={assets.length ? "assets-list" : undefined} value={x.description} onChange={(e) => onExpenseDescription(x, e.target.value)} />
               <NumField label="Množství" value={x.qty} onChange={(v) => updateRow("expenses", x.key, { qty: v })} className="sm:col-span-3" />
               <NumField label="Kč/j" value={x.unitPrice} onChange={(v) => updateRow("expenses", x.key, { unitPrice: v })} className="sm:col-span-3" />
-              <LineTotal value={lineTotal(parseInput(x.qty), parseInput(x.unitPrice))} note="náklad" />
+              {actualMode && !x.extra && <NumField label="Skutečně" placeholder={x.qty} value={x.qtyActual} onChange={(v) => updateRow("expenses", x.key, { qtyActual: v })} className="sm:col-span-3" />}
+              <LineTotal value={!actualMode && x.extra ? 0 : lineTotal(parseInput(qtyFor(actualMode, x)), parseInput(x.unitPrice))} note={!actualMode && x.extra ? "jen ve skutečnosti" : "náklad"} />
             </Row>
           ))}
         </Section>}
@@ -350,17 +385,18 @@ export function JobForm({
       {/* Souhrn – na počítači vpravo (plný), na mobilu jeden řádek přilepený dole (níže) */}
       <aside className="hidden lg:sticky lg:top-4 lg:block lg:self-start">
         <div className="rounded-2xl border border-line bg-white px-4 py-3">
+          {actualMode && plan && actual && <PlanActual plan={plan} actual={actual} />}
           {summary ? (
             <>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+              {!actualMode && <div className="grid grid-cols-2 gap-x-4 gap-y-1">
                 <Figure label="Náklady" value={formatCzk(summary.costs.total)} />
                 <Figure label="Cena bez DPH" value={formatCzk(summary.revenue.net)} strong />
                 <Figure label="Výdělek" value={formatCzk(summary.profit)} tone={summary.profit < 0 ? "bad" : "good"} />
                 <Figure label="Marže" value={summary.marginBp === null ? "—" : formatPercent(summary.marginBp)} tone={summary.lowMargin ? "bad" : "good"} />
-              </div>
+              </div>}
               <div className="mt-2 flex items-baseline justify-between border-t border-line pt-2 text-[14px]">
                 <span className="text-muted">
-                  {d.vatMode === "standard" ? `DPH ${summary.vatRate} % ${formatCzk(summary.vat)}` : VAT_MODE_LABELS[d.vatMode]}
+                  {actualMode && "Faktura · "}{d.vatMode === "standard" ? `DPH ${summary.vatRate} % ${formatCzk(summary.vat)}` : VAT_MODE_LABELS[d.vatMode]}
                 </span>
                 <span className="num font-display text-[18px] font-extrabold">{formatCzk(summary.gross)}</span>
               </div>
@@ -368,6 +404,7 @@ export function JobForm({
               <details className="mt-2 hidden text-[13px] text-muted lg:block">
                 <summary className="cursor-pointer">Rozpad nákladů</summary>
                 <p className="num mt-1">Materiál {formatCzk(summary.costs.materials)} · Zaměstnanci {formatCzk(summary.costs.labor)} · Výdaje {formatCzk(summary.costs.expenses)}</p>
+                <p className="num">Přirážka {summary.markupBp === null ? "—" : formatPercent(summary.markupBp)} <span className="font-sans">(výdělek ÷ náklady; marže je výdělek ÷ cena)</span></p>
                 {summary.revenue.discount > 0 && <p className="num">Sleva −{formatCzk(summary.revenue.discount)}</p>}
               </details>
             </>
@@ -389,13 +426,14 @@ export function JobForm({
       {/* Mobil: jeden řádek nad spodním menu. Klepnutím se rozbalí plný souhrn; při psaní zůstane jen cena. */}
       <div className="fixed inset-x-0 bottom-[calc(3rem+env(safe-area-inset-bottom))] z-10 border-t border-line bg-white shadow-[0_-6px_18px_rgba(0,0,0,0.06)] sm:bottom-0 lg:hidden kb:bottom-0">
         {summaryOpen && summary && (
-          <div id="souhrn-detail" className="border-b border-line px-4 pb-3 pt-3 kb:hidden">
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+          <div id="souhrn-detail" className="max-h-[60dvh] overflow-y-auto border-b border-line px-4 pb-3 pt-3 kb:hidden">
+            {actualMode && plan && actual && <div className="mb-3"><PlanActual plan={plan} actual={actual} /></div>}
+            {!actualMode && <div className="grid grid-cols-2 gap-x-4 gap-y-1">
               <Figure label="Náklady" value={formatCzk(summary.costs.total)} />
               <Figure label="Cena bez DPH" value={formatCzk(summary.revenue.net)} strong />
               <Figure label="Výdělek" value={formatCzk(summary.profit)} tone={summary.profit < 0 ? "bad" : "good"} />
               <Figure label="Marže" value={summary.marginBp === null ? "—" : formatPercent(summary.marginBp)} tone={summary.lowMargin ? "bad" : "good"} />
-            </div>
+            </div>}
             <p className="mt-1 text-[13px] text-muted">{d.vatMode === "standard" ? `DPH ${summary.vatRate} % ${formatCzk(summary.vat)}` : VAT_MODE_LABELS[d.vatMode]}</p>
             {summary.lowMargin && <p className="text-[13px] font-medium text-warn">Marže je pod vaší hranicí {minMarginPct.replace(".", ",")} %.</p>}
             <button type="button" className="btn-ghost mt-2 min-h-10 w-full" onClick={onQuote} disabled={saving || quoting}>
@@ -441,7 +479,9 @@ export function JobForm({
   );
 }
 
-function Section({ title, hint, total, onAdd, children }: { title: string; hint: string; total: string; onAdd?: () => void; children: React.ReactNode }) {
+function Section({ title, hint, total, onAdd, extraAdd, children }: {
+  title: string; hint: string; total: string; onAdd?: () => void; extraAdd?: { label: string; onClick: () => void }; children: React.ReactNode;
+}) {
   return (
     <section className="card p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
@@ -452,31 +492,34 @@ function Section({ title, hint, total, onAdd, children }: { title: string; hint:
         <p className="num shrink-0 font-semibold">{total}</p>
       </div>
       <div className="space-y-3">{children}</div>
-      {onAdd && (
-        <button type="button" onClick={onAdd} className="btn-ghost mt-3 w-full border-dashed text-accent-ink">
-          + Přidat
-        </button>
+      {(onAdd || extraAdd) && (
+        <div className={`mt-3 grid gap-2 ${onAdd && extraAdd ? "sm:grid-cols-2" : ""}`}>
+          {onAdd && <button type="button" onClick={onAdd} className="btn-ghost w-full border-dashed text-accent-ink">+ Přidat</button>}
+          {extraAdd && <button type="button" onClick={extraAdd.onClick} className="btn-ghost w-full border-dashed border-accent text-accent-ink">{extraAdd.label}</button>}
+        </div>
       )}
     </section>
   );
 }
 
-function Row({ tools, children }: { tools: React.ReactNode; children: React.ReactNode }) {
+function Row({ tools, badge, children }: { tools: React.ReactNode; badge?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-line bg-paper/60 p-3">
+    <div className={`rounded-xl border p-3 ${badge ? "border-accent/60 bg-accent-soft/40" : "border-line bg-paper/60"}`}>
+      {badge && <p className="mb-2 text-[12px] font-bold text-accent-ink">{badge}</p>}
       <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-12">{children}</div>
       <div className="mt-2 flex justify-end">{tools}</div>
     </div>
   );
 }
 
-function NumField({ label, value, onChange, className = "" }: { label: string; value: string; onChange: (v: string) => void; className?: string }) {
+function NumField({ label, value, onChange, className = "", placeholder }: { label: string; value: string; onChange: (v: string) => void; className?: string; placeholder?: string }) {
   return (
     <label className={`block ${className}`}>
       <span className="mb-0.5 block text-[11px] font-medium text-muted">{label}</span>
       <input
         className="field num text-right"
         inputMode="decimal"
+        placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^\d,.\-]/g, ""))}
       />
@@ -520,5 +563,50 @@ function IconBtn({ label, onClick, disabled, danger, children }: { label: string
       className={`flex size-11 sm:size-9 items-center justify-center rounded-lg border border-line bg-white text-[15px] disabled:opacity-30 ${danger ? "text-warn" : "text-muted"}`}>
       {children}
     </button>
+  );
+}
+
+/** Plán proti skutečnosti: cena, náklady, výdělek, marže a přirážka s rozdílem. */
+function PlanActual({ plan, actual }: { plan: JobSummary; actual: JobSummary }) {
+  const money = (n: number) => formatCzk(n).replace(/,00(?=\s*Kč)/, "");
+  const diffMoney = (n: number) => (n === 0 ? "0 Kč" : `${n > 0 ? "+" : "−"}${money(Math.abs(n))}`);
+  const pct = (bp: number | null) => (bp === null ? "—" : formatPercent(bp));
+  const diffPct = (a: number | null, b: number | null) =>
+    a === null || b === null ? "—" : a - b === 0 ? "0 p. b." : `${a - b > 0 ? "+" : "−"}${formatPercent(Math.abs(a - b)).replace(/\s*%$/, "\u00a0p.\u00a0b.")}`;
+  const rows: [string, string, string, string, "good" | "bad" | null][] = [
+    ["Cena", money(plan.revenue.net), money(actual.revenue.net), diffMoney(actual.revenue.net - plan.revenue.net), null],
+    ["Náklady", money(plan.costs.total), money(actual.costs.total), diffMoney(actual.costs.total - plan.costs.total), actual.costs.total > plan.costs.total ? "bad" : null],
+    ["Výdělek", money(plan.profit), money(actual.profit), diffMoney(actual.profit - plan.profit), actual.profit < plan.profit ? "bad" : actual.profit > plan.profit ? "good" : null],
+    ["Marže", pct(plan.marginBp), pct(actual.marginBp), diffPct(actual.marginBp, plan.marginBp), null],
+    ["Přirážka", pct(plan.markupBp), pct(actual.markupBp), diffPct(actual.markupBp, plan.markupBp), null],
+  ];
+  return (
+    <div>
+      <table className="w-full text-[12px] sm:text-[13px]">
+        <caption className="sr-only">Plán proti skutečnosti (bez DPH)</caption>
+        <thead>
+          <tr className="text-[11px] uppercase tracking-wide text-muted">
+            <th scope="col" className="pb-1 text-left font-semibold"><span className="sr-only">Údaj</span></th>
+            <th scope="col" className="pb-1 text-right font-semibold">Plán</th>
+            <th scope="col" className="pb-1 text-right font-semibold">Skutečnost</th>
+            <th scope="col" className="pb-1 text-right font-semibold">Rozdíl</th>
+          </tr>
+        </thead>
+        <tbody className="num">
+          {rows.map(([l, p, a, diff, tone]) => (
+            <tr key={l} className="border-t border-line">
+              <th scope="row" className="py-1 pr-1 text-left font-normal text-muted">{l}</th>
+              <td className="whitespace-nowrap py-1 pl-1 text-right">{p}</td>
+              <td className="whitespace-nowrap py-1 pl-1 text-right font-semibold">{a}</td>
+              <td className={`whitespace-nowrap py-1 pl-1 text-right ${tone === "bad" ? "text-warn" : tone === "good" ? "text-ok" : "text-muted"}`}>{diff}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-1 text-[11px] text-muted">Ceny bez DPH. Marže = výdělek ÷ cena, přirážka = výdělek ÷ náklady.</p>
+      {actual.missingActuals > 0 && (
+        <p className="mt-1 text-[12px] text-muted">U {actual.missingActuals} {actual.missingActuals === 1 ? "položky" : "položek"} chybí skutečnost – počítá se plánem.</p>
+      )}
+    </div>
   );
 }

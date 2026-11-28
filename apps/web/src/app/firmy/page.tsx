@@ -34,7 +34,7 @@ const FEATURES = [
   { title: "Smlouvy a protokoly", text: "Smlouva o dílo s předávacím protokolem, dodatek, dodací list a reklamace. Podpis prstem na místě i na dálku." },
   { title: "Fakturace", text: "Faktury pro plátce i neplátce DPH, zálohy s odečtem, QR Platba, upomínky a export pro účetní v ZIP (PDF + ISDOC)." },
   { title: "Sklad, stroje a auta", text: "Materiál na skladě s výdejem na zakázku, čtečka čárových kódů v telefonu. U strojů a aut spočítáme cenu za kilometr, hodinu nebo den a přidáme ji do kalkulace." },
-  { title: "Ziskovost a historie", text: "Zisk a marže každé zakázky i celých měsíců. U zakázky je historie: kdo a kdy změnil stav, vystavil doklad, kdy zákazník rozhodl." },
+  { title: "Ziskovost a historie", text: "Plán proti skutečnosti u každé zakázky: spotřeba, čas, vícepráce a dodatečné náklady. Zisk a marže zakázek i celých měsíců. U zakázky je historie: kdo a kdy změnil stav, vystavil doklad, kdy zákazník rozhodl." },
 ];
 
 const ROLES = [

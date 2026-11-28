@@ -37,8 +37,8 @@ async function draftFromOffer(company: ActiveCompany, offerId: string): Promise<
     note: `Z poptávky na iRemeslo.cz. E-mail zákazníka: ${o.contact.email}.`,
     // Jednotkovou cenu použijeme, jen když součet vyjde na haléř přesně – jinak paušál s výměrou v popisu.
     work: [qty && Math.abs(round2(round2(net / qty) * qty) - round2(net)) < 0.005
-      ? { key: "w0", description: o.title, qty: String(qty), unit: UNIT[o.unit!], unitPrice: String(round2(net / qty)) }
-      : { key: "w0", description: qty ? `${o.title} (${qty.toLocaleString("cs-CZ")} ${UNIT[o.unit!]})` : o.title, qty: "1", unit: "paušál", unitPrice: String(round2(net)) }],
+      ? { key: "w0", description: o.title, qty: String(qty), qtyActual: "", unit: UNIT[o.unit!], unitPrice: String(round2(net / qty)) }
+      : { key: "w0", description: qty ? `${o.title} (${qty.toLocaleString("cs-CZ")} ${UNIT[o.unit!]})` : o.title, qty: "1", qtyActual: "", unit: "paušál", unitPrice: String(round2(net)) }],
   };
 }
 

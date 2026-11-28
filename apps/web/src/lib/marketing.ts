@@ -59,7 +59,7 @@ export const PROCESS = [
   { title: "Schválení", text: "Zákazník nabídku přijme bez registrace. Vám přijde e-mail a zakázka se přepne na odsouhlasenou." },
   { title: "Realizace", text: "Termín v kalendáři, smlouva o dílo a předávací protokol s podpisem prstem." },
   { title: "Faktura a platba", text: "Faktura ze zakázky s QR Platbou, zálohy, upomínky. Zaplacené označíte jedním klepnutím." },
-  { title: "Vyhodnocení zisku", text: "Zisk a marže každé zakázky i celých měsíců v přehledu ziskovosti." },
+  { title: "Vyhodnocení zisku", text: "Skutečná spotřeba, čas, vícepráce a dodatečné náklady proti plánu – zisk a marže každé zakázky i měsíce." },
 ];
 
 /** Jak do sebe zapadají tři řešení platformy. */

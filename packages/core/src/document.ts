@@ -1,5 +1,5 @@
 import { lineTotal, type Money, type Qty } from "./money.ts";
-import { summarizeJob, type Job } from "./job.ts";
+import { materialBilledQty, summarizeJob, workQty, type Job } from "./job.ts";
 import { effectiveRate, VAT_TEXTS, type VatMode, type VatRate } from "./vat.ts";
 import { advanceAmount, computeInvoice, ddppFromPayment, type AdvanceToDeduct, type DeductionRow, type RecapRow } from "./invoice.ts";
 
@@ -81,12 +81,13 @@ export function buildQuote(input: QuoteInput): QuoteSnapshot {
   const { job } = input;
   const lines: DocumentLine[] = [];
   for (const w of job.work) {
+    if (w.extra) continue; // vícepráce nejsou v původní nabídce
     const total = lineTotal(w.qty, w.unitPrice);
     if (!w.description.trim() && total === 0) continue;
     lines.push({ description: w.description.trim(), qty: w.qty, unit: w.unit, unitPrice: w.unitPrice, total });
   }
   for (const m of job.materials) {
-    if (!m.billable) continue;
+    if (!m.billable || m.extra) continue;
     const total = lineTotal(m.qtyPlanned, m.salePrice);
     if (!m.description.trim() && total === 0) continue;
     lines.push({ description: m.description.trim(), qty: m.qtyPlanned, unit: m.unit, unitPrice: m.salePrice, total });
@@ -183,9 +184,29 @@ function requireCustomer(c: Party | null): Party {
   return c;
 }
 
+/**
+ * Řádky faktury = skutečnost: práce a účtovaný materiál podle skutečného množství (kde je zapsané, jinak plán)
+ * a vícepráce. Součty sedí se summarizeJob(job, "actual").
+ */
 function jobLines(job: Job): InvoiceLine[] {
   const rate = effectiveRate(job.vatMode, job.vatRate);
-  return buildQuote({ job, title: "x", supplier: { name: "x" }, customer: null, vatPayer: true }).lines.map((l) => ({ ...l, vatRate: rate }));
+  const lines: InvoiceLine[] = [];
+  for (const w of job.work) {
+    const qty = workQty(w, "actual");
+    const total = lineTotal(qty, w.unitPrice);
+    if (!w.description.trim() && total === 0) continue;
+    lines.push({ description: `${w.description.trim()}${w.extra ? " (vícepráce)" : ""}`, qty, unit: w.unit, unitPrice: w.unitPrice, total, vatRate: rate });
+  }
+  for (const m of job.materials) {
+    if (!m.billable) continue;
+    const qty = materialBilledQty(m, "actual");
+    const total = lineTotal(qty, m.salePrice);
+    if (!m.description.trim() && total === 0) continue;
+    lines.push({ description: `${m.description.trim()}${m.extra ? " (vícepráce)" : ""}`, qty, unit: m.unit, unitPrice: m.salePrice, total, vatRate: rate });
+  }
+  if (lines.length === 0) throw new DocumentError("Faktura nemá žádnou položku – doplňte práce nebo materiál.");
+  if (lines.some((l) => l.description === "" || l.description === "(vícepráce)")) throw new DocumentError("Každá položka faktury musí mít popis.");
+  return lines;
 }
 
 function modeOf(job: Job, vatPayer: boolean): VatMode {
