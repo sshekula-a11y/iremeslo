@@ -1107,5 +1107,26 @@ select t_eq(jsonb_array_length(admin_errors()), 2, 'administrátor vidí chyby')
 reset role;
 select t_eq((select count(*)::int from pg_policies where policyname = 'time_worker_insert' and with_check like '%( SELECT auth.uid()%'), 1, 'pravidla pracovníků vyhodnotí přihlášení jednou za dotaz');
 
+-- ---------- analytika (034) ----------
+select t_eq((select count(*)::int from app.funnel_log where event = 'offer_sent'), (select count(*)::int from app.inquiry_offers o join app.inquiries i on i.id = o.inquiry_id where not i.is_demo), 'každá nabídka je v trychtýři');
+select t_eq(((select count(*) from app.funnel_log where event = 'offer_accepted') >= 1)::int, 1, 'vybraná nabídka je v trychtýři');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select touch_activity() \g /dev/null
+select touch_activity() \g /dev/null
+select t_fails('select admin_funnel()', 'trychtýř vidí jen administrátor');
+select t_fails('select * from app.user_activity', 'aktivita uživatelů není veřejně čitelná');
+reset role;
+select t_eq((select count(*)::int from app.user_activity where user_id = '00000000-0000-0000-0000-00000000000a'), 1, 'aktivita se zapíše jednou za den');
+set role anon;
+select t_fails('select touch_activity()', 'aktivitu nezapíše nepřihlášený');
+reset role;
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000000ad');
+select t_eq((((admin_funnel() ->> 'active_7d')::int) >= 1)::int, 1, 'administrátor vidí aktivní uživatele');
+select t_eq(((admin_funnel() -> 'total' ->> 'offers')::int >= 2)::int, 1, 'trychtýř počítá nabídky');
+select t_eq((jsonb_array_length(admin_funnel() -> 'weekly')), 12, 'trychtýř má 12 týdnů');
+reset role;
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'
