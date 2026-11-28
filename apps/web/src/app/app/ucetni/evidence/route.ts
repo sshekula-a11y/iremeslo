@@ -10,7 +10,11 @@ export async function GET(req: Request) {
   const rok = Number(new URL(req.url).searchParams.get("rok"));
   const year = Number.isInteger(rok) && rok >= 2000 && rok <= thisYear ? rok : thisYear;
   const d = await yearData(company.id, year, company.vatPayer);
-  const cell = (s: string) => (/[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  // Text z účtenek a faktur (i čtený AI) nesmí Excel spustit jako vzorec: =, +, -, @ na začátku dostanou apostrof.
+  const cell = (raw: string) => {
+    const s = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
   const num = (n: number) => n.toFixed(2).replace(".", ",");
   const lines = [
     `Daňová evidence ${year};${cell(company.name)};IČO ${company.ico ?? ""}`,

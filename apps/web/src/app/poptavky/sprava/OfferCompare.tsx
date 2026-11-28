@@ -7,7 +7,7 @@ import { decideOffer } from "./actions";
 import { RatingLine, REVIEW_VERIFIED_NOTE } from "@/components/Stars";
 
 export interface CustomerOffer {
-  id: string; firm: string; ico: string | null; city: string | null; web: string | null; professions: string[] | null;
+  id: string; firm: string; ares_name?: string | null; ico: string | null; city: string | null; web: string | null; professions: string[] | null;
   price: string; vat_note: "with_vat" | "non_payer"; start_date: string | null; duration: string | null; message: string;
   valid_until: string; status: "sent" | "accepted" | "declined"; created_at: string; phone: string | null; email: string | null;
   rating?: { avg: number | null; count: number };
@@ -75,6 +75,9 @@ export function OfferCompare({ token, offers, open }: { token: string; offers: C
               <div className="mt-3 border-t border-line pt-3">
                 <p className="font-semibold">{o.firm}</p>
                 <p className="text-[13px] text-muted">{[o.ico && `IČO ${o.ico} ✓ ARES`, o.city].filter(Boolean).join(" · ")}</p>
+                {o.ares_name && o.ares_name.trim().toLowerCase() !== o.firm.trim().toLowerCase() && (
+                  <p className="text-[13px] text-muted">Podle ARES: {o.ares_name}</p>
+                )}
                 {o.professions && o.professions.length > 0 && <p className="text-[13px] text-muted">{o.professions.join(", ")}</p>}
                 <p className="mt-1"><RatingLine avg={o.rating?.avg ?? null} count={o.rating?.count ?? 0} /></p>
                 {o.reviews && o.reviews.length > 0 && (

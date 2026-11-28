@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function FaqPage() {
   return (
     <main>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd([...FAQ_CUSTOMERS, ...FAQ_TRADESMEN])) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd([...FAQ_CUSTOMERS, ...FAQ_TRADESMEN])).replace(/</g, "\\u003c") }} />
       <JsonLd trail={[["Časté otázky", "/caste-otazky"]]} />
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-5 py-10 sm:py-14">

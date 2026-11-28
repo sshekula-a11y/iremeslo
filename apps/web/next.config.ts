@@ -11,6 +11,26 @@ const nextConfig: NextConfig = {
   // převzaté faktury se na server posílají po jedné (PDF bývá do pár MB)
   experimental: { serverActions: { bodySizeLimit: "12mb" } },
   // „Klienti“ se přejmenovali na „Zákazníci“ – staré odkazy a záložky dál fungují.
+  // Bezpečnostní hlavičky: stránky nejde vložit do cizího webu (ochrana podpisu a aplikace před clickjackingem),
+  // jen HTTPS, prohlížeč nehádá typ souboru. Na stránkách s tajným kódem v adrese se adresa nepředává dál.
+  async headers() {
+    const tokenPage = [{ key: "Referrer-Policy", value: "no-referrer" }];
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "Permissions-Policy", value: "geolocation=(), microphone=(), payment=()" },
+        ],
+      },
+      ...["/podpis/:path*", "/nabidka/:path*", "/overeni", "/poptavky/sprava", "/prihlaseni/nove-heslo", "/pozvanka", "/hodnoceni", "/upozorneni/:path*"]
+        .map((source) => ({ source, headers: tokenPage })),
+    ];
+  },
   async redirects() {
     return [{ source: "/app/klienti", destination: "/app/zakaznici", permanent: true }];
   },

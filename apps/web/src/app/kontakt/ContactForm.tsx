@@ -2,7 +2,8 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { sendContact, type ContactState } from "./actions";
+import { createClient } from "@/lib/supabase/client";
+import { checkContact, type ContactState } from "./validate";
 
 const TOPICS = [
   ["remeslnik", "Jsem řemeslník – aplikace a funkce"],
@@ -12,7 +13,19 @@ const TOPICS = [
 ] as const;
 
 export function ContactForm({ defaultTopic }: { defaultTopic: string }) {
-  const [state, action, pending] = useActionState<ContactState, FormData>(sendContact, {});
+  const [state, action, pending] = useActionState<ContactState, FormData>(async (_prev, form) => {
+    const check = checkContact(form);
+    if (check.robot) return { ok: true }; // robot: tváříme se, že je odesláno
+    if (check.error) return { error: check.error, values: check.values };
+    const v = check.values;
+    // Odesílá prohlížeč: databáze tak počítá limit zpráv podle skutečné IP odesílatele (nejde podvrhnout).
+    const { error } = await createClient().rpc("send_contact_message", { p_name: v.name, p_email: v.email, p_topic: v.topic, p_message: v.message });
+    if (error) {
+      if (error.message.includes("příliš mnoho")) return { error: "Poslali jste už několik zpráv – odpovíme na ně. Další zkuste prosím za hodinu.", values: v };
+      return { error: "Zprávu se nepodařilo odeslat. Zkuste to prosím znovu.", values: v };
+    }
+    return { ok: true };
+  }, {});
   const [started] = useState(() => Date.now());
   const v = state.values ?? {};
 

@@ -49,7 +49,7 @@ export default async function ProfessionPage({ params }: PageProps<"/remeslnici/
 
   return (
     <main>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <SiteHeader />
       <header className="bg-ink text-white">
         <div className="mx-auto max-w-5xl px-5 pb-10 pt-6 sm:pt-8">

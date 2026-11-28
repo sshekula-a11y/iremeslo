@@ -65,9 +65,14 @@ select register_company('Firma A s.r.o.', '25020137', 'CZ25020137', 'Hybernská 
 
 insert into clients (company_id, kind, name, email) values (:'company_a', 'person', 'Jan Novák', 'jan@novak.cz') returning id as client_a \gset
 insert into employees (company_id, name, rate_day, user_id) values (:'company_a', 'Petr Pracovník', 2500, '00000000-0000-0000-0000-0000000000a2') returning id as emp_a \gset
+select t_fails(format($q$insert into memberships (company_id, user_id, role) values (%L, %L, 'office')$q$, :'company_a', '00000000-0000-0000-0000-0000000000a1'),
+  'ani majitel nepřidá člena přímým zápisem (jen přes pozvánku)');
+reset role;
 insert into memberships (company_id, user_id, role) values
   (:'company_a', '00000000-0000-0000-0000-0000000000a1', 'office'),
   (:'company_a', '00000000-0000-0000-0000-0000000000a2', 'worker');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
 
 insert into jobs (company_id, title, client_id, date_from, date_to, vat_rate) values
   (:'company_a', 'Střecha Novák', :'client_a', '2026-12-01', '2026-12-03', 12) returning id as job_a, number as job_a_no \gset
@@ -230,11 +235,18 @@ select t_eq(t_affected(format($q$update companies set name = 'x' where id = %L$q
 select t_eq((select count(*) from audit_log), 0, 'audit log vidí jen majitel');
 
 select t_login('00000000-0000-0000-0000-00000000000a');  -- majitel A
-select t_fails(format($q$delete from memberships where company_id = %L and role = 'owner'$q$, :'company_a'), 've firmě musí zůstat majitel');
+select t_eq(t_affected(format($q$delete from memberships where company_id = %L and role = 'owner'$q$, :'company_a')), 0, 've firmě musí zůstat majitel (sám sebe neodebere)');
 select t_eq(((select count(*) from audit_log where table_name = 'documents') > 0)::int, 1, 'změny dokladů jsou v audit logu');
 
 -- pozvánka
-select create_invitation(:'company_a', 'cizi@test.cz', 'office') as token \gset
+select t_eq((select count(*)::int from pg_proc where proname = 'create_invitation'), 0, 'stará funkce create_invitation (vracela token) je zrušená');
+select t_fails(format($q$insert into invitations (company_id, email, role, token_hash, invited_by) values (%L, 'cizi@test.cz', 'office', 'x', %L)$q$,
+  :'company_a', '00000000-0000-0000-0000-00000000000a'), 'pozvánku nejde založit přímým zápisem (obešlo by e-mail i limity)');
+reset role;
+select 'pozvanka-test-' || md5(random()::text) as token \gset
+insert into invitations (company_id, email, role, token_hash, invited_by)
+values (:'company_a', 'cizi@test.cz', 'office', encode(extensions.digest(:'token', 'sha256'), 'hex'), '00000000-0000-0000-0000-00000000000a');
+set role authenticated;
 select t_login('00000000-0000-0000-0000-0000000000ff');
 select t_fails(format('select accept_invitation(%L)', 'spatny-kod'), 'neplatný kód pozvánky neprojde');
 select t_text(accept_invitation(:'token')::text, :'company_a', 'pozvaný kolega se přidal do firmy A');
@@ -254,11 +266,11 @@ select t_fails(format($q$update subscriptions set plan_id = 'bez_limitu' where c
 reset role;
 update subscriptions set plan_id = 'zakladni' where company_id = :'company_a';
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a5', 'paty@test.cz'), ('00000000-0000-0000-0000-0000000000a6', 'sesty@test.cz');
-set role authenticated;
-select t_login('00000000-0000-0000-0000-00000000000a');
 insert into memberships (company_id, user_id, role) values (:'company_a', '00000000-0000-0000-0000-0000000000a5', 'worker');
 select t_fails(format($q$insert into memberships (company_id, user_id, role) values (%L, %L, 'worker')$q$, :'company_a', '00000000-0000-0000-0000-0000000000a6'),
   'tarif Základní pustí nejvýš 5 uživatelů');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
 
 -- ---------- režim jen pro čtení (neuhrazené předplatné) ----------
 reset role;

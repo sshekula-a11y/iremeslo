@@ -33,3 +33,8 @@ create policy files_worker_photos_write on storage.objects for insert to authent
     and (storage.foldername(name))[2] = 'jobs'
     and app.is_assigned(((storage.foldername(name))[1])::uuid, ((storage.foldername(name))[3])::uuid)
   );
+
+-- Soukromé úložiště: jen obrázky a PDF do 20 MB (nahraný HTML/SVG by šel otevřít jako stránka). Audit 11/2026.
+update storage.buckets set file_size_limit = 20971520,
+  allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
+where id = 'files';
