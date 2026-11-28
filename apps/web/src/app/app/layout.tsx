@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { requireCompany } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { todayInPrague } from "@/lib/calendar";
@@ -14,6 +15,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     isWorker ? Promise.resolve({ data: null }) : supabase.rpc("my_subscription", { p_company: company.id }),
     supabase.rpc("my_email_status"),
   ]);
+  // Aktivní uživatelé pro přehled v administraci: jeden záznam za den, až po odeslání stránky.
+  after(async () => { await supabase.rpc("touch_activity"); });
 
   return (
     <>

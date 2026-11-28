@@ -11,11 +11,26 @@ interface Overview {
   paying: number; read_only: number; mrr: string;
   weekly: { week: string; companies: number; users: number }[];
 }
-type FunnelRow = { inquiries: number; confirmed: number; contacts: number; signups: number; companies: number; activated: number; paying: number };
-interface Funnel { weekly: (FunnelRow & { week: string })[]; total: FunnelRow }
+type FunnelRow = {
+  inquiries: number; confirmed: number; contacts: number; offers: number; accepted: number;
+  signups: number; companies: number; first_job: number; activated: number; paying: number; active: number;
+};
+interface Funnel { weekly: (FunnelRow & { week: string })[]; total: FunnelRow; active_7d: number; active_30d: number; tracking_since: string | null }
 
-const CUSTOMER_COLS: [keyof FunnelRow, string][] = [["inquiries", "Odeslané poptávky"], ["confirmed", "Potvrzené"], ["contacts", "Zobrazené kontakty"]];
-const TRADE_COLS: [keyof FunnelRow, string][] = [["signups", "Registrace"], ["companies", "Firmy"], ["activated", "Aktivované"], ["paying", "Platící"]];
+const CUSTOMER_COLS: [keyof FunnelRow, string][] = [["inquiries", "Poptávky"], ["confirmed", "Potvrzené"], ["contacts", "Kontakty"], ["offers", "Nabídky"], ["accepted", "Vybrané"]];
+const TRADE_COLS: [keyof FunnelRow, string][] = [["signups", "Registrace"], ["companies", "Firmy"], ["first_job", "1. zakázka"], ["activated", "Aktivované"], ["paying", "Platící"], ["active", "Aktivní"]];
+
+/** Konverzní kroky: [z, do, popis]. Počítá se ze součtu posledních 12 týdnů. */
+const STEPS: [keyof FunnelRow, keyof FunnelRow, string][] = [
+  ["inquiries", "confirmed", "Poptávka → potvrzená"],
+  ["confirmed", "offers", "Potvrzená poptávka → nabídka"],
+  ["offers", "accepted", "Nabídka → vybraná"],
+  ["signups", "companies", "Registrace → firma"],
+  ["companies", "first_job", "Firma → první zakázka"],
+  ["companies", "activated", "Firma → první doklad"],
+  ["companies", "paying", "Firma → platící"],
+];
+const pct = (a: number, b: number) => (a > 0 ? `${Math.round((b / a) * 100)} %` : "–");
 
 interface Action { at: string; action: string; company_id: string | null; company_name: string | null; target_email: string | null; detail: Record<string, unknown>; admin_email: string | null }
 
@@ -81,7 +96,7 @@ export default async function AdminOverview() {
             </p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[42rem] text-[14px]">
+            <table className="w-full min-w-[56rem] text-[14px]">
               <thead className="bg-paper text-left text-[12px] text-muted">
                 <tr>
                   <th className="px-3 py-2 font-medium">Týden od</th>
@@ -93,22 +108,47 @@ export default async function AdminOverview() {
                 {[...funnel.weekly].reverse().map((w) => (
                   <tr key={w.week}>
                     <td className="whitespace-nowrap px-3 py-1.5 text-muted">{adminDate(w.week)}</td>
-                    {CUSTOMER_COLS.map(([k]) => <td key={k} className={`px-3 py-1.5 text-right ${w[k] ? "font-semibold" : "text-muted"}`}>{w[k]}</td>)}
-                    {TRADE_COLS.map(([k], i) => <td key={k} className={`px-3 py-1.5 text-right ${i === 0 ? "border-l border-line" : ""} ${w[k] ? "font-semibold" : "text-muted"}`}>{w[k]}</td>)}
+                    {CUSTOMER_COLS.map(([k]) => <td key={k} className={`px-3 py-1.5 text-right ${w[k] ? "font-semibold" : "text-muted"}`}>{w[k] ?? 0}</td>)}
+                    {TRADE_COLS.map(([k], i) => <td key={k} className={`px-3 py-1.5 text-right ${i === 0 ? "border-l border-line" : ""} ${w[k] ? "font-semibold" : "text-muted"}`}>{w[k] ?? 0}</td>)}
                   </tr>
                 ))}
               </tbody>
               <tfoot className="num border-t-2 border-line bg-paper font-bold">
                 <tr>
                   <td className="px-3 py-2">Celkem</td>
-                  {CUSTOMER_COLS.map(([k]) => <td key={k} className="px-3 py-2 text-right">{funnel.total[k]}</td>)}
-                  {TRADE_COLS.map(([k], i) => <td key={k} className={`px-3 py-2 text-right ${i === 0 ? "border-l border-line" : ""}`}>{funnel.total[k]}</td>)}
+                  {CUSTOMER_COLS.map(([k]) => <td key={k} className="px-3 py-2 text-right">{funnel.total[k] ?? 0}</td>)}
+                  {TRADE_COLS.map(([k], i) => <td key={k} className={`px-3 py-2 text-right ${i === 0 ? "border-l border-line" : ""}`}>{funnel.total[k] ?? 0}</td>)}
                 </tr>
               </tfoot>
             </table>
           </div>
+          <p className="border-t border-line px-4 py-2 text-[12px] text-muted">„Aktivní“ v řádku celkem = za posledních 30 dní. Celkem u ostatních sloupců = od začátku.</p>
         </section>
       )}
+
+      {funnel && (() => {
+        const sum = (k: keyof FunnelRow) => funnel.weekly.reduce((a, w) => a + (w[k] ?? 0), 0);
+        return (
+          <section className="card" aria-labelledby="konverze">
+            <div className="border-b border-line px-4 py-3">
+              <h2 id="konverze" className="font-display text-[17px] font-bold">Konverzní poměry (posledních 12 týdnů)</h2>
+              <p className="text-[13px] text-muted">
+                Aktivní uživatelé: <strong className="text-ink">{funnel.active_7d ?? 0}</strong> za 7 dní, <strong className="text-ink">{funnel.active_30d ?? 0}</strong> za 30 dní
+                {funnel.tracking_since ? ` (měříme od ${adminDate(funnel.tracking_since)})` : " (měření právě začalo)"}.
+              </p>
+            </div>
+            <ul className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
+              {STEPS.map(([a, b, label]) => (
+                <li key={label} className="bg-white px-4 py-3">
+                  <p className="text-[13px] text-muted">{label}</p>
+                  <p className="num font-display text-[22px] font-extrabold">{pct(sum(a), sum(b))}</p>
+                  <p className="num text-[12px] text-muted">{sum(b)} z {sum(a)}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
 
       <section className="card" aria-labelledby="zasahy">
         <h2 id="zasahy" className="border-b border-line px-4 py-3 font-display text-[17px] font-bold">Poslední zásahy</h2>
