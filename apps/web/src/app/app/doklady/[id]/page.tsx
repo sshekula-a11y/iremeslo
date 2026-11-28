@@ -10,6 +10,7 @@ import { PdfDownload } from "@/components/PdfDownload";
 import { DocStatusBadge, docState } from "@/components/DocStatusBadge";
 import { IssueDdppButton, MarkPaidForm } from "./PaymentPanel";
 import { SignPanel, type SignLinkStatus, type SignSlot } from "./SignPanel";
+import { QuotePanel, type QuoteStatus } from "./QuotePanel";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Doklad" };
@@ -44,6 +45,18 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
     const r = data as { state: SignLinkStatus["state"]; sent_to: string | null; expires_at: string; opened_at: string | null } | null;
     if (r) link = { state: r.state, sentTo: r.sent_to, expires: formatDate(r.expires_at.slice(0, 10)), opened: r.opened_at ? formatDate(r.opened_at.slice(0, 10)) : null };
   }
+  let quote: QuoteStatus | null = null;
+  if (doc.type === "quote") {
+    const { data } = await (await createClient()).rpc("quote_status", { p_document: doc.id });
+    const q = data as { version: number; link: { state: NonNullable<QuoteStatus["link"]>["state"]; sent_to: string | null; created_at: string; expires_at: string; opened_at: string | null; newer: string | null } | null;
+      decision: { decision: "accepted" | "rejected"; name: string; note: string | null; decided_at: string } | null } | null;
+    const when = (ts: string) => new Date(ts).toLocaleString("cs-CZ", { timeZone: "Europe/Prague", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    if (q) quote = {
+      version: q.version,
+      link: q.link ? { state: q.link.state, sentTo: q.link.sent_to, sent: when(q.link.created_at), expires: formatDate(q.link.expires_at.slice(0, 10)), opened: q.link.opened_at ? when(q.link.opened_at) : null, newer: q.link.newer } : null,
+      decision: q.decision ? { decision: q.decision.decision, name: q.decision.name, note: q.decision.note, at: when(q.decision.decided_at) } : null,
+    };
+  }
   const signedBy = (side: "supplier" | "customer") => {
     const x = doc.signatures.find((g) => g.side === side);
     return x ? { name: x.signerName, at: formatDate(x.signedAt.slice(0, 10)) } : null;
@@ -60,7 +73,11 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
           {doc.jobId && <Link href={`/app/zakazky/${doc.jobId}`} className="text-[14px] text-muted hover:text-ink">← Zakázka</Link>}
           <h1 className="font-display text-[24px] font-extrabold">{doc.type === "reminder" && (snap as unknown as { level?: string }).level === "final" ? "Předžalobní výzva" : DOC_TYPE_LABELS[doc.type]} <span className="num">{doc.number}</span></h1>
           {payable ? <DocStatusBadge state={state} /> : (
-            <span className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-muted ring-1 ring-line">{DOC_STATUS_LABELS[doc.status] ?? doc.status}</span>
+            quote?.decision ? (
+              <span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${quote.decision.decision === "accepted" ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
+                {quote.decision.decision === "accepted" ? "Přijata zákazníkem" : "Odmítnuta zákazníkem"}
+              </span>
+            ) : <span className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-muted ring-1 ring-line">{DOC_STATUS_LABELS[doc.status] ?? doc.status}</span>
           )}
         </div>
         <PdfDownload view={doc.view} fileName={`${FILE_PREFIX[doc.type] ?? "Doklad"}-${doc.number}.pdf`} />
@@ -152,6 +169,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
               ? "Při předání díla protokol podepište s objednatelem prstem níže, nebo ho vytiskněte, vyplňte a podepište na papíře."
               : "Vystavený doklad už nejde měnit ani smazat."}
       </p>
+      {quote && <QuotePanel documentId={doc.id} docTitle={`cenovou nabídku ${doc.number}`} customerEmail={party.customer?.email ?? ""} status={quote} canceled={doc.status === "canceled"} />}
       {signable && <SignPanel documentId={doc.id} docTitle={`${DOC_TYPE_LABELS[doc.type]} ${doc.number}`} slots={slots} defaultPlace={party.supplier?.city ?? ""} customerEmail={party.customer?.email ?? ""} link={link} />}
       <DocumentPaper v={doc.view} />
     </div>

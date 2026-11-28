@@ -1301,5 +1301,57 @@ reset role;
 delete from stock_items where company_id = :'company_a';
 update subscriptions set plan_id = 'bez_limitu' where company_id = :'company_a';
 
+-- ---------- schválení nabídky zákazníkem (041) ----------
+reset role;
+update jobs set status = 'inquiry' where id = :'job_a';
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select send_quote(%L)', :'cn1'), 'cizí firma nemůže poslat moji nabídku');
+select t_fails(format('select job_history(%L, %L)', :'company_a', :'job_a'), 'cizí firma nevidí historii mé zakázky');
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_fails(format('select send_quote(%L, %L)', :'cn1', 'neni-email'), 'nabídku nejde poslat na neplatný e-mail');
+select send_quote(:'cn1', 'delivered+nabidka@resend.dev') ->> 'link' as q_link \gset
+select regexp_replace(:'q_link', '^.*/nabidka/', '') as q_token \gset
+select t_eq((length(:'q_token') = 64)::int, 1, 'odkaz na nabídku má 256 bitů náhody');
+select t_text((select status from documents where id = :'cn1'), 'sent', 'odeslaná nabídka má stav odesláno');
+select t_text((select status from jobs where id = :'job_a'), 'quote_sent', 'zakázka po odeslání nabídky: nabídka odeslána');
+reset role;
+select t_eq((select count(*)::int from app.quote_links where token_hash = :'q_token'), 0, 'v databázi je jen otisk odkazu, ne odkaz');
+set role anon;
+select t_text(get_quote('a' || repeat('0', 63)) ->> 'state', 'invalid', 'vymyšlený odkaz nic neukáže');
+select t_text(get_quote(:'q_token') ->> 'state', 'open', 'zákazník otevře nabídku bez registrace');
+select t_text(get_quote(:'q_token') #>> '{document,number}', 'CN-2026-001', 'zákazník vidí číslo nabídky');
+select t_fails('select count(*) from app.quote_links', 'odkazy nejsou čitelné bez funkce');
+select t_fails(format('select decide_quote(%L, %L, %L)', :'q_token', 'accepted', 'J'), 'přijetí bez jména neprojde');
+select t_fails(format('select decide_quote(%L, %L, %L)', :'q_token', 'maybe', 'Jan Novák'), 'neznámé rozhodnutí neprojde');
+select t_text(decide_quote(:'q_token', 'accepted', 'Jan Novák', 'Začít prosím v pondělí') ->> 'decision', 'accepted', 'zákazník nabídku přijme');
+select t_fails(format('select decide_quote(%L, %L, %L)', :'q_token', 'rejected', 'Jan Novák'), 'o nabídce nejde rozhodnout podruhé');
+select t_text(get_quote(:'q_token') ->> 'state', 'accepted', 'po přijetí odkaz ukazuje přijatou nabídku');
+reset role;
+select t_text((select status from jobs where id = :'job_a'), 'approved', 'přijatá nabídka: zakázka odsouhlasena');
+select t_text((select name from app.quote_decisions where document_id = :'cn1'), 'Jan Novák', 'uloží se jméno zákazníka');
+select t_eq((select count(*)::int from app.quote_decisions where document_id = :'cn1' and decided_at is not null), 1, 'uloží se čas rozhodnutí');
+select t_eq((select count(*)::int from app.funnel_log where event in ('quote_sent', 'quote_accepted')), 2, 'odeslání a přijetí nabídky jsou v analytice');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_text(quote_status(:'cn1') #>> '{decision,decision}', 'accepted', 'řemeslník vidí rozhodnutí zákazníka');
+select t_fails(format('select send_quote(%L)', :'cn1'), 'rozhodnutou nabídku nejde poslat znovu');
+select t_eq((select count(*)::int from jsonb_array_elements(job_history(:'company_a', :'job_a')) e where e ->> 'kind' in ('quote_sent', 'quote_accepted', 'quote_opened')), 3,
+  'historie zakázky: odeslání, otevření a přijetí nabídky');
+-- verze: nová nabídka ke stejné zakázce nahradí odkaz na starší
+insert into documents (company_id, job_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'job_a', 'quote', 'standard', 70000, '{"kind":"quote","lines":[{"description":"Nátěr v2"}]}') returning id as cn2 \gset
+select issue_document(:'cn2', '2026-11-23') \g /dev/null
+insert into documents (company_id, job_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'job_a', 'quote', 'standard', 68000, '{"kind":"quote","lines":[{"description":"Nátěr v3"}]}') returning id as cn3 \gset
+select issue_document(:'cn3', '2026-11-24') \g /dev/null
+select regexp_replace(send_quote(:'cn2') ->> 'link', '^.*/nabidka/', '') as q2_token \gset
+select t_eq((send_quote(:'cn3') ->> 'version')::int, 3, 'třetí nabídka k zakázce je 3. verze');
+set role anon;
+select t_text(get_quote(:'q2_token') ->> 'state', 'superseded', 'starší verze nabídky je nahrazená novější');
+select t_fails(format('select decide_quote(%L, %L, %L)', :'q2_token', 'accepted', 'Jan Novák'), 'nahrazenou verzi nejde přijmout');
+reset role;
+select t_text((select status from jobs where id = :'job_a'), 'approved', 'nová verze nevrátí odsouhlasenou zakázku zpět');
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

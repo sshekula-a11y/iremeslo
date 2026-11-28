@@ -7,6 +7,7 @@ import { DOC_TYPE_LABELS, listJobDocuments } from "@/lib/documents/load";
 import { czk, formatDate } from "@/lib/format";
 import { todayInPrague } from "@/lib/calendar";
 import { DocStatusBadge, docState } from "@/components/DocStatusBadge";
+import { JobHistory } from "./JobHistory";
 
 export const metadata: Metadata = { title: "Zakázka" };
 
@@ -57,6 +58,7 @@ export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">
       </section>
 
       <JobForm key={draft.id} initial={draft} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct} />
+      <JobHistory companyId={company.id} jobId={id} />
     </>
   );
 }
