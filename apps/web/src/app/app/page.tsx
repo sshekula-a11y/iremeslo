@@ -49,17 +49,20 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
   const monthName = new Intl.DateTimeFormat("cs-CZ", { month: "long", timeZone: "Europe/Prague" }).format(new Date(`${month}-15T12:00:00Z`));
   // Co je potřeba udělat: peníze a zákazníci, kteří čekají (počty z vlastních zakázek a faktur).
   const weekAgo = new Date(today.getTime() - 7 * 86400000).toISOString();
-  const [{ count: doneCount }, { count: inquiryCount }, { count: staleQuotes }] = await Promise.all([
+  const [{ count: doneCount }, { count: inquiryCount }, { count: staleQuotes }, { data: stockMin }] = await Promise.all([
     supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("status", "done"),
     supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("status", "inquiry"),
     supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("status", "quote_sent").lt("updated_at", weekAgo),
+    supabase.from("stock_items").select("qty, min_qty").eq("company_id", company.id).not("min_qty", "is", null),
   ]);
+  const lowStock = (stockMin ?? []).filter((i) => Number(i.qty) <= Number(i.min_qty)).length;
   const overdueCount = (open ?? []).filter((d) => d.due_date && d.due_date < todayIso).length;
   const plural = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n < 5 ? few : many}`;
   const todos = [
     overdueCount > 0 && { href: "/app/faktury?f=po-splatnosti", bad: true, text: `${plural(overdueCount, "faktura je", "faktury jsou", "faktur je")} po splatnosti`, action: "Poslat upomínku" },
     (doneCount ?? 0) > 0 && { href: "/app/zakazky?stav=done", text: `${plural(doneCount ?? 0, "dokončená zakázka čeká", "dokončené zakázky čekají", "dokončených zakázek čeká")} na fakturu`, action: "Vyfakturovat" },
     (inquiryCount ?? 0) > 0 && { href: "/app/zakazky?stav=inquiry", text: `${plural(inquiryCount ?? 0, "poptávka čeká", "poptávky čekají", "poptávek čeká")} na nabídku`, action: "Spočítat a poslat" },
+    lowStock > 0 && { href: "/app/sklad?nizky=1", text: `${plural(lowStock, "položka je", "položky jsou", "položek je")} ve skladu pod minimem`, action: "Doobjednat" },
     (staleQuotes ?? 0) > 0 && { href: "/app/zakazky?stav=quote_sent", text: `${plural(staleQuotes ?? 0, "nabídka je", "nabídky jsou", "nabídek je")} bez odpovědi déle než týden`, action: "Připomenout se" },
   ].filter(Boolean) as { href: string; text: string; action: string; bad?: boolean }[];
   const { count: professionCount } = await supabase

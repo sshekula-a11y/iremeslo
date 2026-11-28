@@ -1226,5 +1226,25 @@ reset role;
 delete from memberships where company_id = :'company_a' and user_id = :'new_user';
 update employees set user_id = null where id = :'inv_emp';
 
+-- ---------- sklad (037) ----------
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+insert into stock_items (company_id, name, unit, min_qty, purchase_price) values (:'company_a', 'Malířská barva 15 kg', 'ks', 5, 520) returning id as stk \gset
+select t_eq((stock_move(:'stk', 'in', 12, null, 'Nákup DEK') = 12)::int, 1, 'příjem na sklad');
+select t_eq((stock_move(:'stk', 'out', 4, null, null) = 8)::int, 1, 'výdej ze skladu');
+select t_fails(format('select stock_move(%L, %L, 100)', :'stk', 'out'), 'vydat víc, než je na skladě, nejde');
+select t_eq((stock_move(:'stk', 'count', 7, null, 'Inventura') = 7)::int, 1, 'inventura nastaví skutečný stav');
+select t_fails(format('update stock_items set qty = 999 where id = %L', :'stk'), 'množství nejde přepsat bez pohybu');
+select t_eq(t_affected(format($q$update stock_items set name = 'Barva bílá 15 kg', min_qty = 3 where id = %L$q$, :'stk')), 1, 'položku jde upravit');
+select t_eq((select count(*)::int from stock_movements where item_id = :'stk'), 3, 'historie pohybů');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_eq((select count(*)::int from stock_items where id = :'stk'), 0, 'cizí firma sklad nevidí');
+select t_fails(format('select stock_move(%L, %L, 1)', :'stk', 'out'), 'cizí firma ze skladu nevydá');
+select t_eq(t_affected(format('delete from stock_items where id = %L', :'stk')), 0, 'cizí firma položku nesmaže');
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq(t_affected(format('delete from stock_items where id = %L', :'stk')), 1, 'položku jde smazat');
+select t_eq((select count(*)::int from stock_movements where item_id = :'stk'), 0, 's položkou zmizí i její pohyby');
+reset role;
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'
