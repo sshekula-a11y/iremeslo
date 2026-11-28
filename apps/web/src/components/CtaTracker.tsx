@@ -8,6 +8,9 @@ const CTAS: [RegExp, string][] = [
   [/^\/poptavky\/nova(\?|$)/, "zadat_poptavku"],
   [/^\/prihlaseni\?rezim=registrace/, "vyzkouset_zdarma"],
   [/^\/registrace-firmy/, "zaregistrovat_firmu"],
+  [/^\/pro-remeslniky$/, "produkt_remeslnici"],
+  [/^\/firmy$/, "produkt_firmy"],
+  [/^\/svj$/, "produkt_svj"],
 ];
 
 /**

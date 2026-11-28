@@ -10,6 +10,7 @@ import { FAQ_TRADESMEN } from "@/lib/faq";
 import { FEATURES, TRADESMAN_STEPS as STEPS, TRUST } from "@/lib/marketing";
 import { PRICE_FROM } from "@/lib/pricing";
 import { LANDINGS } from "@/lib/landings";
+import { ProductCards } from "@/components/ProductCards";
 
 export const metadata: Metadata = {
   title: "Program pro řemeslníky – zakázky, nabídky, faktury",
@@ -33,7 +34,7 @@ export default function TradesmenPage() {
       <SiteHeader current="pro-remeslniky" />
 
       <header className="bg-ink text-white">
-        <div className="mx-auto max-w-5xl px-5 pb-12 pt-10 sm:pt-14">
+        <div className="mx-auto max-w-6xl px-5 pb-12 pt-10 sm:pt-14">
           <p className="text-[13px] font-bold uppercase tracking-wider text-accent">Pro řemeslníky</p>
           <h1 className="mt-2 max-w-3xl font-display text-[34px] font-extrabold leading-[1.08] tracking-tight sm:text-[48px]">
             Více zakázek. <span className="text-accent">Méně administrativy.</span>
@@ -50,7 +51,7 @@ export default function TradesmenPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-5xl px-5">
+      <div className="mx-auto max-w-6xl px-5">
         <section className="pt-12" aria-labelledby="funkce">
           <h2 id="funkce" className="font-display text-[26px] font-extrabold">Vše pro vaše řemeslo na jednom místě</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -117,6 +118,12 @@ export default function TradesmenPage() {
             ))}
           </ul>
         </nav>
+
+        <section className="pt-12" aria-labelledby="dalsi-reseni">
+          <h2 id="dalsi-reseni" className="font-display text-[22px] font-extrabold">Máte partu nebo spravujete domy?</h2>
+          <p className="mt-1 text-[15px] text-muted">Stejná platforma má řešení i pro firmy s více lidmi a připravované řešení pro SVJ.</p>
+          <div className="mt-4"><ProductCards headingLevel={3} except="remeslnici" /></div>
+        </section>
 
         <section className="pt-12" aria-labelledby="otazky">
           <h2 id="otazky" className="mb-3 font-display text-[26px] font-extrabold">Časté otázky</h2>

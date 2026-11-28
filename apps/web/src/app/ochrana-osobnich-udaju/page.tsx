@@ -106,6 +106,15 @@ export default function PrivacyPage() {
           </p>
         </Part>
 
+        <Part id="svj" title="Zájemci o iRemeslo SVJ">
+          <p>
+            Když se přihlásíte k odběru zprávy o spuštění iRemeslo SVJ, uložíme e-mail, vaši roli (výbor, správce, vlastník),
+            případně počet bytů, obec a vaši poznámku. Použijeme je jen k tomu, abychom vám napsali o spuštění, a k přípravě
+            aplikace podle toho, co zájemci potřebují. Základem je váš souhlas (čl. 6 odst. 1 písm. a GDPR), který můžete kdykoli
+            odvolat e-mailem. Údaje smažeme nejpozději 12 měsíců od přihlášení.
+          </p>
+        </Part>
+
         <Part title="Jak dlouho údaje uchováváme">
           <p>
             Po dobu, kdy máte účet. Po jeho zrušení údaje smažeme nejpozději do 90 dnů, s výjimkou toho, co musíme uchovávat

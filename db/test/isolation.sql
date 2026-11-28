@@ -1353,5 +1353,16 @@ select t_fails(format('select decide_quote(%L, %L, %L)', :'q2_token', 'accepted'
 reset role;
 select t_text((select status from jobs where id = :'job_a'), 'approved', 'nová verze nevrátí odsouhlasenou zakázku zpět');
 
+-- ---------- zájemci o SVJ (042) ----------
+set role anon;
+select t_fails(format('select svj_waitlist_join(%L, %L)', 'spatny', 'vybor'), 'zájemce o SVJ musí mít platný e-mail');
+select t_fails(format('select svj_waitlist_join(%L, %L)', 'vybor@svj-test.cz', 'hacker'), 'neznámá role neprojde');
+select t_eq(svj_waitlist_join('vybor@svj-test.cz', 'vybor', 24, 'Brno')::int, 1, 'zájemce o SVJ se přihlásí bez účtu');
+select t_eq(svj_waitlist_join('VYBOR@svj-test.cz', 'spravce')::int, 1, 'opakovaná přihláška jen aktualizuje údaje');
+select t_fails('select count(*) from app.svj_waitlist', 'seznam zájemců není veřejně čitelný');
+select t_fails('select admin_svj_waitlist()', 'seznam zájemců vidí jen administrátor');
+reset role;
+select t_eq((select count(*)::int from app.svj_waitlist where email = 'vybor@svj-test.cz' and role = 'spravce' and units = 24), 1, 'jeden zájemce, aktuální role, počet jednotek zůstal');
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

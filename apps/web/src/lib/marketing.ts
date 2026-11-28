@@ -8,7 +8,7 @@
 export const FEATURES = [
   { title: "Nové zakázky", text: "Procházejte poptávky z vašeho oboru a kraje a ozvěte se zákazníkovi jako první." },
   { title: "Kalkulace", text: "Práce, materiál, lidé a výdaje. Hned vidíte cenu, náklady i marži." },
-  { title: "Cenové nabídky", text: "Profesionální PDF s logem, razítkem a podpisem za pár minut." },
+  { title: "Cenové nabídky", text: "Profesionální PDF s logem za pár minut. Zákazník ji přes odkaz přijme jedním klepnutím, vám přijde e-mail." },
   { title: "Faktury", text: "Pro plátce i neplátce DPH, zálohy, QR Platba a ISDOC. Čísla dokladů jdou po sobě." },
   { title: "Smlouvy a listiny", text: "Smlouva o dílo, předávací protokol, dodací list se soupisem prací, reklamační protokol a dodatek ke smlouvě." },
   { title: "Podpis prstem", text: "Zákazník podepíše listinu na vašem telefonu, nebo na dálku přes odkaz z e-mailu či SMS. Podpis je v PDF." },
@@ -49,4 +49,22 @@ export const SECURITY = [
   { title: "Do dat nenahlížíme", text: "Provozovatel do vašich zakázek a dokladů nenahlíží. Podporu poskytujeme jen na vaši žádost." },
   { title: "Data si kdykoli odnesete", text: "Faktury v ZIP (PDF + ISDOC) pro účetní, zákazníky do Excelu nebo vCard. Žádné uzamčení v programu." },
   { title: "Cookies jen se souhlasem", text: "Analytické a reklamní nástroje se načtou, jen když souhlasíte. Kontakty a obsah dokladů jim neposíláme." },
+];
+
+/** Celý obchodní proces v aplikaci – od získání zákazníka po vyhodnocení zisku (vše skutečně funguje). */
+export const PROCESS = [
+  { title: "Zákazník", text: "Poptávka z veřejného seznamu, nebo zákazník, kterého už máte." },
+  { title: "Zakázka a kalkulace", text: "Práce, materiál, lidé, stroje a výdaje. Hned vidíte cenu, náklady a marži." },
+  { title: "Cenová nabídka", text: "PDF s logem jedním klepnutím. Zákazníkovi ji pošlete e-mailem nebo odkazem." },
+  { title: "Schválení", text: "Zákazník nabídku přijme bez registrace. Vám přijde e-mail a zakázka se přepne na odsouhlasenou." },
+  { title: "Realizace", text: "Termín v kalendáři, smlouva o dílo a předávací protokol s podpisem prstem." },
+  { title: "Faktura a platba", text: "Faktura ze zakázky s QR Platbou, zálohy, upomínky. Zaplacené označíte jedním klepnutím." },
+  { title: "Vyhodnocení zisku", text: "Zisk a marže každé zakázky i celých měsíců v přehledu ziskovosti." },
+];
+
+/** Jak do sebe zapadají tři řešení platformy. */
+export const ECOSYSTEM = [
+  { who: "SVJ a zákazníci", what: "zadávají poptávky na opravy a údržbu – zdarma a bez registrace" },
+  { who: "Řemeslníci a firmy", what: "je dostanou e-mailem, spočítají cenu a pošlou nabídku ke schválení" },
+  { who: "Všichni", what: "mají zakázku, dokumenty, faktury a hodnocení na jednom místě" },
 ];
