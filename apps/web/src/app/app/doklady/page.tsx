@@ -75,7 +75,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/app/do
         <span className="ml-auto flex gap-1.5" aria-label="Rok">
           {[thisYear, thisYear - 1, thisYear - 2].map((y) => (
             <Link key={y} href={href({ rok: y })} aria-current={y === year ? "page" : undefined}
-              className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 ${y === year ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>{y}</Link>
+              className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${y === year ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>{y}</Link>
           ))}
         </span>
       </form>
@@ -85,7 +85,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/app/do
           {FILTERS.map((f) => (
             <li key={f.id}>
               <Link href={href({ druh: f.id })} aria-current={f.id === filter.id ? "page" : undefined}
-                className={`block whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 ${f.id === filter.id ? "bg-accent-soft text-ink ring-accent/40" : "bg-white text-ink/80 ring-line hover:bg-paper"}`}>{f.label}</Link>
+                className={`inline-flex whitespace-nowrap min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${f.id === filter.id ? "bg-accent-soft text-ink ring-accent/40" : "bg-white text-ink/80 ring-line hover:bg-paper"}`}>{f.label}</Link>
             </li>
           ))}
         </ul>

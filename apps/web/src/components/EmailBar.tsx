@@ -21,7 +21,7 @@ export function EmailBar({ status }: { status: EmailStatus | null }) {
           <span className="sm:hidden">Bez potvrzení nevystavíte fakturu.</span>
           <span className="hidden sm:inline">Odkaz jsme vám poslali na <span className="break-all font-semibold">{status.email}</span>. Faktury bude možné vystavovat až po potvrzení.</span>
         </p>
-        <button className="min-h-9 shrink-0 rounded-lg border border-ink/15 bg-white px-3 font-semibold hover:border-ink/40 disabled:opacity-60" disabled={pending}>
+        <button className="min-h-11 sm:min-h-9 shrink-0 rounded-lg border border-ink/15 bg-white px-3 font-semibold hover:border-ink/40 disabled:opacity-60" disabled={pending}>
           {pending ? "Odesílám…" : "Poslat znovu"}
         </button>
         {state.ok && <p className="w-full text-ok" role="status">Nový odkaz jsme odeslali. Pokud ho nenajdete, podívejte se i do složky Spam nebo Hromadné.</p>}

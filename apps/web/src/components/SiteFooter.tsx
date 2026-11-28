@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CookieSettingsLink } from "@/components/CookieSettingsLink";
 
-const link = "hover:text-ink hover:underline";
+const link = "inline-flex min-h-10 items-center hover:text-ink hover:underline sm:min-h-0";
 
 /** Patička veřejného webu: čtyři sloupce (zákazníci, řemeslníci, podpora, právní); údaje o provozovateli jsou na stránce Kontakt. */
 export function SiteFooter() {

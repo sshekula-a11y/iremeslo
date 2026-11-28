@@ -153,7 +153,7 @@ export function JobForm({
         <section className="card space-y-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="num text-[13px] font-semibold text-muted">{d.number ?? "Nová zakázka"}</p>
-            <select className="field w-auto py-1.5 text-[14px]" aria-label="Stav zakázky" value={d.status} onChange={(e) => set("status", e.target.value as JobStatus)}>
+            <select className="field min-h-11 w-auto py-1.5 text-[14px] sm:min-h-0" aria-label="Stav zakázky" value={d.status} onChange={(e) => set("status", e.target.value as JobStatus)}>
               {Object.entries(JOB_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
@@ -395,7 +395,8 @@ export function JobForm({
             </button>
           </div>
         )}
-        <div className="flex items-center gap-3 px-4 py-2 kb:py-1.5">
+        {/* Na telefonu nad lištou vyčnívá tlačítko „+“ – spodní okraj, aby nezakrylo výdělek a marži. */}
+        <div className="flex items-center gap-3 px-4 pb-7 pt-2 sm:py-2 kb:py-1.5">
           <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSummaryOpen((o) => !o)}
             aria-expanded={summaryOpen} aria-controls="souhrn-detail">
             {summary ? (
@@ -476,7 +477,8 @@ function UnitSelect({ value, onChange }: { value: string; onChange: (v: string) 
   return (
     <label className="block sm:col-span-2">
       <span className="mb-0.5 block text-[11px] font-medium text-muted">Jednotka</span>
-      <select className="field" value={value} onChange={(e) => onChange(e.target.value)}>
+      {/* Na počítači je sloupec úzký – menší vnitřní okraj, aby se vešlo i „paušál“. */}
+      <select className="field sm:pl-2 sm:pr-1" value={value} onChange={(e) => onChange(e.target.value)}>
         {DEFAULT_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
       </select>
     </label>
@@ -504,7 +506,7 @@ function Figure({ label, value, strong, tone }: { label: string; value: string; 
 function IconBtn({ label, onClick, disabled, danger, children }: { label: string; onClick: () => void; disabled?: boolean; danger?: boolean; children: React.ReactNode }) {
   return (
     <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled}
-      className={`flex size-9 items-center justify-center rounded-lg border border-line bg-white text-[15px] disabled:opacity-30 ${danger ? "text-warn" : "text-muted"}`}>
+      className={`flex size-11 sm:size-9 items-center justify-center rounded-lg border border-line bg-white text-[15px] disabled:opacity-30 ${danger ? "text-warn" : "text-muted"}`}>
       {children}
     </button>
   );

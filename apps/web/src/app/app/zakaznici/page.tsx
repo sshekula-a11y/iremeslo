@@ -31,8 +31,8 @@ export default async function ClientsPage() {
                   </p>
                 </div>
                 <div className="flex gap-3 text-[14px]">
-                  {c.phone && <a className="text-accent-ink" href={`tel:${c.phone}`}>{c.phone}</a>}
-                  {c.email && <a className="text-accent-ink" href={`mailto:${c.email}`}>{c.email}</a>}
+                  {c.phone && <a className="text-accent-ink inline-flex min-h-11 items-center sm:min-h-0" href={`tel:${c.phone}`}>{c.phone}</a>}
+                  {c.email && <a className="text-accent-ink inline-flex min-h-11 items-center sm:min-h-0" href={`mailto:${c.email}`}>{c.email}</a>}
                 </div>
               </div>
             ))

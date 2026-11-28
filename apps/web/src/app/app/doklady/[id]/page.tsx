@@ -70,12 +70,12 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
       {(payable || doc.type === "contract") && (
         <nav className="flex flex-wrap gap-2" aria-label="Navazující listiny">
           {payable && doc.status !== "paid" && <>
-            <Link href={`/app/listiny/nova?typ=upominka&doklad=${doc.id}`} className="btn-ghost min-h-9 px-3 text-[14px]">Upomínka</Link>
-            <Link href={`/app/listiny/nova?typ=vyzva&doklad=${doc.id}`} className="btn-ghost min-h-9 px-3 text-[14px]">Předžalobní výzva</Link>
-            <Link href={`/app/listiny/nova?typ=prijmovy-doklad&doklad=${doc.id}`} className="btn-ghost min-h-9 px-3 text-[14px]">Příjmový pokladní doklad</Link>
+            <Link href={`/app/listiny/nova?typ=upominka&doklad=${doc.id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Upomínka</Link>
+            <Link href={`/app/listiny/nova?typ=vyzva&doklad=${doc.id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Předžalobní výzva</Link>
+            <Link href={`/app/listiny/nova?typ=prijmovy-doklad&doklad=${doc.id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Příjmový pokladní doklad</Link>
           </>}
-          {doc.type === "contract" && <Link href={`/app/listiny/nova?typ=dodatek&doklad=${doc.id}`} className="btn-ghost min-h-9 px-3 text-[14px]">Dodatek ke smlouvě</Link>}
-          <Link href={`/app/listiny/nova?typ=reklamace&doklad=${doc.id}`} className="btn-ghost min-h-9 px-3 text-[14px]">Reklamace</Link>
+          {doc.type === "contract" && <Link href={`/app/listiny/nova?typ=dodatek&doklad=${doc.id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Dodatek ke smlouvě</Link>}
+          <Link href={`/app/listiny/nova?typ=reklamace&doklad=${doc.id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Reklamace</Link>
         </nav>
       )}
 

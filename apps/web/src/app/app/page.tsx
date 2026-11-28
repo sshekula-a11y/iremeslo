@@ -1,7 +1,7 @@
 import { DataLayerEvent } from "@/components/DataLayerEvent";
 import Link from "next/link";
 import { requireStaff } from "@/lib/data";
-import { JOB_STATUSES, type JobStatus } from "@/lib/labels";
+import type { JobStatus } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/server";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatDate } from "@/lib/format";
@@ -47,6 +47,21 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
   const thisMonth = totals(await loadJobProfits(company, `${month}-01`, monthEnd));
   const kc0 = (n: number) => `${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 0 }).format(Math.round(n / 100))} Kč`;
   const monthName = new Intl.DateTimeFormat("cs-CZ", { month: "long", timeZone: "Europe/Prague" }).format(new Date(`${month}-15T12:00:00Z`));
+  // Co je potřeba udělat: peníze a zákazníci, kteří čekají (počty z vlastních zakázek a faktur).
+  const weekAgo = new Date(today.getTime() - 7 * 86400000).toISOString();
+  const [{ count: doneCount }, { count: inquiryCount }, { count: staleQuotes }] = await Promise.all([
+    supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("status", "done"),
+    supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("status", "inquiry"),
+    supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("status", "quote_sent").lt("updated_at", weekAgo),
+  ]);
+  const overdueCount = (open ?? []).filter((d) => d.due_date && d.due_date < todayIso).length;
+  const plural = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n < 5 ? few : many}`;
+  const todos = [
+    overdueCount > 0 && { href: "/app/faktury?f=po-splatnosti", bad: true, text: `${plural(overdueCount, "faktura je", "faktury jsou", "faktur je")} po splatnosti`, action: "Poslat upomínku" },
+    (doneCount ?? 0) > 0 && { href: "/app/zakazky?stav=done", text: `${plural(doneCount ?? 0, "dokončená zakázka čeká", "dokončené zakázky čekají", "dokončených zakázek čeká")} na fakturu`, action: "Vyfakturovat" },
+    (inquiryCount ?? 0) > 0 && { href: "/app/zakazky?stav=inquiry", text: `${plural(inquiryCount ?? 0, "poptávka čeká", "poptávky čekají", "poptávek čeká")} na nabídku`, action: "Spočítat a poslat" },
+    (staleQuotes ?? 0) > 0 && { href: "/app/zakazky?stav=quote_sent", text: `${plural(staleQuotes ?? 0, "nabídka je", "nabídky jsou", "nabídek je")} bez odpovědi déle než týden`, action: "Připomenout se" },
+  ].filter(Boolean) as { href: string; text: string; action: string; bad?: boolean }[];
   const { count: professionCount } = await supabase
     .from("company_professions").select("profession_slug", { count: "exact", head: true }).eq("company_id", company.id);
   const unpaid = (open ?? []).reduce((sum, d) => sum + toHundredths(d.total_due), 0);
@@ -76,6 +91,22 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
         </Link>
       )}
 
+      {todos.length > 0 && (
+        <section className="card" aria-labelledby="ukoly">
+          <h2 id="ukoly" className="border-b border-line px-4 py-3 font-display text-[17px] font-bold">Co je potřeba udělat</h2>
+          <ul className="divide-y divide-line">
+            {todos.map((t) => (
+              <li key={t.href}>
+                <Link href={t.href} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 hover:bg-paper">
+                  <span className={`text-[15px] ${t.bad ? "font-semibold text-warn" : ""}`}>{t.text}</span>
+                  <span className="shrink-0 text-[14px] font-semibold text-accent-ink">{t.action} →</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Zakázky tento týden" value={String(jobs?.length ?? 0)} />
         <Stat label="Poptávky a nabídky" value={String(inquiries ?? 0)} />
@@ -86,7 +117,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
       <section className="card" aria-labelledby="mesic">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
           <h2 id="mesic" className="font-display text-[17px] font-bold first-letter:uppercase">{monthName}: kolik vyděláváte</h2>
-          <Link href="/app/ziskovost" className="text-[14px] font-semibold text-accent-ink hover:underline">Ziskovost zakázek →</Link>
+          <Link href="/app/ziskovost" className="inline-flex min-h-11 items-center sm:min-h-0 text-[14px] font-semibold text-accent-ink hover:underline">Ziskovost zakázek →</Link>
         </div>
         {thisMonth.count > 0 ? (
           <dl className="grid grid-cols-3 gap-3 px-4 py-3">
@@ -124,7 +155,6 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
           </div>
         )}
       </section>
-      <p className="text-[13px] text-muted">Stavy zakázek: {Object.values(JOB_STATUSES).join(" → ")}</p>
     </div>
   );
 }

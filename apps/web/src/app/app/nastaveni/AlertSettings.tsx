@@ -71,12 +71,12 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
             <legend className="label">Odkud</legend>
             <div className="flex flex-wrap gap-1.5">
               <button type="button" disabled={!canEdit} onClick={() => change({ ...s, regions: [] })} aria-pressed={allCz}
-                className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 ${allCz ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>Celá ČR</button>
+                className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${allCz ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>Celá ČR</button>
               {REGIONS.map(([id, label]) => {
                 const on = s.regions.includes(id);
                 return (
                   <button key={id} type="button" disabled={!canEdit} onClick={() => toggleRegion(id)} aria-pressed={on}
-                    className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 ${on ? "bg-accent-soft text-ink ring-accent" : "bg-white text-ink/80 ring-line hover:bg-paper"}`}>{label}</button>
+                    className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${on ? "bg-accent-soft text-ink ring-accent" : "bg-white text-ink/80 ring-line hover:bg-paper"}`}>{label}</button>
                 );
               })}
             </div>

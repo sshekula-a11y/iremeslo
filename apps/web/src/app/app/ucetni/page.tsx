@@ -61,7 +61,7 @@ export default async function TaxPage({ searchParams }: PageProps<"/app/ucetni">
         <nav className="flex gap-1.5" aria-label="Rok">
           {[thisYear, thisYear - 1].map((y) => (
             <Link key={y} href={`/app/ucetni${y === thisYear ? "" : `?rok=${y}`}`} aria-current={y === year ? "page" : undefined}
-              className={`rounded-full px-3 py-1.5 text-[14px] font-semibold ring-1 ${y === year ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>{y}</Link>
+              className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[14px] font-semibold ring-1 ${y === year ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>{y}</Link>
           ))}
         </nav>
       </div>

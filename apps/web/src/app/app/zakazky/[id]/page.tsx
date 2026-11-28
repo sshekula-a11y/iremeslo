@@ -19,21 +19,21 @@ export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">
 
   return (
     <>
-      <div className="mb-4 flex items-center gap-3">
-        <Link href="/app/zakazky" className="text-[14px] text-muted hover:text-ink">← Zakázky</Link>
-        <h1 className="truncate font-display text-[24px] font-extrabold">{draft.title}</h1>
+      <div className="mb-4">
+        <Link href="/app/zakazky" className="inline-flex min-h-11 items-center text-[14px] text-muted hover:text-ink sm:min-h-0">← Zakázky</Link>
+        <h1 className="break-words font-display text-[24px] font-extrabold leading-tight">{draft.title}</h1>
       </div>
 
       <section className="card mb-5" aria-label="Doklady a fakturace">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
           <h2 className="text-[14px] font-semibold text-muted">Doklady a fakturace</h2>
           <div className="flex flex-wrap gap-2">
-            <Link href={`/app/doklady/nova?zakazka=${id}&typ=smlouva`} className="btn-ghost min-h-9 px-3 text-[14px]">Smlouva o dílo</Link>
-            <Link href={`/app/listiny/nova?typ=dodaci-list&zakazka=${id}`} className="btn-ghost min-h-9 px-3 text-[14px]">Dodací list</Link>
-            <Link href={`/app/listiny/nova?typ=reklamace&zakazka=${id}`} className="btn-ghost min-h-9 px-3 text-[14px]">Reklamace</Link>
+            <Link href={`/app/doklady/nova?zakazka=${id}&typ=smlouva`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Smlouva o dílo</Link>
+            <Link href={`/app/listiny/nova?typ=dodaci-list&zakazka=${id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Dodací list</Link>
+            <Link href={`/app/listiny/nova?typ=reklamace&zakazka=${id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Reklamace</Link>
             {!invoiced && <>
-              <Link href={`/app/doklady/nova?zakazka=${id}&typ=zaloha`} className="btn-ghost min-h-9 px-3 text-[14px]">Vystavit zálohu</Link>
-              <Link href={`/app/doklady/nova?zakazka=${id}&typ=faktura`} className="btn-dark min-h-9 px-3 text-[14px]">Vystavit fakturu</Link>
+              <Link href={`/app/doklady/nova?zakazka=${id}&typ=zaloha`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Vystavit zálohu</Link>
+              <Link href={`/app/doklady/nova?zakazka=${id}&typ=faktura`} className="btn-dark min-h-11 sm:min-h-9 px-3 text-[14px]">Vystavit fakturu</Link>
             </>}
           </div>
         </div>

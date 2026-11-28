@@ -138,7 +138,7 @@ export function SignatureDialog({ title, defaultName, defaultPlace, onSubmit, on
           />
           <div className="pointer-events-none absolute inset-x-6 bottom-10 border-b border-dashed border-ink/30" aria-hidden="true" />
           {!inked && <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[15px] text-muted/70">Podepište se zde</p>}
-          <button type="button" className="btn-ghost absolute right-2 top-2 min-h-9 bg-white/90 px-3 text-[14px]" onClick={setup}>Smazat</button>
+          <button type="button" className="btn-ghost absolute right-2 top-2 min-h-11 sm:min-h-9 bg-white/90 px-3 text-[14px]" onClick={setup}>Smazat</button>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">

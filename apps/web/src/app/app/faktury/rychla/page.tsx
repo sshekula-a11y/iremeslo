@@ -26,7 +26,7 @@ export default async function QuickInvoicePage() {
           <Link href="/app/faktury" className="text-[14px] text-muted hover:text-ink">← Faktury</Link>
           <h1 className="font-display text-[26px] font-extrabold">Nová faktura</h1>
         </div>
-        <Link href="/app/faktury/nova" className="text-[14px] font-semibold text-accent-ink hover:underline">Vyfakturovat existující zakázku →</Link>
+        <Link href="/app/faktury/nova" className="inline-flex min-h-11 items-center sm:min-h-0 text-[14px] font-semibold text-accent-ink hover:underline">Vyfakturovat existující zakázku →</Link>
       </div>
       {unverified && (
         <p className="rounded-xl bg-warn-soft px-3 py-2.5 text-[14px] text-warn" role="alert">

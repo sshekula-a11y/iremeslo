@@ -95,7 +95,7 @@ export function CalendarView({ year, month, today, jobs, undated }: { year: numb
           ))}
         </ul>
         {undated > 0 && (
-          <Link className="text-accent-ink underline" href="/app/zakazky">Bez termínu: {undated} {undated === 1 ? "zakázka" : undated < 5 ? "zakázky" : "zakázek"}</Link>
+          <Link className="inline-flex min-h-11 items-center sm:min-h-0 text-accent-ink underline" href="/app/zakazky">Bez termínu: {undated} {undated === 1 ? "zakázka" : undated < 5 ? "zakázky" : "zakázek"}</Link>
         )}
       </div>
     </div>

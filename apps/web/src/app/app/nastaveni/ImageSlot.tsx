@@ -74,9 +74,9 @@ export function ImageSlot({ companyId, kind, label, hint, url, canEdit }: {
           <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`${label} – vyfotit`} onChange={onPick} />
           <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp,image/heic" className="sr-only" aria-label={`${label} – soubor`} onChange={onPick} />
           {removeBackground && (
-            <button type="button" className="btn-dark min-h-9 px-3 text-[14px]" disabled={busy} onClick={() => camera.current?.click()}>Vyfotit</button>
+            <button type="button" className="btn-dark min-h-11 sm:min-h-9 px-3 text-[14px]" disabled={busy} onClick={() => camera.current?.click()}>Vyfotit</button>
           )}
-          <button type="button" className="btn-ghost min-h-9 px-3 text-[14px]" disabled={busy} onClick={() => picker.current?.click()}>
+          <button type="button" className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]" disabled={busy} onClick={() => picker.current?.click()}>
             {removeBackground ? "Ze souboru" : url ? "Změnit" : "Nahrát"}
           </button>
           {url && <button type="button" className="text-[13px] text-muted underline hover:text-warn" disabled={busy} onClick={remove}>Odebrat</button>}

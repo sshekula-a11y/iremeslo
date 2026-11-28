@@ -88,7 +88,7 @@ export function ImportInvoices({ canWrite }: { canWrite: boolean }) {
           Údaje přečteme z dokumentu a před uložením je můžete opravit.
         </p>
         {canWrite ? (
-          <input type="file" multiple accept=".pdf,.isdoc,.xml,.zip" disabled={busy} onChange={(e) => { void pick(e.target.files); e.target.value = ""; }}
+          <input type="file" aria-label="Vybrat faktury k převzetí" multiple accept=".pdf,.isdoc,.xml,.zip" disabled={busy} onChange={(e) => { void pick(e.target.files); e.target.value = ""; }}
             className="block w-full text-[14px] file:mr-3 file:rounded-xl file:border-0 file:bg-ink file:px-4 file:py-2.5 file:font-semibold file:text-white" />
         ) : <p className="text-[14px] text-warn">Účet je jen pro čtení – import není možný.</p>}
         {progress && <p className="text-[14px] text-muted" role="status">{progress}</p>}

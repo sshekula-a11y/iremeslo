@@ -71,11 +71,11 @@ export default async function NewInvoicePicker({ searchParams }: PageProps<"/app
               <StatusBadge status={j.status} />
               {j.client_id ? (
                 <>
-                  <Link href={`/app/doklady/nova?zakazka=${j.id}&typ=zaloha`} className="btn-ghost min-h-9 px-3 text-[14px]">Záloha</Link>
-                  <Link href={`/app/doklady/nova?zakazka=${j.id}&typ=faktura`} className="btn-primary min-h-9 px-3 text-[14px]">Vystavit fakturu</Link>
+                  <Link href={`/app/doklady/nova?zakazka=${j.id}&typ=zaloha`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Záloha</Link>
+                  <Link href={`/app/doklady/nova?zakazka=${j.id}&typ=faktura`} className="btn-primary min-h-11 sm:min-h-9 px-3 text-[14px]">Vystavit fakturu</Link>
                 </>
               ) : (
-                <Link href={`/app/zakazky/${j.id}`} className="btn-ghost min-h-9 px-3 text-[14px]" title="Faktura musí mít odběratele">Doplnit zákazníka</Link>
+                <Link href={`/app/zakazky/${j.id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]" title="Faktura musí mít odběratele">Doplnit zákazníka</Link>
               )}
             </div>
           </li>

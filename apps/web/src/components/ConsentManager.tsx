@@ -45,14 +45,14 @@ export function ConsentManager() {
               <Link href="/ochrana-osobnich-udaju#cookies" className="whitespace-nowrap font-semibold text-white underline underline-offset-2">Více</Link>
             </p>
             <div className="flex shrink-0 items-center gap-2">
-              <button type="button" onClick={() => setSettingsOpen(true)} className="min-h-9 rounded-lg px-2 font-semibold text-white underline underline-offset-2 hover:text-white/80">
+              <button type="button" onClick={() => setSettingsOpen(true)} className="min-h-11 sm:min-h-9 rounded-lg px-2 font-semibold text-white underline underline-offset-2 hover:text-white/80">
                 Nastavení
               </button>
               {/* Odmítnout je stejně výrazné jako Přijmout (doporučení ÚOOÚ). */}
-              <button type="button" onClick={() => saveConsent(false, false)} className="min-h-9 rounded-lg bg-white px-3 font-semibold text-ink hover:bg-white/90">
+              <button type="button" onClick={() => saveConsent(false, false)} className="min-h-11 sm:min-h-9 rounded-lg bg-white px-3 font-semibold text-ink hover:bg-white/90">
                 Odmítnout
               </button>
-              <button type="button" onClick={() => saveConsent(true, true)} className="min-h-9 rounded-lg bg-white px-3 font-semibold text-ink hover:bg-white/90">
+              <button type="button" onClick={() => saveConsent(true, true)} className="min-h-11 sm:min-h-9 rounded-lg bg-white px-3 font-semibold text-ink hover:bg-white/90">
                 Přijmout vše
               </button>
             </div>

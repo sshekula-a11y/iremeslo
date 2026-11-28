@@ -34,7 +34,7 @@ export default async function NewListinaPage({ searchParams }: PageProps<"/app/l
   if ("error" in ctx) {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
-        <Link href={back} className="text-[14px] text-muted hover:text-ink">← Zpět</Link>
+        <Link href={back} className="inline-flex min-h-11 items-center sm:min-h-0 text-[14px] text-muted hover:text-ink">← Zpět</Link>
         <h1 className="font-display text-[24px] font-extrabold">{heading}</h1>
         <p className="card p-5 font-semibold text-warn">{ctx.error}</p>
       </div>
@@ -72,7 +72,7 @@ export default async function NewListinaPage({ searchParams }: PageProps<"/app/l
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={back} className="text-[14px] text-muted hover:text-ink">← Zpět</Link>
+        <Link href={back} className="inline-flex min-h-11 items-center sm:min-h-0 text-[14px] text-muted hover:text-ink">← Zpět</Link>
         <h1 className="font-display text-[24px] font-extrabold">{heading}</h1>
       </div>
       <ListinaForm ctx={ctx} ids={{ jobId, docId }} meta={meta} today={today} initial={initial}

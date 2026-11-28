@@ -54,7 +54,7 @@ export default async function CatalogPage() {
                   <form action={setCatalogItemActive}>
                     <input type="hidden" name="id" value={i.id} />
                     <input type="hidden" name="active" value="true" />
-                    <button className="btn-ghost min-h-9 px-3 text-[14px]">Vrátit do ceníku</button>
+                    <button className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Vrátit do ceníku</button>
                   </form>
                 </div>
               ))}
@@ -80,10 +80,14 @@ function Group({ title, items, markupPct, empty }: { title: string; items: Item[
           <details key={i.id} className="group">
             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
               <p className="min-w-0 font-semibold">{i.name}</p>
-              <p className="num text-[14px]">
-                {i.kind === "material" && <span className="mr-2 text-muted">nákup {czk(i.purchase_price)}</span>}
-                <span className="font-semibold">{czk(i.sale_price)}</span>
-                <span className="text-muted"> / {i.unit}</span>
+              <p className="num flex items-center gap-2 text-[14px]">
+                <span>
+                  {i.kind === "material" && <span className="mr-2 text-muted">nákup {czk(i.purchase_price)}</span>}
+                  <span className="font-semibold">{czk(i.sale_price)}</span>
+                  <span className="text-muted"> / {i.unit}</span>
+                </span>
+                <span className="text-[13px] font-semibold text-accent-ink group-open:hidden">Upravit</span>
+                <span className="hidden text-[13px] font-semibold text-muted group-open:inline">Zavřít</span>
               </p>
             </summary>
             <div className="border-t border-line bg-paper/60 p-4">
@@ -98,7 +102,7 @@ function Group({ title, items, markupPct, empty }: { title: string; items: Item[
               <form action={setCatalogItemActive} className="mt-2">
                 <input type="hidden" name="id" value={i.id} />
                 <input type="hidden" name="active" value="false" />
-                <button className="text-[13px] text-muted underline hover:text-warn">Skrýt z ceníku</button>
+                <button className="min-h-11 text-[13px] text-muted underline hover:text-warn sm:min-h-0">Skrýt z ceníku</button>
               </form>
             </div>
           </details>

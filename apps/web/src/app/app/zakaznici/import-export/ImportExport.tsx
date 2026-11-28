@@ -75,7 +75,7 @@ export function ImportExport({ canWrite }: { canWrite: boolean }) {
           V tabulce musí být v prvním řádku názvy sloupců (např. Jméno, IČO, Telefon, E-mail, Ulice, Obec, PSČ).
         </p>
         {canWrite ? (
-          <input type="file" multiple accept=".vcf,.vcard,.xlsx,.csv,.txt,.zip" onChange={(e) => { void pick(e.target.files); e.target.value = ""; }}
+          <input type="file" aria-label="Vybrat soubor s kontakty" multiple accept=".vcf,.vcard,.xlsx,.csv,.txt,.zip" onChange={(e) => { void pick(e.target.files); e.target.value = ""; }}
             className="block w-full text-[14px] file:mr-3 file:rounded-xl file:border-0 file:bg-ink file:px-4 file:py-2.5 file:font-semibold file:text-white" />
         ) : <p className="text-[14px] text-warn">Účet je jen pro čtení – import není možný.</p>}
 

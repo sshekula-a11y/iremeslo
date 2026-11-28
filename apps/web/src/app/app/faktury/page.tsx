@@ -98,7 +98,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
       <nav className="flex gap-1 overflow-x-auto" aria-label="Filtr">
         {FILTERS.map(([key, label]) => (
           <Link key={key} href={key ? `?f=${key}` : "?"} aria-current={filter === key ? "page" : undefined}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-[14px] font-medium ${filter === key ? "bg-ink text-white" : "border border-line bg-white text-muted hover:text-ink"}`}>
+            className={`shrink-0 inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[14px] font-medium ${filter === key ? "bg-ink text-white" : "border border-line bg-white text-muted hover:text-ink"}`}>
             {label}
           </Link>
         ))}
