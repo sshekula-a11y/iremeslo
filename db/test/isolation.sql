@@ -1194,7 +1194,8 @@ select t_eq(request_password_reset('nikdo-takovy@example.cz')::int, 1, 'neznám�
 select t_eq(request_password_reset('novy.remeslnik@example.cz')::int, 1, 'žádost o nové heslo');
 select set_config('request.headers', '', false) \g /dev/null
 reset role;
-select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = 'nikdo-takovy@example.cz'), 0, 'neznámému e-mailu nic neposíláme');
+select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = 'nikdo-takovy@example.cz' and body ->> 'subject' = 'Účet na iRemeslo.cz'), 1, 'adresa bez účtu dostane vysvětlení, co dělat');
+select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = 'nikdo-takovy@example.cz' and body ->> 'html' ~ 'nove-heslo'), 0, 'adresa bez účtu nedostane odkaz na změnu hesla');
 select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = 'novy.remeslnik@example.cz' and body ->> 'subject' = 'Nové heslo k iRemeslo.cz'), 1, 'e-mail s odkazem na nové heslo');
 select substring((select body ->> 'html' from net._test_requests where body -> 'to' ->> 0 = 'novy.remeslnik@example.cz' limit 1) from '/prihlaseni/nove-heslo\?t=([0-9a-f]{64})') as reset_tok \gset
 set role anon;
@@ -1402,6 +1403,18 @@ select save_job(:'company_a', jsonb_build_object('id', :'act_job', 'title', 'Sku
 select t_eq((select count(*)::int from job_work_items where job_id = :'act_job' and qty_actual is null and not extra), 1, 'starý formát bez nových polí funguje (zpětná kompatibilita)');
 reset role;
 delete from jobs where id = :'act_job';
+
+-- ---------- zapomenuté heslo bez účtu (045) ----------
+reset role;
+select count(*) as nb_before from app.email_log where kind = 'password_reset_no_account' and to_email = 'bez-uctu@example.cz' \gset
+set role anon;
+select t_eq(request_password_reset('Bez-Uctu@example.cz')::int, 1, 'e-mail bez účtu: stránka odpoví stejně');
+select t_eq(request_password_reset('bez-uctu@example.cz')::int, 1, 'druhá žádost pro stejnou adresu');
+reset role;
+select t_eq((select count(*) from app.email_log where kind = 'password_reset_no_account' and to_email = 'bez-uctu@example.cz') - :nb_before, 1,
+  'na adresu bez účtu přijde vysvětlení jen jednou za 24 hodin');
+select t_eq((select count(*)::int from app.password_reset_log where email_hash is not null and email_hash !~ '@'), (select count(*)::int from app.password_reset_log where email_hash is not null),
+  'v záznamu žádostí je jen otisk e-mailu, ne adresa');
 
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

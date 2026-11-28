@@ -13,7 +13,9 @@ export function ResetRequestForm({ initialEmail }: { initialEmail: string }) {
     return (
       <div className="rounded-xl bg-ok-soft p-4 text-[15px] text-ok" role="status">
         <p className="font-semibold">Zkontrolujte e-mail.</p>
-        <p className="mt-1">Pokud u nás účet s adresou <strong>{email}</strong> existuje, poslali jsme na ni odkaz pro nastavení nového hesla. Odkaz platí 1 hodinu. Nevidíte ho? Podívejte se i do spamu.</p>
+        <p className="mt-1">Na adresu <strong>{email}</strong> jsme poslali e-mail: buď odkaz pro nastavení nového hesla (platí 1 hodinu), nebo informaci, že k této adrese účet nemáme a co dělat dál.</p>
+        <p className="mt-2 text-[14px]">Nic nepřišlo do pár minut? Podívejte se do spamu a do složek Hromadné / Promo akce, případně zkontrolujte, jestli je adresa napsaná správně.</p>
+        <button type="button" className="mt-2 text-[14px] font-semibold underline" onClick={() => setState("idle")}>Zadat jiný e-mail</button>
       </div>
     );
   }
@@ -33,6 +35,9 @@ export function ResetRequestForm({ initialEmail }: { initialEmail: string }) {
       </div>
       {state === "error" && <p className="rounded-xl bg-warn-soft px-3 py-2.5 text-[14px] text-warn" role="alert">{error}</p>}
       <button className="btn-primary w-full" disabled={state === "sending"}>{state === "sending" ? "Odesílám…" : "Poslat odkaz na nové heslo"}</button>
+      <p className="text-[13px] text-muted">
+        Zadávali jste jen poptávku? Pak účet ani heslo nemáte – poptávku spravujete odkazem z e-mailu, který přišel po jejím zadání.
+      </p>
     </form>
   );
 }
