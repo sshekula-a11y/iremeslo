@@ -7,6 +7,7 @@ import { toHundredths } from "@/lib/money";
 import { formatCzk } from "@iremeslo/core";
 import { AddStockForm, EditStockForm, MoveForm, type StockItem } from "./StockForms";
 import { DeleteStockButton } from "./DeleteButton";
+import { BarcodeScanner } from "./BarcodeScanner";
 import { getPlan } from "@/lib/plan";
 import { PlanUpsell } from "@/components/PlanUpsell";
 
@@ -47,6 +48,12 @@ export default async function StockPage({ searchParams }: PageProps<"/app/sklad"
           <h1 className="font-display text-[26px] font-extrabold">Sklad</h1>
           {!allowed && <div className="mb-3"><PlanUpsell feature="stock" text="" compact /></div>}
           <p className="text-[14px] text-muted">Množství měníte příjmem, výdejem (i na zakázku) nebo inventurou – historie zůstane.</p>
+          {allowed && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <BarcodeScanner jobs={(jobs ?? []) as { id: string; title: string }[]} />
+              <span className="text-[13px] text-muted">Kamerou telefonu nebo ruční čtečkou – známý kód rovnou přijmete či vydáte, nový přidáte.</span>
+            </div>
+          )}
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div className="card min-w-0 px-3 py-2.5"><p className="text-[12px] text-muted">Položek</p><p className="num font-display text-[20px] font-extrabold">{all.length}</p></div>

@@ -1364,5 +1364,26 @@ select t_fails('select admin_svj_waitlist()', 'seznam zájemců vidí jen admini
 reset role;
 select t_eq((select count(*)::int from app.svj_waitlist where email = 'vybor@svj-test.cz' and role = 'spravce' and units = 24), 1, 'jeden zájemce, aktuální role, počet jednotek zůstal');
 
+-- ---------- čtečka čárových kódů (043) ----------
+select t_eq(app.gtin_ok('8594000123453')::int, 1, 'platný EAN-13 projde');
+select t_eq(app.gtin_ok('8594000123458')::int, 0, 'EAN se špatnou kontrolní číslicí neprojde');
+select t_eq(app.gtin_ok('96385074')::int, 1, 'platný EAN-8 projde');
+select t_eq(app.gtin_ok('ABC-123')::int, 0, 'vlastní kód není EAN');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+insert into stock_items (company_id, name, unit, code) values (:'company_a', 'Penetrace hloubková 5 l', 'ks', '8594000123453') returning id as scan_item \gset
+insert into stock_items (company_id, name, code) values (:'company_a', 'Interní šroubky', 'SR-12');
+select t_text(barcode_lookup(:'company_a', ' 8594000123453 ') #>> '{item,name}', 'Penetrace hloubková 5 l', 'naskenovaný kód najde vlastní položku');
+select t_eq((barcode_lookup(:'company_a', '8594000123453') -> 'item' ? 'purchase_price')::int, 1, 'u vlastní položky je i cena (vlastní data)');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select barcode_lookup(%L, %L)', :'company_a', '8594000123453'), 'cizí firma nehledá v mém skladu');
+select t_eq((barcode_lookup(:'company_b', '8594000123453') -> 'item' is null)::int, 1, 'jiná firma moji položku nevidí');
+select t_text(barcode_lookup(:'company_b', '8594000123453') #>> '{suggestion,name}', 'Penetrace hloubková 5 l', 'jiná firma dostane jen návrh názvu výrobku');
+select t_eq(((barcode_lookup(:'company_b', '8594000123453') -> 'suggestion') ? 'purchase_price')::int, 0, 'návrh neobsahuje cenu ani množství');
+select t_eq((barcode_lookup(:'company_b', 'SR-12') -> 'suggestion' = 'null'::jsonb or barcode_lookup(:'company_b', 'SR-12') -> 'suggestion' is null)::int, 1, 'vlastní (ne-EAN) kódy se nesdílí');
+select t_fails('select count(*) from app.barcode_names', 'sdílené názvy nejdou číst přímo');
+reset role;
+delete from stock_items where company_id = :'company_a' and code in ('8594000123453', 'SR-12');
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'
