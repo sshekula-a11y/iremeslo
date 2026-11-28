@@ -5,6 +5,7 @@ import { czk } from "@/lib/format";
 import { formatDate } from "@/lib/format";
 import { addEmployee, cancelInvite } from "./actions";
 import { InviteForm } from "./InviteForm";
+import { EmployeeActions, type EmployeeCard } from "./EmployeeActions";
 import { getPlan } from "@/lib/plan";
 import { PlanUpsell } from "@/components/PlanUpsell";
 
@@ -17,6 +18,7 @@ export default async function EmployeesPage() {
     .from("employees")
     .select("id, name, phone, rate_hour, rate_day, active, user_id")
     .eq("company_id", company.id)
+    .order("active", { ascending: false })
     .order("name");
   const isOwner = company.role === "owner";
   const canInvite = isOwner && (await getPlan(company.id)).has("workers");
@@ -27,13 +29,13 @@ export default async function EmployeesPage() {
     <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
       <section>
         <h1 className="mb-1 font-display text-[26px] font-extrabold">Zaměstnanci</h1>
-        <p className="mb-4 text-[14px] text-muted">Nákladové sazby se v zakázce předvyplní a můžete je tam upravit.</p>
+        <p className="mb-4 text-[14px] text-muted">Nákladové sazby se v zakázce předvyplní a můžete je tam upravit. Vyřazení zaměstnanci se v nových zakázkách nenabízí.</p>
         <div className="card divide-y divide-line">
           {employees && employees.length > 0 ? (
             employees.map((e) => (
-              <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <div key={e.id} className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 ${e.active ? "" : "bg-paper/70"}`}>
                 <div>
-                  <p className="font-semibold">{e.name}</p>
+                  <p className="font-semibold">{e.name}{!e.active && <span className="ml-2 rounded-full bg-paper px-2 py-0.5 text-[12px] font-semibold text-muted ring-1 ring-line">Vyřazený</span>}</p>
                   {e.phone && <a className="text-[13px] text-accent-ink" href={`tel:${e.phone}`}>{e.phone}</a>}
                 </div>
                 <p className="num text-[14px] text-muted">
@@ -41,7 +43,7 @@ export default async function EmployeesPage() {
                 </p>
                 {e.user_id ? (
                   <p className="w-full text-[13px] font-semibold text-ok">✓ Má přístup do aplikace</p>
-                ) : canInvite && (
+                ) : canInvite && e.active && (
                   <details className="w-full">
                     <summary className="inline-flex min-h-11 cursor-pointer items-center text-[14px] font-semibold text-accent-ink sm:min-h-0">
                       {invitations.some((i) => i.employee_id === e.id && !i.expired) ? "Pozvánka odeslána – poslat znovu" : "Pozvat do aplikace"}
@@ -49,6 +51,7 @@ export default async function EmployeesPage() {
                     <InviteForm employeeId={e.id} compact />
                   </details>
                 )}
+                <EmployeeActions e={e as EmployeeCard} isOwner={isOwner} />
               </div>
             ))
           ) : (

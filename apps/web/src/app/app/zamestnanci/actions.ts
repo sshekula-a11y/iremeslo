@@ -72,3 +72,81 @@ export async function cancelInvite(form: FormData) {
   await supabase.rpc("cancel_invitation", { p_company: company.id, p_id: id });
   revalidatePath("/app/zamestnanci");
 }
+
+export type EmployeeState = { ok?: boolean; error?: string; message?: string };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Úprava karty zaměstnance (jméno, telefon, sazby). Přístup do aplikace se tu nemění. */
+export async function updateEmployee(_: EmployeeState, form: FormData): Promise<EmployeeState> {
+  const company = await requireStaff();
+  const id = String(form.get("id") ?? "");
+  if (!UUID.test(id)) return { error: "Neplatný zaměstnanec." };
+  const v = schema.safeParse({
+    name: form.get("name") ?? "", phone: form.get("phone") ?? "",
+    rate_hour: String(form.get("rate_hour") ?? ""), rate_day: String(form.get("rate_day") ?? ""),
+  });
+  if (!v.success) return { error: "Vyplňte jméno (nejvýš 120 znaků)." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("employees").update({
+    name: v.data.name,
+    phone: v.data.phone || null,
+    rate_hour: fromHundredths(Math.max(0, parseInput(v.data.rate_hour))),
+    rate_day: fromHundredths(Math.max(0, parseInput(v.data.rate_day))),
+  }).eq("id", id).eq("company_id", company.id);
+  if (error) return { error: error.message.includes("jen pro čtení") ? "Účet je v režimu jen pro čtení." : "Změny se nepodařilo uložit." };
+  revalidatePath("/app/zamestnanci");
+  return { ok: true, message: "Uloženo." };
+}
+
+/**
+ * Smazání karty. Zaměstnance, který je v zakázkách nebo výkazech hodin, smazat nejde (kalkulace a historie
+ * by se rozbily) – ten se jen vyřadí: v nových zakázkách se nenabízí, ve starých zůstane.
+ */
+export async function deleteEmployee(_: EmployeeState, form: FormData): Promise<EmployeeState> {
+  const company = await requireStaff();
+  const id = String(form.get("id") ?? "");
+  if (!UUID.test(id)) return { error: "Neplatný zaměstnanec." };
+  const supabase = await createClient();
+  const { data: e } = await supabase.from("employees").select("user_id").eq("id", id).eq("company_id", company.id).maybeSingle();
+  if (!e) return { error: "Zaměstnanec nenalezen." };
+  if (e.user_id) return { error: "Zaměstnanec má přístup do aplikace – nejdřív mu ho odeberte." };
+  const { error } = await supabase.from("employees").delete().eq("id", id).eq("company_id", company.id);
+  if (error) {
+    if (error.code === "23503") {
+      const { error: e2 } = await supabase.from("employees").update({ active: false }).eq("id", id).eq("company_id", company.id);
+      if (e2) return { error: "Zaměstnance se nepodařilo vyřadit." };
+      revalidatePath("/app/zamestnanci");
+      return { ok: true, message: "Zaměstnanec je v zakázkách, proto jsme ho jen vyřadili – v nových zakázkách se nenabízí, ve starých zůstává." };
+    }
+    return { error: "Zaměstnance se nepodařilo smazat." };
+  }
+  revalidatePath("/app/zamestnanci");
+  return { ok: true, message: "Smazáno." };
+}
+
+/** Vyřadit / vrátit zaměstnance (vyřazený se v nových zakázkách nenabízí). */
+export async function setEmployeeActive(form: FormData) {
+  const company = await requireStaff();
+  const id = String(form.get("id") ?? "");
+  if (!UUID.test(id)) return;
+  const supabase = await createClient();
+  await supabase.from("employees").update({ active: form.get("active") === "1" }).eq("id", id).eq("company_id", company.id);
+  revalidatePath("/app/zamestnanci");
+}
+
+/** Majitel odebere pracovníkovi přístup do aplikace (karta zaměstnance a jeho zakázky zůstanou). */
+export async function removeAccess(_: EmployeeState, form: FormData): Promise<EmployeeState> {
+  const company = await requireStaff();
+  if (company.role !== "owner") return { error: "Přístup může odebrat jen majitel firmy." };
+  const id = String(form.get("id") ?? "");
+  if (!UUID.test(id)) return { error: "Neplatný zaměstnanec." };
+  const supabase = await createClient();
+  const { data: e } = await supabase.from("employees").select("user_id").eq("id", id).eq("company_id", company.id).maybeSingle();
+  if (!e?.user_id) return { error: "Zaměstnanec přístup nemá." };
+  const { data: removed, error } = await supabase.from("memberships").delete()
+    .eq("company_id", company.id).eq("user_id", e.user_id).neq("role", "owner").select("user_id");
+  if (error || !removed?.length) return { error: "Přístup se nepodařilo odebrat (majitele odebrat nejde)." };
+  await supabase.from("employees").update({ user_id: null }).eq("id", id).eq("company_id", company.id);
+  revalidatePath("/app/zamestnanci");
+  return { ok: true, message: "Přístup odebrán – do aplikace se už nepřihlásí." };
+}

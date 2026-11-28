@@ -118,8 +118,9 @@ export function JobForm({
   const hasWorkCatalog = catalog.some((c) => c.kind === "work");
   const hasMaterialCatalog = catalog.some((c) => c.kind === "material");
 
+  const activeEmployees = employees.filter((e) => e.active !== false);
   function newLabor(): LaborRow {
-    const e = employees[0];
+    const e = activeEmployees[0];
     return { key: key(), employeeId: e?.id ?? "", qty: "", qtyActual: "", unit: "den", rate: e ? toInput(parseInput(e.rateDay)) : "" };
   }
 
@@ -306,9 +307,9 @@ export function JobForm({
 
         {/* Zaměstnanci */}
         {open.labor && <Section title="Zaměstnanci" hint="Nákladová sazba se předvyplní z karty zaměstnance" total={summary ? formatCzk(summary.costs.labor) : "—"}
-          onAdd={employees.length ? () => addRow("labor", newLabor()) : undefined}
-          extraAdd={actualMode && employees.length ? { label: "+ Dodatečný čas", onClick: () => addRow("labor", { ...newLabor(), extra: true }) } : undefined}>
-          {employees.length === 0 && <p className="px-1 text-[14px] text-muted">Nejdřív přidejte zaměstnance v sekci <Link className="text-accent-ink underline" href="/app/zamestnanci">Zaměstnanci</Link>.</p>}
+          onAdd={activeEmployees.length ? () => addRow("labor", newLabor()) : undefined}
+          extraAdd={actualMode && activeEmployees.length ? { label: "+ Dodatečný čas", onClick: () => addRow("labor", { ...newLabor(), extra: true }) } : undefined}>
+          {activeEmployees.length === 0 && <p className="px-1 text-[14px] text-muted">Nejdřív přidejte zaměstnance v sekci <Link className="text-accent-ink underline" href="/app/zamestnanci">Zaměstnanci</Link>.</p>}
           {d.labor.map((l, i) => {
             const emp = employees.find((e) => e.id === l.employeeId);
             return (
@@ -318,7 +319,7 @@ export function JobForm({
                     const ne = employees.find((x) => x.id === e.target.value);
                     updateRow("labor", l.key, { employeeId: e.target.value, rate: ne ? toInput(parseInput(l.unit === "den" ? ne.rateDay : ne.rateHour)) : l.rate });
                   }}>
-                  {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                  {employees.filter((e) => e.active !== false || e.id === l.employeeId).map((e) => <option key={e.id} value={e.id}>{e.name}{e.active === false ? " (vyřazený)" : ""}</option>)}
                 </select>
                 <NumField label="Množství" value={l.qty} onChange={(v) => updateRow("labor", l.key, { qty: v })} className="sm:col-span-2" />
                 <label className="block sm:col-span-2">
@@ -374,7 +375,7 @@ export function JobForm({
             <p className="text-[13px] text-muted">Nepovinné. Když doplníte náklady, uvidíte v souhrnu, kolik na zakázce vyděláte.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {!open.materials && <button type="button" className="btn-ghost min-h-10" onClick={() => { reveal("materials"); addRow("materials", emptyMaterial()); }}>+ Materiál</button>}
-              {!open.labor && <button type="button" className="btn-ghost min-h-10" onClick={() => { reveal("labor"); if (employees.length) addRow("labor", newLabor()); }}>+ Zaměstnanci</button>}
+              {!open.labor && <button type="button" className="btn-ghost min-h-10" onClick={() => { reveal("labor"); if (activeEmployees.length) addRow("labor", newLabor()); }}>+ Zaměstnanci</button>}
               {!open.expenses && <button type="button" className="btn-ghost min-h-10" onClick={() => { reveal("expenses"); addRow("expenses", emptyExpense()); }}>+ Výdaje (doprava, plošina…)</button>}
               {!open.extras && <button type="button" className="btn-ghost min-h-10" onClick={() => reveal("extras")}>+ Sleva nebo poznámka</button>}
             </div>

@@ -32,7 +32,8 @@ export interface JobDraft {
   expenses: ExpenseRow[];
 }
 
-export interface EmployeeOption { id: string; name: string; rateHour: string; rateDay: string }
+/** active = false: vyřazený – nabízí se jen v řádcích, kde už je. */
+export interface EmployeeOption { id: string; name: string; rateHour: string; rateDay: string; active?: boolean }
 export interface ClientOption { id: string; name: string }
 /** Stroj / auto: v řádku výdaje „Název (km)“, množství = km/hodiny/dny, cena = sazba za jednotku. */
 export interface AssetOption { label: string; unit: string; rate: string }
