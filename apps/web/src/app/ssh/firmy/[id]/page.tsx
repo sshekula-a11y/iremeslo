@@ -84,7 +84,7 @@ export default async function AdminCompany({ params }: PageProps<"/ssh/firmy/[id
               <Select name="plan" label="Tarif" defaultValue={sub && sub.plan_id !== "beta" ? sub.plan_id : paidPlans[0]?.id ?? ""}
                 options={paidPlans.map((p) => [p.id, `${p.name.replace(/ \(.*\)$/, "")} · ${czk(p.price_month)} / ${czk(p.price_year)}`])} />
               <Select name="interval" label="Období" defaultValue={sub?.billing_interval ?? "month"} options={[["month", "Měsíc"], ["year", "Rok"]]} />
-              <Field name="amount" label="Částka (Kč)" inputMode="decimal" required placeholder="199" />
+              <Field name="amount" label="Částka (Kč)" inputMode="decimal" required placeholder="499" />
               <Field name="paid_on" label="Zaplaceno dne" type="date" defaultValue={todayInPrague()} max={todayInPrague()} required />
             </div>
             <Field name="note" label="Poznámka" placeholder="např. VS nebo číslo faktury" />

@@ -96,7 +96,7 @@ export default function TradesmenPage() {
             <h2 className="font-display text-[22px] font-extrabold">Cena</h2>
             <p className="mt-2 text-[16px]">
               <strong>30 dní zdarma</strong>, pak od <strong className="num">{PRICE_FROM} Kč</strong> měsíčně bez DPH.
-              Všechny funkce v každém tarifu, platba převodem na fakturu, zrušení kdykoli.
+              Tři tarify podle velikosti firmy, platba převodem na fakturu, zrušení kdykoli.
             </p>
             <div className="mt-auto pt-4"><Link href="/cenik" className="btn-ghost">Zobrazit ceník</Link></div>
           </div>

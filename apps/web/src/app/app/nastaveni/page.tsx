@@ -8,6 +8,7 @@ import { SettingsForm } from "./SettingsForm";
 import { ProfessionPicker } from "./ProfessionPicker";
 import { AlertSettings, type AlertState } from "./AlertSettings";
 import { byCzechName } from "@/lib/professions";
+import { getPlan } from "@/lib/plan";
 
 export const metadata: Metadata = { title: "Nastavení firmy" };
 
@@ -62,6 +63,7 @@ export default async function SettingsPage() {
         verified={!!c.ico_verified_at}
         canEdit={canEdit}
         received30d={a.inquiries_30d ?? 0}
+        instantAllowed={(await getPlan(company.id)).has("instant_alerts")}
       />
 
       <Link href="/app/nastaveni/faktura" className="card flex items-center justify-between gap-3 p-4 hover:border-ink/30">

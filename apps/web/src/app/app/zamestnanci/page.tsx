@@ -5,6 +5,8 @@ import { czk } from "@/lib/format";
 import { formatDate } from "@/lib/format";
 import { addEmployee, cancelInvite } from "./actions";
 import { InviteForm } from "./InviteForm";
+import { getPlan } from "@/lib/plan";
+import { PlanUpsell } from "@/components/PlanUpsell";
 
 export const metadata: Metadata = { title: "Zaměstnanci" };
 
@@ -17,6 +19,7 @@ export default async function EmployeesPage() {
     .eq("company_id", company.id)
     .order("name");
   const isOwner = company.role === "owner";
+  const canInvite = isOwner && (await getPlan(company.id)).has("workers");
   const { data: inv } = isOwner ? await supabase.rpc("company_invitations", { p_company: company.id }) : { data: null };
   const invitations = (inv ?? []) as { id: string; email: string; role: string; employee_id: string | null; employee: string | null; expires_at: string; expired: boolean }[];
 
@@ -38,7 +41,7 @@ export default async function EmployeesPage() {
                 </p>
                 {e.user_id ? (
                   <p className="w-full text-[13px] font-semibold text-ok">✓ Má přístup do aplikace</p>
-                ) : isOwner && (
+                ) : canInvite && (
                   <details className="w-full">
                     <summary className="inline-flex min-h-11 cursor-pointer items-center text-[14px] font-semibold text-accent-ink sm:min-h-0">
                       {invitations.some((i) => i.employee_id === e.id && !i.expired) ? "Pozvánka odeslána – poslat znovu" : "Pozvat do aplikace"}
@@ -75,7 +78,8 @@ export default async function EmployeesPage() {
             </ul>
           </section>
         )}
-        {isOwner && (
+        {isOwner && !canInvite && <PlanUpsell feature="workers" text="Pozvaný pracovník uvidí v telefonu své zakázky, termíny a adresy – ne ceny ani zisk. Tarif Start je pro jednoho uživatele." compact />}
+        {canInvite && (
           <section className="card p-4" aria-labelledby="pozvat">
             <h2 id="pozvat" className="font-display text-[17px] font-bold">Pozvat kolegu do aplikace</h2>
             <p className="mb-3 mt-1 text-[13px] text-muted">Třeba kancelář nebo účetní. Pracovníka pozvete přímo u jeho karty vlevo – pak uvidí své zakázky.</p>

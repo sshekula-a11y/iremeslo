@@ -7,6 +7,8 @@ import { toHundredths } from "@/lib/money";
 import { formatCzk } from "@iremeslo/core";
 import { AddStockForm, EditStockForm, MoveForm, type StockItem } from "./StockForms";
 import { DeleteStockButton } from "./DeleteButton";
+import { getPlan } from "@/lib/plan";
+import { PlanUpsell } from "@/components/PlanUpsell";
 
 export const metadata: Metadata = { title: "Sklad" };
 
@@ -21,6 +23,7 @@ export default async function StockPage({ searchParams }: PageProps<"/app/sklad"
   const search = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const lowOnly = sp.nizky === "1";
   const supabase = await createClient();
+  const allowed = (await getPlan(company.id)).has("stock");
   const [{ data: items }, { data: moves }, { data: jobs }] = await Promise.all([
     supabase.from("stock_items").select("id, name, unit, qty, min_qty, purchase_price, location, code, note").eq("company_id", company.id).order("name"),
     supabase.from("stock_movements").select("id, item_id, kind, delta, qty_after, note, created_at, jobs(title)").eq("company_id", company.id).order("created_at", { ascending: false }).limit(300),
@@ -31,6 +34,9 @@ export default async function StockPage({ searchParams }: PageProps<"/app/sklad"
   const list = all.filter((i) => (!lowOnly || low(i)) && (!search || `${i.name} ${i.code ?? ""} ${i.location ?? ""}`.toLowerCase().includes(search.toLowerCase())));
   const value = all.reduce((s, i) => s + Math.round((toHundredths(i.qty) * toHundredths(i.purchase_price)) / 100), 0);
   const lowCount = all.filter(low).length;
+  if (!allowed && all.length === 0) {
+    return <PlanUpsell feature="stock" text="Evidujte materiál, příjem, výdej na zakázku a inventuru. Aplikace upozorní, když zásoba klesne pod minimum." />;
+  }
   const byItem = new Map<string, Movement[]>();
   for (const m of (moves ?? []) as unknown as Movement[]) { const a = byItem.get(m.item_id) ?? []; if (a.length < 8) a.push(m); byItem.set(m.item_id, a); }
 
@@ -39,6 +45,7 @@ export default async function StockPage({ searchParams }: PageProps<"/app/sklad"
       <section className="min-w-0 space-y-4">
         <div>
           <h1 className="font-display text-[26px] font-extrabold">Sklad</h1>
+          {!allowed && <div className="mb-3"><PlanUpsell feature="stock" text="" compact /></div>}
           <p className="text-[14px] text-muted">Množství měníte příjmem, výdejem (i na zakázku) nebo inventurou – historie zůstane.</p>
         </div>
         <div className="grid grid-cols-3 gap-3">
@@ -99,12 +106,12 @@ export default async function StockPage({ searchParams }: PageProps<"/app/sklad"
           ))}
         </div>
       </section>
-      <aside>
+      {allowed && <aside>
         <section className="card p-4" aria-labelledby="pridat">
           <h2 id="pridat" className="mb-3 font-display text-[17px] font-bold">Přidat položku</h2>
           <AddStockForm />
         </section>
-      </aside>
+      </aside>}
     </div>
   );
 }

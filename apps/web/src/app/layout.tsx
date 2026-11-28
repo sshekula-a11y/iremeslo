@@ -10,7 +10,7 @@ import { SITE_URL } from "@/lib/site";
 export const metadata: Metadata = {
   title: { default: "iRemeslo.cz – program pro řemeslníky a poptávky zdarma", template: "%s · iRemeslo.cz" },
   description:
-    "Zakázky s kalkulací, nabídky, faktury a smlouvy s podpisem prstem v telefonu. Zákazníci zadávají poptávky zdarma. 30 dní zdarma, pak od 199 Kč.",
+    "Zakázky s kalkulací, nabídky, faktury a smlouvy s podpisem prstem v telefonu. Zákazníci zadávají poptávky zdarma. 30 dní zdarma, pak od 249 Kč.",
   applicationName: "iRemeslo.cz",
   metadataBase: new URL(SITE_URL),
   // Náhled při sdílení (Facebook, WhatsApp, LinkedIn…). Obrázek je app/opengraph-image.png.

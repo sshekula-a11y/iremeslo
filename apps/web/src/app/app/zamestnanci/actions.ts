@@ -51,7 +51,11 @@ export async function inviteMember(_: InviteState, form: FormData): Promise<Invi
   if (error) {
     const m = error.message;
     if (m.includes("už do firmy patří")) return { error: "Tento e-mail už do firmy patří." };
-    if (m.includes("tarif dovoluje")) return { error: `Tarif nedovoluje dalšího uživatele (${m.replace(/\D+/g, "")} max.). Přejděte na tarif Bez limitu.` };
+    if (m.includes("tarif dovoluje")) {
+      const max = m.replace(/\D+/g, "");
+      return { error: `Váš tarif dovoluje nejvýš ${max} ${max === "1" ? "uživatele" : "uživatelů"}. Víc uživatelů mají tarify Profi (až 5) a Firma (neomezeně).` };
+    }
+    if (m.includes("pracovníky v aplikaci")) return { error: "Pracovníky v aplikaci mají tarify Profi a Firma. Tarif Start je pro jednoho uživatele." };
     if (m.includes("příliš mnoho")) return { error: "Dnes už jste poslali hodně pozvánek, zkuste to zítra." };
     return { error: "Pozvánku se nepodařilo odeslat." };
   }

@@ -4,6 +4,8 @@ import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { ASSET_KIND, rateOf, type AssetRow } from "@/lib/assets";
 import { AssetForm, DeleteAssetButton } from "./AssetForm";
+import { getPlan } from "@/lib/plan";
+import { PlanUpsell } from "@/components/PlanUpsell";
 
 export const metadata: Metadata = { title: "Stroje, auta a nářadí" };
 
@@ -14,11 +16,16 @@ export default async function AssetsPage() {
   const supabase = await createClient();
   const { data } = await supabase.from("assets").select("*").eq("company_id", company.id).order("name");
   const list = (data ?? []) as AssetRow[];
+  const allowed = (await getPlan(company.id)).has("assets");
+  if (!allowed && list.length === 0) {
+    return <PlanUpsell feature="assets" text="Zadejte cenu dodávky nebo stroje a jak dlouho vydrží – spočítáme cenu za 1 km, hodinu nebo den a započítáme ji do kalkulace zakázky." />;
+  }
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_24rem]">
       <section className="min-w-0 space-y-4">
         <div>
           <h1 className="font-display text-[26px] font-extrabold">Stroje, auta a nářadí</h1>
+          {!allowed && <div className="my-3"><PlanUpsell feature="assets" text="" compact /></div>}
           <p className="text-[14px] text-muted">
             Zadejte cenu stroje nebo auta a jak dlouho vydrží – spočítáme, kolik stojí 1 km, 1 hodina nebo 1 den práce (amortizace + provoz).
             V kalkulaci zakázky je vyberete mezi výdaji a náklad se započítá do ceny i zisku.
@@ -63,12 +70,12 @@ export default async function AssetsPage() {
           })}
         </div>
       </section>
-      <aside>
+      {allowed && <aside>
         <section className="card p-4" aria-labelledby="pridat-stroj">
           <h2 id="pridat-stroj" className="mb-3 font-display text-[17px] font-bold">Přidat stroj nebo auto</h2>
           <AssetForm />
         </section>
-      </aside>
+      </aside>}
     </div>
   );
 }

@@ -12,7 +12,7 @@ import type { InquiryList } from "@/lib/inquiries";
 import { FaqList } from "@/components/FaqList";
 import { FAQ_CUSTOMERS, FAQ_TRADESMEN } from "@/lib/faq";
 import { CUSTOMER_STEPS, FEATURES, SECURITY, TRADESMAN_STEPS } from "@/lib/marketing";
-import { PLANS, kc } from "@/lib/pricing";
+import { PLANS, kc, withVat } from "@/lib/pricing";
 
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -185,15 +185,15 @@ export default async function Home() {
 
         <section className="pt-14" aria-labelledby="cena">
           <h2 id="cena" className="font-display text-[26px] font-extrabold sm:text-[30px]">Cena</h2>
-          <p className="mt-1 text-[16px] text-muted">Zákazníci zadávají poptávky <strong className="text-ink">vždy zdarma</strong>. Řemeslníci mají ve všech tarifech všechny funkce; ceny jsou bez DPH.</p>
+          <p className="mt-1 text-[16px] text-muted">Zákazníci zadávají poptávky <strong className="text-ink">vždy zdarma</strong>. Řemeslníci mají 30 dní zdarma se vším, pak si vyberou tarif. Ceny jsou bez DPH.</p>
           <ul className="mt-5 grid gap-4 sm:grid-cols-3">
             {PLANS.map((p) => (
-              <li key={p.id} className={`card flex flex-col p-5 ${p.id === "zakladni" ? "ring-2 ring-accent" : ""}`}>
+              <li key={p.id} className={`card flex flex-col p-5 ${p.recommended ? "ring-2 ring-accent" : ""}`}>
                 <h3 className="font-display text-[18px] font-bold">{p.name}</h3>
                 <p className="mt-2 font-display text-[28px] font-extrabold leading-none">
-                  {p.month ? <><span className="num">{kc(p.month)} Kč</span><span className="text-[15px] font-semibold text-muted"> / měsíc</span></> : "Zdarma"}
+                  <span className="num">{kc(p.month)} Kč</span><span className="text-[15px] font-semibold text-muted"> / měsíc</span>
                 </p>
-                <p className="mt-1 text-[14px] text-muted">{p.year ? <>nebo <span className="num">{kc(p.year)} Kč</span> ročně</> : "bez platební karty"}</p>
+                <p className="num mt-1 text-[14px] text-muted">{kc(withVat(p.month))} Kč s DPH · nebo {kc(p.year)} Kč ročně</p>
                 <p className="mt-3 text-[15px]">{p.note}. Uživatelé: {p.users}.</p>
               </li>
             ))}

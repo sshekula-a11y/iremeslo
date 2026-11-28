@@ -36,7 +36,7 @@ export interface Landing {
 }
 
 const BASE_FAQ: Faq[] = [
-  { q: "Kolik to stojí?", a: "30 dní zdarma bez platební karty, pak od 199 Kč měsíčně bez DPH. Všechny funkce jsou v každém tarifu.", link: { href: "/cenik", label: "Ceník" } },
+  { q: "Kolik to stojí?", a: "30 dní zdarma se vším bez platební karty, pak od 249 Kč měsíčně bez DPH (tarif Start pro 1 uživatele). Tarif Profi za 499 Kč přidá sklad, stroje, přehled ziskovosti a až 5 uživatelů.", link: { href: "/cenik", label: "Ceník" } },
   { q: "Funguje to na mobilu?", a: "Ano, v prohlížeči na telefonu i počítači. Na telefonu si aplikaci přidáte na plochu a otevíráte jako aplikaci – nic se neinstaluje z obchodu." },
 ];
 
@@ -45,7 +45,7 @@ export const LANDINGS: Landing[] = [
     slug: "program-pro-remeslniky",
     name: "Program pro řemeslníky",
     metaTitle: "Program pro řemeslníky – zakázky, kalkulace, faktury",
-    metaDescription: "Zakázky s kalkulací a marží, nabídky, faktury, smlouvy o dílo s podpisem prstem a poptávky v jednom programu. 30 dní zdarma, pak od 199 Kč.",
+    metaDescription: "Zakázky s kalkulací a marží, nabídky, faktury, smlouvy o dílo s podpisem prstem a poptávky v jednom programu. 30 dní zdarma, pak od 249 Kč.",
     h1: "Program pro řemeslníky,",
     h1Accent: "který se vejde do telefonu",
     intro: "Od poptávky po zaplacenou fakturu na jednom místě. Spočítáte cenu i zisk, pošlete nabídku, zákazník podepíše smlouvu prstem a fakturu s QR Platbou vystavíte jedním klepnutím ze zakázky.",
@@ -335,7 +335,7 @@ export const LANDINGS: Landing[] = [
     inquiryCategory: "zednicke",
     faq: [
       ...BASE_FAQ,
-      { q: "Kolik uživatelů můžeme mít?", a: "Tarif Základní pro 1–5 uživatelů, Bez limitu pro neomezený počet. Pracovníci vidí jen své zakázky, ne ceny ani zisk.", link: { href: "/cenik", label: "Ceník" } },
+      { q: "Kolik uživatelů můžeme mít?", a: "Tarif Start pro 1 uživatele, Profi až pro 5 a Firma bez omezení. Pracovníci (od tarifu Profi) vidí jen své zakázky, ne ceny ani zisk.", link: { href: "/cenik", label: "Ceník" } },
       { q: "Umí aplikace rozpočet podle ceníkové soustavy?", a: "Ne, cenové soustavy typu ÚRS nenačítá. Rozpočet skládáte z vlastních položek a vlastního ceníku prací a materiálu." },
     ],
   },

@@ -115,6 +115,13 @@ export default function TermsPage() {
               předplatného. Ceny jsou uváděny bez DPH, k ceně se připočte DPH v zákonné výši.
             </li>
             <li>
+              Předplatné se sjednává v některém z <strong>tarifů</strong> uvedených v ceníku. Tarify se liší nejvyšším počtem
+              uživatelů, měsíčními limity (zobrazené kontakty z poptávek, čtení účtenek pomocí umělé inteligence) a rozsahem
+              funkcí. Limity se obnovují vždy prvního dne kalendářního měsíce. Uživatel může tarif změnit po dohodě s provozovatelem;
+              při přechodu na nižší tarif zůstávají jeho data zachována, záznamy ve funkcích, které nižší tarif neobsahuje,
+              může prohlížet a upravovat, nové však nepřidá.
+            </li>
+            <li>
               Předplatné se hradí předem, na základě faktury vystavené provozovatelem, bankovním převodem.
               Uživatel souhlasí se zasíláním faktur v elektronické podobě na e-mail uvedený v účtu.
             </li>

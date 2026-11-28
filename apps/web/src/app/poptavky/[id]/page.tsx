@@ -67,7 +67,9 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
     const { data, error } = await supabase.rpc("inquiry_contact", { p_id: id });
     if (error) contactError = error.message.includes("50 kontaktů")
       ? "Dnes jste zobrazili už 50 kontaktů. Další uvidíte zítra."
-      : "Kontakt se nepodařilo načíst. Zkuste to prosím znovu.";
+      : error.message.includes("tento měsíc")
+        ? `Tento měsíc jste zobrazili už ${error.message.match(/\d+/)?.[0] ?? 15} kontaktů – to je limit tarifu Start. Neomezeně kontaktů mají tarify Profi a Firma; další uvidíte od 1. dne příštího měsíce.`
+        : "Kontakt se nepodařilo načíst. Zkuste to prosím znovu.";
     else {
       contact = data as InquiryContact;
       q = (await load(id)) ?? q; // počítadlo zobrazení už zahrnuje i toto

@@ -10,6 +10,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { LANDINGS, getLanding, type LandingExample } from "@/lib/landings";
 import { SOFTWARE_APP } from "@/lib/seo";
 import { CATEGORY_LABEL } from "@/lib/inquiries";
+import { PRICE_FROM } from "@/lib/pricing";
 
 /** Jen stránky ze seznamu – jiné adresy na této úrovni vrátí 404. */
 export const dynamicParams = false;
@@ -69,7 +70,7 @@ export default async function LandingPage({ params }: PageProps<"/[landing]">) {
             <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet 30 dní zdarma</Link>
             <Link href="/jak-to-funguje" className="btn border border-white/20 text-white hover:bg-white/10">Jak to funguje</Link>
           </div>
-          <p className="mt-3 text-[14px] text-white/60">Bez platební karty · pak od 199 Kč měsíčně bez DPH · zrušení kdykoli</p>
+          <p className="mt-3 text-[14px] text-white/60">Bez platební karty · pak od {PRICE_FROM} Kč měsíčně bez DPH · zrušení kdykoli</p>
         </div>
       </header>
 

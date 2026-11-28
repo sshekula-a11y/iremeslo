@@ -4,6 +4,8 @@ import { formatPercent } from "@iremeslo/core";
 import { requireStaff } from "@/lib/data";
 import { loadJobProfits, totals, type JobProfit } from "@/lib/profit";
 import { todayInPrague } from "@/lib/calendar";
+import { getPlan } from "@/lib/plan";
+import { PlanUpsell } from "@/components/PlanUpsell";
 
 export const metadata: Metadata = { title: "Ziskovost zakázek" };
 
@@ -14,6 +16,9 @@ const formatCzk = (h: number) => `${new Intl.NumberFormat("cs-CZ", { maximumFrac
 
 export default async function ProfitPage({ searchParams }: PageProps<"/app/ziskovost">) {
   const company = await requireStaff();
+  if (!(await getPlan(company.id)).has("profit")) {
+    return <PlanUpsell feature="profit" text="Uvidíte zisk a marži každé zakázky i celých měsíců, nejlepší a nejslabší zakázky a kde chybí skutečné náklady." />;
+  }
   const thisYear = Number(todayInPrague().slice(0, 4));
   const r = Number((await searchParams).rok);
   const year = Number.isInteger(r) && r >= 2000 && r <= thisYear + 1 ? r : thisYear;
