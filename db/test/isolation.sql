@@ -1260,5 +1260,34 @@ select t_login('00000000-0000-0000-0000-00000000000a');
 select t_eq(t_affected(format('delete from assets where id = %L', :'asset_id')), 1, 'stroj jde smazat');
 reset role;
 
+-- ---------- nový ceník a limity tarifů (039) ----------
+select t_eq((select count(*)::int from plans where is_public and price_month > 0), 3, 'tři veřejné placené tarify');
+select t_eq((app.plan_has(:'company_a', 'stock'))::int, 1, 'starý / neomezený tarif má sklad');
+update subscriptions set plan_id = 'start' where company_id = :'company_a';
+select t_eq((app.plan_has(:'company_a', 'stock'))::int, 0, 'Start nemá sklad');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_fails(format($q$insert into stock_items (company_id, name) values (%L, 'Barva')$q$, :'company_a'), 'v tarifu Start nejde přidat položku skladu');
+select t_fails(format($q$insert into assets (company_id, name, unit, purchase_price, lifetime_units) values (%L, 'Dodávka', 'km', 1000, 100)$q$, :'company_a'), 'v tarifu Start nejde přidat stroj');
+select t_fails(format('select invite_member(%L, %L, %L)', :'company_a', 'parta@example.cz', 'worker'), 'v tarifu Start nejde pozvat pracovníka');
+select t_eq((ai_quota(:'company_a') ->> 'receipts_limit')::int, 20, 'Start: 20 čtení účtenek měsíčně');
+select t_eq((my_subscription(:'company_a') ->> 'plan_id' = 'start')::int, 1, 'aplikace zná tarif firmy');
+reset role;
+select plan_id as plan_b from subscriptions where company_id = :'company_b' \gset
+insert into memberships (company_id, user_id, role) values (:'company_b', :'new_user', 'worker');
+update subscriptions set plan_id = 'start' where company_id = :'company_b';
+select t_eq(app.contact_limit(:'new_user'), 15, 'Start: 15 kontaktů z poptávek měsíčně');
+update subscriptions set plan_id = :'plan_b' where company_id = :'company_b';
+select t_eq((app.contact_limit(:'new_user') is null)::int, 1, 'neomezený tarif: kontakty bez limitu');
+delete from memberships where company_id = :'company_b' and user_id = :'new_user';
+update subscriptions set plan_id = 'profi' where company_id = :'company_a';
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq(t_affected(format($q$insert into stock_items (company_id, name) values (%L, 'Barva Profi')$q$, :'company_a')), 1, 'v tarifu Profi sklad funguje');
+select t_eq((ai_quota(:'company_a') ->> 'receipts_limit')::int, 100, 'Profi: 100 čtení účtenek');
+reset role;
+delete from stock_items where company_id = :'company_a';
+update subscriptions set plan_id = 'bez_limitu' where company_id = :'company_a';
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'
