@@ -7,6 +7,7 @@ import { parseInput, toInput } from "@/lib/money";
 import type { AresCompany } from "@/lib/types";
 import { quickInvoice } from "./actions";
 import { pushEvent } from "@/lib/consent";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 export interface QuickClient { id: string; name: string; ico: string | null }
 export interface QuickCatalogItem { name: string; unit: string; price: string }
@@ -136,7 +137,10 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
                 <Field id="q-city" label="Obec" value={client.city} onChange={setC("city")} />
                 <Field id="q-zip" label="PSČ" value={client.zip} onChange={setC("zip")} />
                 {client.kind === "company" && <Field id="q-dic" label="DIČ (nepovinné)" value={client.dic} onChange={setC("dic")} />}
-                <Field id="q-email" label="E-mail (nepovinné)" value={client.email} onChange={setC("email")} type="email" />
+                <div>
+                  <Field id="q-email" label="E-mail (nepovinné)" value={client.email} onChange={setC("email")} type="email" />
+                  <EmailTypoHint inputId="q-email" />
+                </div>
               </div>
             </>
           )}

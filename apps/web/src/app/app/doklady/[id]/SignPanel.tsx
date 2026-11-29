@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { SignatureDialog } from "@/components/SignatureDialog";
 import { cancelSignLink, createSignLink, signDocument } from "./sign-action";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 type Side = "supplier" | "customer";
 export interface SignSlot { side: Side; label: string; defaultName: string; signed: { name: string; at: string } | null }
@@ -132,6 +133,7 @@ function RemoteLink({ documentId, docTitle, defaultEmail, hadLink, onClose }: { 
             <div className="min-w-0 flex-1 basis-56">
               <label className="label" htmlFor="sign-email">E-mail zákazníka</label>
               <input id="sign-email" type="email" inputMode="email" autoComplete="off" className="field" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="zakaznik@email.cz" />
+          <EmailTypoHint inputId="sign-email" />
             </div>
             <button type="button" className="btn-primary" disabled={pending || !email.trim()} onClick={() => create(true)}>{pending ? "Posílám…" : "Poslat e-mailem"}</button>
           </div>

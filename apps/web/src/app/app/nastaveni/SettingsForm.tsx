@@ -4,6 +4,7 @@ import { startTransition, useActionState, useRef, useState } from "react";
 import { czAccountToIban, formatIban } from "@iremeslo/core";
 import { saveCompany, type SettingsState } from "./actions";
 import { aresStatusClass, useAres } from "@/lib/use-ares";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 export interface CompanySettings {
   name: string; ico: string; dic: string; street: string; city: string; zip: string;
@@ -71,7 +72,10 @@ export function SettingsForm({ initial, canEdit }: { initial: CompanySettings; c
           <Field id="city" label="Obec" defaultValue={initial.city} />
           <Field id="zip" label="PSČ" defaultValue={initial.zip} inputMode="numeric" num />
           <Field id="phone" label="Telefon" defaultValue={initial.phone} type="tel" />
-          <Field id="email" label="E-mail" defaultValue={initial.email} type="email" />
+          <div>
+            <Field id="email" label="E-mail" defaultValue={initial.email} type="email" />
+            <EmailTypoHint inputId="email" />
+          </div>
           <Field id="web" label="Web" defaultValue={initial.web} placeholder="www.example.cz" />
           <RegisterEntryField initial={initial.registerEntry} canEdit={canEdit} />
         </Section>

@@ -2,6 +2,7 @@
 
 import { useFormAction } from "@/lib/use-form-action";
 import { inviteMember, type InviteState } from "./actions";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 /** Pozvat člověka do aplikace (u karty zaměstnance nebo samostatně – kancelář, účetní). */
 export function InviteForm({ employeeId, compact }: { employeeId?: string; compact?: boolean }) {
@@ -13,6 +14,7 @@ export function InviteForm({ employeeId, compact }: { employeeId?: string; compa
       <div>
         <label className="label" htmlFor={`inv-email-${id}`}>E-mail</label>
         <input className="field" id={`inv-email-${id}`} name="email" type="email" inputMode="email" autoComplete="off" required />
+        <EmailTypoHint inputId={`inv-email-${id}`} />
       </div>
       <div>
         <label className="label" htmlFor={`inv-role-${id}`}>Co uvidí</label>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { aresStatusClass, useAres } from "@/lib/use-ares";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 /** Nový zákazník: u firmy stačí IČO – název, adresa a DIČ se načtou z ARES samy. */
 export function NewClientFields() {
@@ -44,6 +45,7 @@ export function NewClientFields() {
       <div>
         <label className="label" htmlFor="c-email">E-mail</label>
         <input className="field" id="c-email" name="email" type="email" />
+          <EmailTypoHint inputId="c-email" />
       </div>
       <div>
         <label className="label" htmlFor="c-street">Adresa</label>

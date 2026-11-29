@@ -5,6 +5,7 @@ import { useFormAction } from "@/lib/use-form-action";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { checkContact, type ContactState } from "./validate";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 const TOPICS = [
   ["remeslnik", "Jsem řemeslník – aplikace a funkce"],
@@ -55,6 +56,7 @@ export function ContactForm({ defaultTopic }: { defaultTopic: string }) {
         <div>
           <label className="label" htmlFor="c-email">E-mail pro odpověď</label>
           <input id="c-email" name="email" type="email" inputMode="email" className="field" autoComplete="email" required maxLength={254} defaultValue={v.email} />
+          <EmailTypoHint inputId="c-email" />
         </div>
       </div>
       <div>

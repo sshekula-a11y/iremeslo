@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 /**
  * Rozhodnutí zákazníka o nabídce. Odesílá prohlížeč přímo do databáze (otisk skutečné IP pro záznam o rozhodnutí);
@@ -60,6 +61,7 @@ export function QuoteDecision({ token, defaultName }: { token: string; defaultNa
         <div>
           <label className="label" htmlFor="q-email">Jiný e-mail pro potvrzení (nepovinné)</label>
           <input id="q-email" type="email" inputMode="email" autoComplete="email" className="field" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} aria-describedby="q-email-hint" />
+          <EmailTypoHint inputId="q-email" />
           <p id="q-email-hint" className="mt-1 text-[12px] text-muted">Jinak pošleme potvrzení na e-mail, kam přišla nabídka.</p>
         </div>
       </div>

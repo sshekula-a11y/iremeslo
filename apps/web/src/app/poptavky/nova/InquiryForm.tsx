@@ -7,6 +7,7 @@ import { pushEvent } from "@/lib/consent";
 import { PhotoPicker } from "./PhotoPicker";
 import { createClient } from "@/lib/supabase/client";
 import { inquiryError, validateInquiry } from "./validate";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 const STEPS = ["Co poptáváte", "Kde a kdy", "Kontakt"] as const;
 
@@ -310,6 +311,7 @@ export function InquiryForm({ today, defaultCategory = "" }: { today: string; de
             <input className="field" id="contact_email" name="contact_email" type="email" required autoComplete="email" placeholder="jan.novak@seznam.cz"
               pattern="\s*[^@\s]+@[^@\s]+\.[^@\s]{2,}\s*" />
             {err("contact_email")}
+            <EmailTypoHint inputId="contact_email" />
           </div>
         </div>
         {/* Past na roboty – skryté pole, člověk ho nevyplní. */}

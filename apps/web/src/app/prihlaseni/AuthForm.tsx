@@ -4,6 +4,7 @@ import { startTransition, useActionState, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { completeSignUp, signIn, type AuthState } from "./actions";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 /** Chyba z databáze při registraci → česká hláška. */
 function signupError(message: string): string {
@@ -84,6 +85,7 @@ export function AuthForm({ initialMode, next, linkFailed, confirmed, initialEmai
         <div>
           <label className="label" htmlFor="email">E-mail</label>
           <input className="field" id="email" name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <EmailTypoHint inputId="email" />
         </div>
         <div>
           <label className="label" htmlFor="password">Heslo</label>

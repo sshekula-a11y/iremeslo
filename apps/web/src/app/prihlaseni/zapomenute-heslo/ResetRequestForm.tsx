@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 /** Žádost o nové heslo – volá databázi z prohlížeče (limit podle adresy návštěvníka). Odpověď neprozradí, jestli účet existuje. */
 export function ResetRequestForm({ initialEmail }: { initialEmail: string }) {
@@ -32,6 +33,7 @@ export function ResetRequestForm({ initialEmail }: { initialEmail: string }) {
       <div>
         <label className="label" htmlFor="email">E-mail, se kterým se přihlašujete</label>
         <input className="field" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <EmailTypoHint inputId="email" />
       </div>
       {state === "error" && <p className="rounded-xl bg-warn-soft px-3 py-2.5 text-[14px] text-warn" role="alert">{error}</p>}
       <button className="btn-primary w-full" disabled={state === "sending"}>{state === "sending" ? "Odesílám…" : "Poslat odkaz na nové heslo"}</button>

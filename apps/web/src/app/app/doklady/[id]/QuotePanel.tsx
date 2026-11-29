@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { cancelQuoteLink, sendQuoteLink } from "./quote-action";
 import { pushEvent } from "@/lib/consent";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 export interface QuoteStatus {
   version: number;
@@ -119,6 +120,7 @@ function SendForm({ documentId, docTitle, defaultEmail, hadLink, onClose }: { do
             <div className="min-w-0 flex-1 basis-56">
               <label className="label" htmlFor="quote-email">E-mail zákazníka</label>
               <input id="quote-email" type="email" inputMode="email" autoComplete="off" className="field" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="zakaznik@email.cz" />
+          <EmailTypoHint inputId="quote-email" />
             </div>
             <button type="button" className="btn-primary" disabled={pending || !email.trim()} onClick={() => send(true)}>{pending ? "Posílám…" : "Poslat e-mailem"}</button>
           </div>

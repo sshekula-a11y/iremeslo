@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 const ROLES = [["vybor", "Jsem ve výboru SVJ"], ["spravce", "Spravuji bytové domy"], ["vlastnik", "Jsem vlastník bytu"], ["jine", "Jiné"]] as const;
 
@@ -52,6 +53,7 @@ export function WaitlistForm() {
         <div>
           <label className="label" htmlFor="w-email">E-mail</label>
           <input id="w-email" name="email" type="email" inputMode="email" autoComplete="email" className="field" required maxLength={254} />
+          <EmailTypoHint inputId="w-email" />
         </div>
         <div>
           <label className="label" htmlFor="w-role">Kdo jste</label>
