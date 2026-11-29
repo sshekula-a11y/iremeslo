@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { advanceAmount, formatCzk } from "@iremeslo/core";
 import { parseInput } from "@/lib/money";
 import { createAdvance, createInvoice } from "../actions";
+import { pushEvent } from "@/lib/consent";
 
 /** Potvrzení faktury: DUZP a vystavení. Vystavená faktura už nejde změnit, proto jasné upozornění. */
 export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, showTaxable }: {
@@ -31,6 +32,7 @@ export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, 
           start(async () => {
             const res = await createInvoice(jobId, taxable);
             if (!res.ok) return setError(res.error);
+            pushEvent("invoice_create", { invoice_source: "job" });
             router.push(`/app/doklady/${res.id}`);
           });
         }}>
@@ -85,6 +87,7 @@ export function IssueAdvanceForm({ jobId, gross, grossLabel }: { jobId: string; 
           start(async () => {
             const res = await createAdvance(jobId, { kind, value });
             if (!res.ok) return setError(res.error);
+            pushEvent("invoice_create", { invoice_source: "advance" });
             router.push(`/app/doklady/${res.id}`);
           });
         }}>

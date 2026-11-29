@@ -439,7 +439,7 @@ select t_text(left(issue_document(:'ver_quote'), 3), 'CN-', 'nabídku jde vystav
 -- odkaz z e-mailu (bez přihlášení)
 set role anon;
 select t_login(null) \g /dev/null
-select t_text((select confirm_email('00' || right(:'ver_token', 62)) ->> 'ok'), 'false', 'cizí token neprojde');
+select t_text((select confirm_email(case when left(:'ver_token', 2) = '00' then 'ff' else '00' end || right(:'ver_token', 62)) ->> 'ok'), 'false', 'cizí token neprojde');
 select t_text((select confirm_email('neco') ->> 'reason'), 'invalid', 'nesmyslný token neprojde');
 select t_text((select confirm_email(:'ver_token') ->> 'ok'), 'true', 'odkaz z e-mailu potvrdí e-mail');
 select t_text((select confirm_email(:'ver_token') ->> 'already'), 'true', 'druhé kliknutí: už potvrzeno');
@@ -502,7 +502,7 @@ select substring((select body ->> 'html' from net._test_requests order by id des
 select t_eq(length(:'inq_token'), 64, 'e-mail obsahuje odkaz na správu poptávky');
 select t_eq((select count(*)::int from net._test_requests where body ->> 'html' like '%„Zateplení fasády rodinného domu“%'), 1, 'název poptávky v e-mailu');
 set role anon;
-select t_text((select confirm_inquiry('00' || right(:'inq_token', 62)) ->> 'ok'), 'false', 'cizí token poptávku nepotvrdí');
+select t_text((select confirm_inquiry(case when left(:'inq_token', 2) = '00' then 'ff' else '00' end || right(:'inq_token', 62)) ->> 'ok'), 'false', 'cizí token poptávku nepotvrdí');
 select t_text((select confirm_inquiry(:'inq_token') ->> 'just_confirmed'), 'true', 'odkaz z e-mailu poptávku zveřejní');
 select t_text((select confirm_inquiry(:'inq_token') ->> 'just_confirmed'), 'false', 'druhé otevření jen zobrazí správu');
 select t_eq((select (list_inquiries() ->> 'total')::int), 1, 'potvrzená poptávka je v seznamu');
@@ -1432,6 +1432,36 @@ select t_eq((select count(*) from app.email_log where kind = 'password_reset_no_
   'na adresu bez účtu přijde vysvětlení jen jednou za 24 hodin');
 select t_eq((select count(*)::int from app.password_reset_log where email_hash is not null and email_hash !~ '@'), (select count(*)::int from app.password_reset_log where email_hash is not null),
   'v záznamu žádostí je jen otisk e-mailu, ne adresa');
+
+-- ---------- milníky firem a historie předplatného (046) ----------
+reset role;
+select t_eq((select count(*)::int from app.company_milestones where company_id = :'company_a' and event in ('company_created', 'first_job', 'first_quote', 'first_invoice')), 4,
+  'firma A má milníky založení, první zakázka, nabídka a faktura');
+select t_eq((select count(*)::int from app.company_milestones where company_id = :'company_a' and event = 'first_job'), 1, 'milník se zapíše jen jednou');
+insert into jobs (company_id, title) values (:'company_b', 'Další zakázka B');
+select t_eq((select count(*)::int from app.company_milestones where company_id = :'company_b' and event = 'first_job'), 1, 'další zakázka milník nezdvojí');
+delete from jobs where company_id = :'company_b';
+select t_eq((select count(*)::int from app.company_milestones where company_id = :'company_b' and event = 'first_job'), 1, 'milník přežije smazání zakázek');
+insert into public.subscriptions (company_id, plan_id, status) values (:'company_b', 'zkusebni', 'trialing')
+  on conflict (company_id) do update set plan_id = 'zkusebni', status = 'trialing';
+select count(*) as sl_before from app.subscription_log where company_id = :'company_b' \gset
+update public.subscriptions set plan_id = 'start', status = 'active' where company_id = :'company_b';
+update public.subscriptions set plan_id = 'profi' where company_id = :'company_b';
+update public.subscriptions set plan_id = 'start' where company_id = :'company_b';
+update public.subscriptions set period_end = current_date + 30 where company_id = :'company_b';
+update public.subscriptions set status = 'canceled' where company_id = :'company_b';
+select t_text((select string_agg(kind, ',' order by id) from (select * from app.subscription_log where company_id = :'company_b' order by id offset :sl_before) x
+  where kind <> 'start' and kind <> 'other'), 'activation,upgrade,downgrade,cancel', 'předplatné: aktivace, vyšší tarif, nižší tarif, zrušení (změna data se nezapíše)');
+select (select count(*) from app.subscription_log where kind = 'cancel') as n_cancel, (select count(*) from app.company_milestones where event = 'first_invoice') as n_inv \gset
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_fails('select count(*) from app.company_milestones', 'firma milníky přímo nečte');
+select t_fails('select admin_activation()', 'přehled aktivace vidí jen provozovatel');
+select t_login('00000000-0000-0000-0000-0000000000ad');
+select t_eq((select jsonb_array_length(admin_activation() -> 'cohorts')), 12, 'přehled aktivace má 12 týdnů');
+select t_eq((select (admin_activation() -> 'subscriptions' ->> 'cancels')::int), (:n_cancel)::int, 'přehled počítá zrušení předplatného');
+select t_eq((select (admin_activation() -> 'totals' ->> 'first_invoice')::int), (:n_inv)::int, 'přehled počítá první faktury');
+reset role;
 
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

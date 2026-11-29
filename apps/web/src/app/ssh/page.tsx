@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ACTION_LABELS, adminDate, requireAdmin } from "@/lib/admin";
 import { czk } from "@/lib/format";
+import { ActivationReport, type Activation } from "./ActivationReport";
 
 export const metadata: Metadata = { title: { absolute: "Přehled · Administrace iRemeslo" } };
 
@@ -36,11 +37,13 @@ interface Action { at: string; action: string; company_id: string | null; compan
 
 export default async function AdminOverview() {
   const { supabase } = await requireAdmin();
-  const [{ data: o, error }, { data: actions }, { data: f }] = await Promise.all([
+  const [{ data: o, error }, { data: actions }, { data: f }, { data: act }] = await Promise.all([
     supabase.rpc("admin_overview"),
     supabase.rpc("admin_actions_recent", { p_limit: 12 }),
     supabase.rpc("admin_funnel"),
+    supabase.rpc("admin_activation"),
   ]);
+  const activation = act as Activation | null;
   const funnel = f as Funnel | null;
   if (error || !o) throw new Error("Přehled se nepodařilo načíst.");
   const v = o as Overview;
@@ -149,6 +152,8 @@ export default async function AdminOverview() {
           </section>
         );
       })()}
+
+      {activation && <ActivationReport a={activation} />}
 
       <section className="card" aria-labelledby="zasahy">
         <h2 id="zasahy" className="border-b border-line px-4 py-3 font-display text-[17px] font-bold">Poslední zásahy</h2>

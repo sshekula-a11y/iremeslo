@@ -6,6 +6,7 @@ import { computeInvoice, DEFAULT_UNITS, formatCzk, isValidIco, lineTotal, type V
 import { parseInput, toInput } from "@/lib/money";
 import type { AresCompany } from "@/lib/types";
 import { quickInvoice } from "./actions";
+import { pushEvent } from "@/lib/consent";
 
 export interface QuickClient { id: string; name: string; ico: string | null }
 export interface QuickCatalogItem { name: string; unit: string; price: string }
@@ -83,6 +84,7 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
         items: items.map(({ description, qty, unit, unitPrice }) => ({ description: description.trim(), qty, unit, unitPrice })),
       });
       if (!res.ok) return setError(res.error);
+      pushEvent("invoice_create", { invoice_source: "quick" });
       router.push(`/app/doklady/${res.id}?rychla=1`);
     });
   }

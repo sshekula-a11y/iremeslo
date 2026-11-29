@@ -4,12 +4,16 @@
  *  - Google Consent Mode v2: výchozí stav vše „denied“, pak „update“ podle volby návštěvníka.
  *  - Volba se pamatuje 12 měsíců v prohlížeči (localStorage), pak se zeptáme znovu.
  *  - Na stránkách s tajným odkazem v adrese (správa poptávky, potvrzení e-mailu) a v administraci se GTM nenačítá,
- *    aby se token nedostal do Google Analytics.
+ *    aby se token nedostal do Google Analytics (seznam NO_TRACKING_PATHS).
  */
 export const GTM_ID = "GTM-NFNGHP3Q";
 const KEY = "iremeslo-consent";
 const MAX_AGE_MS = 365 * 24 * 3600 * 1000;
-export const NO_TRACKING_PATHS = ["/ssh", "/poptavky/sprava", "/overeni", "/auth"];
+export const NO_TRACKING_PATHS = [
+  "/ssh", "/poptavky/sprava", "/overeni", "/auth",
+  // Tajný odkaz v adrese: nabídka a podpis zákazníka, pozvánka, hodnocení, odhlášení upozornění.
+  "/nabidka", "/podpis", "/pozvanka", "/hodnoceni", "/upozorneni/odhlasit",
+];
 
 export interface Consent { v: 1; analytics: boolean; marketing: boolean; ts: number }
 

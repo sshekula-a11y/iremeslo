@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { cancelQuoteLink, sendQuoteLink } from "./quote-action";
+import { pushEvent } from "@/lib/consent";
 
 export interface QuoteStatus {
   version: number;
@@ -88,6 +89,7 @@ function SendForm({ documentId, docTitle, defaultEmail, hadLink, onClose }: { do
     start(async () => {
       const res = await sendQuoteLink(documentId, withEmail ? email : "");
       if (!res.ok) { setError(res.error); return; }
+      pushEvent("quote_send", { send_channel: withEmail ? "email" : "link" });
       setUrl(res.link);
       setInfo(withEmail ? (res.emailed ? `Nabídku jsme poslali na ${email.trim()}.` : "E-mail se nepodařilo odeslat – pošlete odkaz jinak (SMS, WhatsApp).") : null);
     });

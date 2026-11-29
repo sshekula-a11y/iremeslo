@@ -10,6 +10,7 @@ import { saveJob } from "./actions";
 import { createQuote } from "../doklady/actions";
 import { safeSummary } from "./summary";
 import type { AssetOption, CatalogOption, ClientOption, EmployeeOption, ExpenseRow, JobDraft, LaborRow, MaterialRow, WorkRow } from "./types";
+import { pushEvent } from "@/lib/consent";
 
 let seq = 0;
 const key = () => `r${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -167,6 +168,7 @@ export function JobForm({
       }
       setMessage({ ok: true, text: "Uloženo" });
       markSaved(res.id);
+      if (!d.id) pushEvent("job_create");
       if (!d.id) router.replace(`/app/zakazky/${res.id}`);
       else router.refresh();
     });
@@ -182,12 +184,14 @@ export function JobForm({
         return;
       }
       markSaved(stored.id);
+      if (!d.id) pushEvent("job_create");
       const res = await createQuote(stored.id);
       if (!res.ok) {
         setMessage({ ok: false, text: res.error });
         if (!d.id) router.replace(`/app/zakazky/${stored.id}`);
         return;
       }
+      pushEvent("quote_create");
       router.push(`/app/doklady/${res.id}`);
     });
   }
