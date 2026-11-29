@@ -48,7 +48,7 @@ export default async function AssetsPage() {
                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
                   <span className="min-w-0">
                     <span className="block font-semibold">{a.name}</span>
-                    <span className="block text-[13px] text-muted">{ASSET_KIND[a.kind]} · pořízení {formatCzk(Math.round(Number(a.purchase_price) * 100))}</span>
+                    <span className="block text-[13px] text-muted">{ASSET_KIND[a.kind]}{a.year_made ? ` · r. v. ${a.year_made}` : ""}{a.used_at_purchase ? " · ojeté" : ""} · pořízení {formatCzk(Math.round(Number(a.purchase_price) * 100))}</span>
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="num block font-display text-[18px] font-extrabold">{r ? formatCzk(r.total) : "–"}<span className="text-[13px] font-semibold text-muted"> / {a.unit}</span></span>

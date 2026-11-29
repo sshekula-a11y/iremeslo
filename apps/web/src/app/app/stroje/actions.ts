@@ -30,6 +30,9 @@ function fields(f: FormData): { error: string } | { row: Record<string, unknown>
     ? `Celková životnost (${lifetime.toLocaleString("cs-CZ")} km) musí být vyšší než najeto při koupi (${used.toLocaleString("cs-CZ")} km).`
     : "Celková životnost musí být vyšší než odpracováno při koupi." };
   const date = t(f, "purchased_on", 10);
+  const yearMade = int(f, "year_made");
+  const thisYear = new Date().getFullYear();
+  if (t(f, "year_made", 6) && (!yearMade || yearMade < 1950 || yearMade > thisYear + 1)) return { error: `Rok výroby zadejte jako rok, např. ${thisYear - 8}.` };
   // Auto (za km): palivo na 1 km se počítá z ceny za litr a spotřeby na 100 km.
   let running = money(f, "running_cost"), fuelPrice: string | null = null, fuelUse: string | null = null;
   let fuelType: string | null = null;
@@ -49,7 +52,7 @@ function fields(f: FormData): { error: string } | { row: Record<string, unknown>
     }
   }
   return { row: {
-    name, unit, kind: ["vehicle", "machine", "tool"].includes(kind) ? kind : "machine", lifetime_units: lifetime, used_at_purchase: used,
+    name, unit, kind: ["vehicle", "machine", "tool"].includes(kind) ? kind : "machine", lifetime_units: lifetime, used_at_purchase: used, year_made: yearMade,
     purchase_price: money(f, "purchase_price"), residual_value: money(f, "residual_value"), running_cost: running, fuel_price: fuelPrice, fuel_consumption: fuelUse, fuel_type: fuelType,
     annual_costs: money(f, "annual_costs"), units_per_year: int(f, "units_per_year"),
     purchased_on: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null, note: t(f, "note", 500) || null,

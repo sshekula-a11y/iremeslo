@@ -1507,5 +1507,10 @@ update public.assets set used_at_purchase = 120000 where id = :'car_auto';
 select t_eq((select used_at_purchase from assets where id = :'car_auto'), 120000, 'ojeté auto: najeto při koupi se uloží');
 select t_fails(format($q$update public.assets set used_at_purchase = 250000 where id = %L$q$, :'car_auto'), 'najeto při koupi nesmí být víc než celková životnost');
 
+-- ---------- rok výroby (050) ----------
+update public.assets set year_made = 2014 where id = :'car_auto';
+select t_eq((select year_made::int from assets where id = :'car_auto'), 2014, 'rok výroby se uloží');
+select t_fails(format($q$update public.assets set year_made = 14 where id = %L$q$, :'car_auto'), 'nesmyslný rok výroby neprojde');
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

@@ -12,6 +12,8 @@ export interface AssetRow {
   fuel_type?: FuelType | null;
   /** ojeté: najeto / odpracováno při koupi; null = nové */
   used_at_purchase?: number | null;
+  /** rok výroby (r. v.) */
+  year_made?: number | null;
 }
 
 export type FuelType = "diesel" | "petrol" | "lpg";

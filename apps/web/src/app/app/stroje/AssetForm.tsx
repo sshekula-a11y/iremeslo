@@ -24,6 +24,7 @@ export function AssetForm({ asset, fuel = [] }: { asset?: AssetRow; fuel?: FuelP
     fuelType: (asset ? asset.fuel_type ?? "" : "diesel") as FuelType | "",
     // Ojeté auto/stroj: najeto při koupi → odpis jen na zbývající životnost.
     condition: asset?.used_at_purchase ? "used" : "new", used: asset?.used_at_purchase ? String(asset.used_at_purchase) : "",
+    yearMade: asset?.year_made ? String(asset.year_made) : "",
     // Textová pole jsou řízená stavem: React po odeslání formulář vyprázdní a po chybě by se ztratil název i poznámka.
     name: asset?.name ?? "", kind: asset?.kind ?? "vehicle", date: asset?.purchased_on ?? "", note: asset?.note ?? "",
   };
@@ -36,7 +37,8 @@ export function AssetForm({ asset, fuel = [] }: { asset?: AssetRow; fuel?: FuelP
   }, {});
   const h = UNIT_HELP[v.unit];
   const id = asset?.id ?? "new";
-  let preview: { text: string; bad?: boolean } | null = null;
+  let preview: { text: string; bad?: boolean; note?: string } | null = null;
+  const [thisYear] = useState(() => new Date().getFullYear());
   const life = Number(v.life.replace(/\s/g, ""));
   const usedAt = v.condition === "used" ? Number(v.used.replace(/\s/g, "")) || 0 : 0;
   const per = { km: "km", hod: "hodin", den: "dní" }[v.unit];
@@ -51,6 +53,13 @@ export function AssetForm({ asset, fuel = [] }: { asset?: AssetRow; fuel?: FuelP
         runningCostPerUnit: running, annualCosts: parseInput(v.annual), unitsPerYear: Number(v.perYear.replace(/\s/g, "")) || undefined });
       preview = { text: `${formatCzk(r.total)} za ${h.per} (odpis ${formatCzk(r.depreciation)} + ${v.unit === "km" ? "palivo" : "provoz"} ${formatCzk(r.running)} + roční náklady ${formatCzk(r.fixed)})`
         + (usedAt ? `. Odpis rozpočítáme na zbývajících ${r.remainingUnits.toLocaleString("cs-CZ")} ${per}.` : "") };
+      // Rok výroby: kolik let bude mít na konci odpisu (kontrola, že životnost dává smysl).
+      const ym = Number(v.yearMade);
+      if (r.years !== null && Number.isInteger(ym) && ym >= 1950 && ym <= thisYear + 1) {
+        const endAge = Math.round(thisYear - ym + r.years);
+        preview.text += ` Odepíše se zhruba za ${String(r.years).replace(".", ",")} let – ${v.kind === "vehicle" ? "auto" : "stroj"} pak bude mít ${endAge} let.`;
+        if (endAge > 25) preview.note = "To je hodně – zvažte nižší životnost nebo vyšší částku, za kterou ho na konci prodáte.";
+      }
     } catch (e) { preview = { text: e instanceof Error ? e.message : "Zkontrolujte údaje.", bad: true }; }
   }
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
@@ -94,6 +103,8 @@ export function AssetForm({ asset, fuel = [] }: { asset?: AssetRow; fuel?: FuelP
         </fieldset>
         {field("purchase", v.condition === "used" ? "Kupní cena (Kč)" : "Pořizovací cena (Kč)", "900000", "purchase_price")}
         {field("residual", "Prodám na konci za (Kč)", "0", "residual_value")}
+        {field("yearMade", "Rok výroby", String(thisYear - 5), "year_made")}
+        <div aria-hidden="true" />
         {v.condition === "used" && (
           <div className="col-span-2">
             {field("used", v.unit === "km" ? "Najeto při koupi (km)" : v.unit === "hod" ? "Odpracováno při koupi (motohodin)" : "Odpracováno při koupi (dní)", v.unit === "km" ? "120000" : "500", "used_at_purchase")}
@@ -144,6 +155,7 @@ export function AssetForm({ asset, fuel = [] }: { asset?: AssetRow; fuel?: FuelP
         </div>
       </div>
       {preview && <p className={`rounded-xl px-3 py-2.5 text-[14px] ${preview.bad ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok"}`} role="status">{preview.text}</p>}
+      {preview?.note && <p className="rounded-xl bg-warn-soft px-3 py-2.5 text-[14px] text-warn" role="status">{preview.note}</p>}
       <button className="btn-primary min-h-11 w-full" disabled={pending}>{pending ? "Ukládám…" : asset ? "Uložit změny" : "Přidat"}</button>
       {state.error && <p className="text-[13px] font-medium text-warn" role="alert">{state.error}</p>}
       {state.ok && <p className="text-[13px] font-medium text-ok" role="status">{state.message}</p>}
