@@ -32,5 +32,7 @@ for f in "$ROOT"/db/migrations/*.sql; do
   echo "migrace $(basename "$f")"
   "${PSQL[@]}" -f "$f"
 done
+echo "úložiště souborů (db/supabase/storage.sql)"
+"${PSQL[@]}" -f "$ROOT/db/supabase/storage.sql"
 echo "test izolace firem a dokladů"
 "${PSQL[@]}" -f "$ROOT/db/test/isolation.sql" 2>&1 | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  /  /' | grep -v '^\s*$'

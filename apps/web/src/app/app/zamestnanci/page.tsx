@@ -36,7 +36,7 @@ export default async function EmployeesPage() {
               <div key={e.id} className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 ${e.active ? "" : "bg-paper/70"}`}>
                 <div>
                   <p className="font-semibold">{e.name}{!e.active && <span className="ml-2 rounded-full bg-paper px-2 py-0.5 text-[12px] font-semibold text-muted ring-1 ring-line">Vyřazený</span>}</p>
-                  {e.phone && <a className="text-[13px] text-accent-ink" href={`tel:${e.phone}`}>{e.phone}</a>}
+                  {e.phone && <a className="whitespace-nowrap text-[13px] text-accent-ink" href={`tel:${e.phone}`}>{e.phone}</a>}
                 </div>
                 <p className="num text-[14px] text-muted">
                   {czk(e.rate_hour)} / hod · {czk(e.rate_day)} / den

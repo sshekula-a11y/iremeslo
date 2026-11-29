@@ -30,9 +30,9 @@ export default async function ClientsPage() {
                     {[c.kind === "company" ? (c.ico ? `IČO ${c.ico}` : "Firma") : "Osoba", c.city].filter(Boolean).join(" · ")}
                   </p>
                 </div>
-                <div className="flex gap-3 text-[14px]">
-                  {c.phone && <a className="text-accent-ink inline-flex min-h-11 items-center sm:min-h-0" href={`tel:${c.phone}`}>{c.phone}</a>}
-                  {c.email && <a className="text-accent-ink inline-flex min-h-11 items-center sm:min-h-0" href={`mailto:${c.email}`}>{c.email}</a>}
+                <div className="flex min-w-0 flex-wrap gap-x-3 text-[14px]">
+                  {c.phone && <a className="text-accent-ink inline-flex min-h-11 items-center whitespace-nowrap sm:min-h-0" href={`tel:${c.phone}`}>{c.phone}</a>}
+                  {c.email && <a className="text-accent-ink inline-flex min-h-11 min-w-0 items-center break-all sm:min-h-0" href={`mailto:${c.email}`}>{c.email}</a>}
                 </div>
               </div>
             ))

@@ -150,6 +150,23 @@ select t_eq((select count(*) from time_entries), 1, 'pracovník zapsal a vidí s
 select t_fails(format($q$insert into time_entries (company_id, job_id, employee_id, work_date, hours, created_by) values (%L, %L, %L, current_date, 8, %L)$q$,
   :'company_a', :'job_a2', :'emp_a', '00000000-0000-0000-0000-0000000000a2'), 'pracovník nemůže psát hodiny na nepřiřazenou zakázku');
 select t_fails(format($q$insert into jobs (company_id, title) values (%L, 'x')$q$, :'company_a'), 'pracovník nemůže zakládat zakázky');
+-- fotky ze zakázky (tabulka attachments + úložiště files/<firma>/jobs/<zakázka>/…)
+insert into storage.objects (bucket_id, name) values ('files', :'company_a' || '/jobs/' || :'job_a' || '/f1a2b3c4.jpg');
+select t_eq((select count(*)::int from storage.objects where bucket_id = 'files' and name like :'company_a' || '/jobs/' || :'job_a' || '/%'), 1, 'pracovník nahraje fotku ke své zakázce');
+select t_fails(format($q$insert into storage.objects (bucket_id, name) values ('files', %L)$q$, :'company_a' || '/jobs/' || :'job_a2' || '/f1a2b3c4.jpg'),
+  'pracovník nenahraje fotku k cizí zakázce');
+insert into attachments (company_id, job_id, kind, path, mime, size_bytes, created_by)
+  values (:'company_a', :'job_a', 'photo_before', :'company_a' || '/jobs/' || :'job_a' || '/f1a2b3c4.jpg', 'image/jpeg', 1000, '00000000-0000-0000-0000-0000000000a2');
+select t_eq((select count(*) from attachments where job_id = :'job_a'), 1, 'pracovník uloží a vidí fotku své zakázky');
+select t_fails(format($q$insert into attachments (company_id, job_id, kind, path, mime, size_bytes, created_by) values (%L, %L, 'photo_after', %L, 'image/jpeg', 1, %L)$q$,
+  :'company_a', :'job_a2', :'company_a' || '/jobs/' || :'job_a2' || '/x.jpg', '00000000-0000-0000-0000-0000000000a2'), 'pracovník nepřidá fotku k nepřiřazené zakázce');
+select t_fails(format($q$insert into attachments (company_id, job_id, kind, path, mime, size_bytes, created_by) values (%L, %L, 'receipt', %L, 'image/jpeg', 1, %L)$q$,
+  :'company_a', :'job_a', :'company_a' || '/jobs/' || :'job_a' || '/y.jpg', '00000000-0000-0000-0000-0000000000a2'), 'pracovník nepřidá účtenku, jen fotky před a po');
+select t_eq(t_affected(format('delete from attachments where job_id = %L', :'job_a')), 0, 'pracovník fotky nemaže');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_eq((select count(*) from attachments where job_id = :'job_a'), 0, 'cizí firma fotky nevidí');
+select t_eq((select count(*)::int from storage.objects where bucket_id = 'files' and name like :'company_a' || '/jobs/%'), 0, 'cizí firma soubory fotek nevidí');
+select t_login('00000000-0000-0000-0000-0000000000a2');
 
 -- ---------- uložení zakázky jedním voláním ----------
 select t_login('00000000-0000-0000-0000-00000000000a');

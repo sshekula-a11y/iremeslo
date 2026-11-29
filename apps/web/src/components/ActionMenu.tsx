@@ -13,6 +13,8 @@ export function ActionMenu({ label, items, primary = false, align = "right" }: {
   const ref = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   // Po otevření ověřit, že se nabídka vejde na obrazovku; když přečuhuje (tlačítko u okraje telefonu), zarovnat na druhou stranu.
+  // Měření rozměrů po vykreslení musí nastavit stav v efektu (jinak nejde zjistit, zda nabídka přečuhuje).
+  /* eslint-disable react-hooks/set-state-in-effect */
   useLayoutEffect(() => {
     if (!open) { setSide(align); return; }
     const r = list.current?.getBoundingClientRect();
@@ -20,6 +22,7 @@ export function ActionMenu({ label, items, primary = false, align = "right" }: {
     if (r.left < 8 && side === "right") setSide("left");
     else if (r.right > window.innerWidth - 8 && side === "left") setSide("right");
   }, [open, side, align]);
+  /* eslint-enable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | KeyboardEvent) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DEFAULT_UNITS, formatCzk, formatPercent, lineTotal, salePriceFromMarkup, type JobSummary } from "@iremeslo/core";
@@ -65,6 +65,39 @@ export function JobForm({
   const summary = actualMode ? actual : plan;
 
   const set = <K extends keyof JobDraft>(k: K, v: JobDraft[K]) => setD((x) => ({ ...x, [k]: v }));
+
+  // Rozpracovaná zakázka se průběžně ukládá v zařízení (výpadek signálu, zavřený prohlížeč, omylem jinam).
+  // Po uložení na server se koncept smaže. Při návratu nabídneme obnovení.
+  const draftKey = `iremeslo-job-draft:${initial.id ?? "nova"}`;
+  const [savedSnap, setSavedSnap] = useState(() => JSON.stringify(initial));
+  const [restore, setRestore] = useState<{ d: JobDraft; at: number } | null>(null);
+  const dirty = JSON.stringify(d) !== savedSnap;
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const x = JSON.parse(raw) as { d?: JobDraft; at?: number };
+      if (x?.d && JSON.stringify(x.d) !== JSON.stringify(initial)) setRestore({ d: x.d, at: x.at ?? Date.now() }); // eslint-disable-line react-hooks/set-state-in-effect
+      else localStorage.removeItem(draftKey);
+    } catch { /* úložiště nedostupné – nic */ }
+    // jen při otevření formuláře
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
+  useEffect(() => {
+    if (!dirty || restore) return;
+    const t = setTimeout(() => { try { localStorage.setItem(draftKey, JSON.stringify({ d, at: Date.now() })); } catch { /* plné nebo zakázané */ } }, 600);
+    return () => clearTimeout(t);
+  }, [d, dirty, restore, draftKey]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  const markSaved = (id: string) => {
+    setSavedSnap(JSON.stringify(d));
+    try { localStorage.removeItem(draftKey); localStorage.removeItem(`iremeslo-job-draft:${id}`); } catch { /* nic */ }
+  };
 
   function updateRow<S extends SectionKey>(section: S, rowKey: string, patch: Partial<JobDraft[S][number]>) {
     setD((x) => ({ ...x, [section]: (x[section] as JobDraft[S]).map((r) => (r.key === rowKey ? { ...r, ...patch } : r)) }));
@@ -133,6 +166,7 @@ export function JobForm({
         return;
       }
       setMessage({ ok: true, text: "Uloženo" });
+      markSaved(res.id);
       if (!d.id) router.replace(`/app/zakazky/${res.id}`);
       else router.refresh();
     });
@@ -142,15 +176,16 @@ export function JobForm({
   function onQuote() {
     setMessage(null);
     startQuoting(async () => {
-      const saved = await saveJob(d);
-      if (!saved.ok) {
-        setMessage({ ok: false, text: saved.error });
+      const stored = await saveJob(d);
+      if (!stored.ok) {
+        setMessage({ ok: false, text: stored.error });
         return;
       }
-      const res = await createQuote(saved.id);
+      markSaved(stored.id);
+      const res = await createQuote(stored.id);
       if (!res.ok) {
         setMessage({ ok: false, text: res.error });
-        if (!d.id) router.replace(`/app/zakazky/${saved.id}`);
+        if (!d.id) router.replace(`/app/zakazky/${stored.id}`);
         return;
       }
       router.push(`/app/doklady/${res.id}`);
@@ -169,6 +204,18 @@ export function JobForm({
   return (
     <div className={`grid gap-5 ${actualMode ? "lg:grid-cols-[1fr_24rem]" : "lg:grid-cols-[1fr_20rem]"}`}>
       <div className="space-y-5">
+        {restore && (
+          <div className="card flex flex-wrap items-center justify-between gap-3 border-accent bg-accent-soft p-4" role="alert">
+            <p className="min-w-0 flex-1 basis-60 text-[15px]">
+              <strong>Máte neuloženou verzi této zakázky</strong> z {new Date(restore.at).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}.
+              Chcete v ní pokračovat?
+            </p>
+            <div className="flex gap-2">
+              <button type="button" className="btn-primary min-h-10" onClick={() => { setD(restore.d); setRestore(null); }}>Obnovit</button>
+              <button type="button" className="btn-ghost min-h-10" onClick={() => { try { localStorage.removeItem(draftKey); } catch { /* nic */ } setRestore(null); }}>Zahodit</button>
+            </div>
+          </div>
+        )}
         {/* Hlavička */}
         <section className="card space-y-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

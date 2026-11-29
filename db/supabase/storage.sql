@@ -1,4 +1,4 @@
--- Jen pro Supabase (tabulka storage.objects lokálně neexistuje). Spustit po migracích.
+-- Pro Supabase úložiště; lokální test ho spouští nad náhradními tabulkami (db/local). Spustit po migracích.
 -- Soubory (logo, razítko, podpis, fotky, účtenky, PDF) leží v soukromém úložišti „files“
 -- s cestou <company_id>/..., fotky zakázky <company_id>/jobs/<job_id>/...
 

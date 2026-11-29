@@ -8,13 +8,18 @@ import { czk, formatDate } from "@/lib/format";
 import { todayInPrague } from "@/lib/calendar";
 import { DocStatusBadge, docState } from "@/components/DocStatusBadge";
 import { JobHistory } from "./JobHistory";
+import { JobPhotos } from "@/components/JobPhotos";
+import { loadJobPhotos } from "@/lib/job-photos";
 
 export const metadata: Metadata = { title: "Zakázka" };
 
 export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">) {
   const { id } = await params;
   const company = await requireStaff();
-  const [draft, { clients, employees, catalog, assets }, documents] = await Promise.all([loadDraft(company.id, id), loadOptions(company.id), listJobDocuments(company.id, id)]);
+  const [draft, { clients, employees, catalog, assets }, documents, photoMap] = await Promise.all([
+    loadDraft(company.id, id), loadOptions(company.id), listJobDocuments(company.id, id), loadJobPhotos(company.id, [id]),
+  ]);
+  const photos = photoMap.get(id) ?? [];
   const today = todayInPrague();
   const invoiced = documents.some((d) => (d.type === "invoice" || d.type === "invoice_non_payer") && d.status !== "canceled");
 
@@ -56,6 +61,16 @@ export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">
           <p className="px-4 py-3 text-[14px] text-muted">Zatím zde nejsou žádné doklady. Nabídku vystavíte tlačítkem u souhrnu; smlouvu o dílo (s předávacím protokolem), zálohu a fakturu tlačítky výše. Do dokladu se převezme uložený stav zakázky.</p>
         )}
       </section>
+
+      <details className="card mb-5 group" open={photos.length > 0 || undefined}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
+          <span className="text-[14px] font-semibold text-muted">Fotky ze zakázky ({photos.length})</span>
+          <span aria-hidden="true" className="text-[20px] text-muted transition group-open:rotate-45">+</span>
+        </summary>
+        <div className="border-t border-line p-4">
+          <JobPhotos companyId={company.id} jobId={id} photos={photos} canDelete />
+        </div>
+      </details>
 
       <JobForm key={draft.id} initial={draft} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct} />
       <JobHistory companyId={company.id} jobId={id} />

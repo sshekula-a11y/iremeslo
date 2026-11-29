@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 import { requireCompany } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
+import { JobPhotos } from "@/components/JobPhotos";
+import { loadJobPhotos } from "@/lib/job-photos";
 
 export const metadata: Metadata = { title: "Moje zakázky" };
 
 /** Pracovník v terénu: jen přiřazené zakázky, bez cen a zisku. */
 export default async function WorkerJobsPage() {
-  await requireCompany();
+  const company = await requireCompany();
   const supabase = await createClient();
   const { data: jobs } = await supabase.rpc("worker_jobs");
+  const photos = await loadJobPhotos(company.id, ((jobs ?? []) as { id: string }[]).map((j) => j.id));
 
   return (
     <div className="space-y-4">
@@ -28,9 +31,13 @@ export default async function WorkerJobsPage() {
               )}
               {j.client_phone && (
                 <p className="mt-1 text-[14px]">
-                  {j.client_name} · <a className="text-accent-ink" href={`tel:${j.client_phone}`}>{j.client_phone}</a>
+                  {j.client_name} · <a className="whitespace-nowrap text-accent-ink" href={`tel:${j.client_phone}`}>{j.client_phone}</a>
                 </p>
               )}
+              <div className="mt-3 border-t border-line pt-3">
+                <p className="mb-2 text-[13px] font-semibold text-muted">Fotky ({photos.get(j.id)?.length ?? 0})</p>
+                <JobPhotos companyId={company.id} jobId={j.id} photos={photos.get(j.id) ?? []} canDelete={false} />
+              </div>
             </article>
           ))
         ) : (
