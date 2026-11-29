@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { formatCzk } from "@iremeslo/core";
 import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
-import { ASSET_KIND, rateOf, type AssetRow } from "@/lib/assets";
+import { ASSET_KIND, FUEL_GENITIVE, FUEL_LABEL, fuelWeek, rateOf, type AssetRow, type FuelPrice } from "@/lib/assets";
 import { AssetForm, DeleteAssetButton } from "./AssetForm";
 import { getPlan } from "@/lib/plan";
 import { PlanUpsell } from "@/components/PlanUpsell";
@@ -16,8 +16,12 @@ const czNum = (v: string) => String(Number(v)).replace(".", ",");
 export default async function AssetsPage() {
   const company = await requireStaff();
   const supabase = await createClient();
-  const { data } = await supabase.from("assets").select("*").eq("company_id", company.id).order("name");
+  const [{ data }, { data: fp }] = await Promise.all([
+    supabase.from("assets").select("*").eq("company_id", company.id).order("name"),
+    supabase.from("fuel_prices").select("fuel, price, week"),
+  ]);
   const list = (data ?? []) as AssetRow[];
+  const fuel = (fp ?? []) as FuelPrice[];
   const allowed = (await getPlan(company.id)).has("assets");
   if (!allowed && list.length === 0) {
     return <PlanUpsell feature="assets" text="Zadejte cenu dodávky nebo stroje a jak dlouho vydrží – spočítáme cenu za 1 km, hodinu nebo den a započítáme ji do kalkulace zakázky." />;
@@ -56,14 +60,19 @@ export default async function AssetsPage() {
                   {r && (
                     <dl className="space-y-1.5 text-[14px]">
                       <div className="flex justify-between gap-3"><dt className="text-muted">Odpis (amortizace)</dt><dd className="num">{formatCzk(r.depreciation)} / {a.unit}</dd></div>
-                      <div className="flex justify-between gap-3"><dt className="text-muted">{a.unit === "km" ? (a.fuel_price && a.fuel_consumption ? `Palivo (${czNum(a.fuel_price)} Kč/l × ${czNum(a.fuel_consumption)} l/100 km)` : "Palivo") : "Provoz (palivo, spotřeba)"}</dt><dd className="num">{formatCzk(r.running)} / {a.unit}</dd></div>
+                      <div className="flex justify-between gap-3"><dt className="text-muted">{a.unit === "km" ? (a.fuel_price && a.fuel_consumption
+                        ? `Palivo (${a.fuel_type ? `${FUEL_LABEL[a.fuel_type].toLowerCase()} ` : ""}${czNum(a.fuel_price)} Kč/l × ${czNum(a.fuel_consumption)} l/100 km)` : "Palivo") : "Provoz (palivo, spotřeba)"}</dt><dd className="num">{formatCzk(r.running)} / {a.unit}</dd></div>
                       <div className="flex justify-between gap-3"><dt className="text-muted">Roční náklady rozpočítané</dt><dd className="num">{formatCzk(r.fixed)} / {a.unit}</dd></div>
                       <div className="flex justify-between gap-3 border-t border-line pt-1.5 font-semibold"><dt>Celkem</dt><dd className="num">{formatCzk(r.total)} / {a.unit}</dd></div>
+                      {a.unit === "km" && a.fuel_type && (() => {
+                        const cur = fuel.find((x) => x.fuel === a.fuel_type);
+                        return <p className="pt-1 text-[13px] text-muted">Cenu {FUEL_GENITIVE[a.fuel_type]} hlídáme automaticky podle ČSÚ{cur ? ` (${fuelWeek(cur.week)})` : ""}.</p>;
+                      })()}
                       {r.years !== null && <p className="pt-1 text-[13px] text-muted">Při tomto využití se odepíše zhruba za {String(r.years).replace(".", ",")} let.</p>}
                     </dl>
                   )}
                   <div className="space-y-2">
-                    <AssetForm asset={a} />
+                    <AssetForm asset={a} fuel={fuel} />
                     <DeleteAssetButton id={a.id} name={a.name} />
                   </div>
                 </div>
@@ -75,7 +84,7 @@ export default async function AssetsPage() {
       {allowed && <aside>
         <section className="card p-4" aria-labelledby="pridat-stroj">
           <h2 id="pridat-stroj" className="mb-3 font-display text-[17px] font-bold">Přidat stroj nebo auto</h2>
-          <AssetForm />
+          <AssetForm fuel={fuel} />
         </section>
       </aside>}
     </div>

@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { assetRate, formatCzk, fuelCostPerKm, type AssetUnit } from "@iremeslo/core";
 import { parseInput } from "@/lib/money";
-import type { AssetRow } from "@/lib/assets";
+import { FUEL_LABEL, FUEL_SHORT, FUEL_TYPES, fuelWeek, type AssetRow, type FuelPrice, type FuelType } from "@/lib/assets";
 import { deleteAsset, saveAsset, type AssetState } from "./actions";
 
 const UNIT_HELP: Record<AssetUnit, { life: string; year: string; run: string; per: string }> = {
@@ -14,12 +14,14 @@ const UNIT_HELP: Record<AssetUnit, { life: string; year: string; run: string; pe
 const show = (v?: string | number | null) => (v === undefined || v === null || v === "" || Number(v) === 0 ? "" : String(Number(v)).replace(".", ","));
 
 /** Přidání i úprava stroje/auta s živým výpočtem ceny za jednotku. */
-export function AssetForm({ asset }: { asset?: AssetRow }) {
+export function AssetForm({ asset, fuel = [] }: { asset?: AssetRow; fuel?: FuelPrice[] }) {
   const initial = {
     unit: (asset?.unit ?? "km") as AssetUnit, purchase: show(asset?.purchase_price), residual: show(asset?.residual_value),
     life: asset ? String(asset.lifetime_units) : "", running: show(asset?.running_cost), annual: show(asset?.annual_costs),
     perYear: asset?.units_per_year ? String(asset.units_per_year) : "",
     fuelPrice: show(asset?.fuel_price), fuelUse: show(asset?.fuel_consumption),
+    // Nové auto: nafta s automatickou cenou; dřívější auto bez druhu paliva = vlastní cena („“).
+    fuelType: (asset ? asset.fuel_type ?? "" : "diesel") as FuelType | "",
     // Textová pole jsou řízená stavem: React po odeslání formulář vyprázdní a po chybě by se ztratil název i poznámka.
     name: asset?.name ?? "", kind: asset?.kind ?? "vehicle", date: asset?.purchased_on ?? "", note: asset?.note ?? "",
   };
@@ -35,7 +37,8 @@ export function AssetForm({ asset }: { asset?: AssetRow }) {
   let preview: { text: string; bad?: boolean } | null = null;
   const life = Number(v.life.replace(/\s/g, ""));
   // Auto: palivo na 1 km z ceny za litr a spotřeby. Bez nich zůstane dřív ručně zadaná částka (starší záznamy).
-  const fuelPrice = parseInput(v.fuelPrice), fuelUse = parseInput(v.fuelUse);
+  const auto = v.fuelType ? fuel.find((x) => x.fuel === v.fuelType) ?? null : null;
+  const fuelPrice = auto ? parseInput(auto.price) : parseInput(v.fuelPrice), fuelUse = parseInput(v.fuelUse);
   const fuelKm = v.unit === "km" && fuelPrice > 0 && fuelUse > 0 ? fuelCostPerKm(fuelPrice, fuelUse) : null;
   const running = v.unit === "km" ? (fuelKm ?? (fuelPrice > 0 || fuelUse > 0 ? 0 : parseInput(v.running))) : parseInput(v.running);
   if (v.purchase && Number.isInteger(life) && life > 0) {
@@ -80,11 +83,25 @@ export function AssetForm({ asset }: { asset?: AssetRow }) {
         {field("perYear", h.year, v.unit === "km" ? "40000" : "400", "units_per_year")}
         {v.unit === "km" ? (
           <>
-            {field("fuelPrice", "Cena paliva (Kč/l)", "38,90", "fuel_price")}
+            <div className="flex flex-col justify-end">
+              <label className="label" htmlFor={`${id}-fuelType`}>Palivo</label>
+              <select className="field" id={`${id}-fuelType`} name="fuel_type" value={v.fuelType} onChange={set("fuelType")}>
+                {FUEL_TYPES.map((f) => <option key={f} value={f}>{FUEL_SHORT[f]}</option>)}
+                <option value="">Vlastní cena</option>
+              </select>
+            </div>
             {field("fuelUse", "Spotřeba (l na 100 km)", "9,5", "fuel_consumption")}
+            {!v.fuelType && field("fuelPrice", "Cena paliva (Kč/l)", "38,90", "fuel_price")}
             <input type="hidden" name="running_cost" value={v.running} />
             <p className="col-span-2 -mt-1 text-[13px] text-muted" role="status">
-              {fuelKm !== null ? <>Palivo na 1 km: <strong className="num text-ink">{formatCzk(fuelKm)}</strong> ({v.fuelPrice} Kč × {v.fuelUse} l ÷ 100 km)</>
+              {v.fuelType && auto ? (
+                <>
+                  {FUEL_LABEL[v.fuelType]} teď stojí <strong className="num text-ink">{formatCzk(parseInput(auto.price))}</strong> za litr (průměr ČR podle ČSÚ, {fuelWeek(auto.week)}).
+                  {fuelKm !== null ? <> Palivo na 1 km: <strong className="num text-ink">{formatCzk(fuelKm)}</strong>.</> : " Zadejte spotřebu a spočítáme cenu na 1 km."}
+                  {" "}Cenu hlídáme každý týden a u auta ji upravíme sami.
+                </>
+              ) : v.fuelType ? "Aktuální cenu paliva se nepodařilo načíst – zvolte vlastní cenu za litr."
+              : fuelKm !== null ? <>Palivo na 1 km: <strong className="num text-ink">{formatCzk(fuelKm)}</strong> ({v.fuelPrice} Kč × {v.fuelUse} l ÷ 100 km)</>
                 : !v.fuelPrice && !v.fuelUse && parseInput(v.running) > 0 ? <>Dosud zadáno palivo {formatCzk(parseInput(v.running))} na 1 km. Vyplňte cenu paliva a spotřebu a spočítáme ho přesně.</>
                 : "Z ceny paliva a spotřeby spočítáme cenu paliva na 1 km."}
             </p>

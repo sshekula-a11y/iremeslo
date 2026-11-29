@@ -26,7 +26,14 @@ function fields(f: FormData): { error: string } | { row: Record<string, unknown>
   const date = t(f, "purchased_on", 10);
   // Auto (za km): palivo na 1 km se počítá z ceny za litr a spotřeby na 100 km.
   let running = money(f, "running_cost"), fuelPrice: string | null = null, fuelUse: string | null = null;
-  if (unit === "km") {
+  let fuelType: string | null = null;
+  if (unit === "km" && ["diesel", "petrol", "lpg"].includes(t(f, "fuel_type", 8))) {
+    // Automatická cena paliva (ČSÚ): cenu za litr i za km doplní a dál udržuje databáze.
+    const use = parseInput(t(f, "fuel_consumption", 12));
+    if (use <= 0) return { error: "Zadejte spotřebu v litrech na 100 km (např. 9,5)." };
+    if (use > 20_000) return { error: "Spotřeba vypadá příliš vysoká – zadejte litry na 100 km (např. 9,5)." };
+    fuelType = t(f, "fuel_type", 8); fuelUse = fromHundredths(use);
+  } else if (unit === "km") {
     const price = parseInput(t(f, "fuel_price", 12)), use = parseInput(t(f, "fuel_consumption", 12));
     if ((price > 0) !== (use > 0)) return { error: "Vyplňte cenu paliva za litr i spotřebu na 100 km (nebo obojí nechte prázdné)." };
     if (use > 20_000) return { error: "Spotřeba vypadá příliš vysoká – zadejte litry na 100 km (např. 9,5)." };
@@ -37,7 +44,7 @@ function fields(f: FormData): { error: string } | { row: Record<string, unknown>
   }
   return { row: {
     name, unit, kind: ["vehicle", "machine", "tool"].includes(kind) ? kind : "machine", lifetime_units: lifetime,
-    purchase_price: money(f, "purchase_price"), residual_value: money(f, "residual_value"), running_cost: running, fuel_price: fuelPrice, fuel_consumption: fuelUse,
+    purchase_price: money(f, "purchase_price"), residual_value: money(f, "residual_value"), running_cost: running, fuel_price: fuelPrice, fuel_consumption: fuelUse, fuel_type: fuelType,
     annual_costs: money(f, "annual_costs"), units_per_year: int(f, "units_per_year"),
     purchased_on: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null, note: t(f, "note", 500) || null,
   } };

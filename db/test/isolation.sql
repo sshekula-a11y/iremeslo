@@ -1463,5 +1463,43 @@ select t_eq((select (admin_activation() -> 'subscriptions' ->> 'cancels')::int),
 select t_eq((select (admin_activation() -> 'totals' ->> 'first_invoice')::int), (:n_inv)::int, 'přehled počítá první faktury');
 reset role;
 
+-- ---------- automatická cena paliva u aut (048) ----------
+reset role;
+insert into public.assets (company_id, name, kind, unit, purchase_price, lifetime_units, fuel_type, fuel_consumption)
+  values (:'company_a', 'Dodávka nafta', 'vehicle', 'km', 900000, 250000, 'diesel', 9.5) returning id as car_auto \gset
+insert into public.assets (company_id, name, kind, unit, purchase_price, lifetime_units, fuel_price, fuel_consumption)
+  values (:'company_a', 'Dodávka vlastní cena', 'vehicle', 'km', 900000, 250000, 40, 10) returning id as car_manual \gset
+insert into public.assets (company_id, name, kind, unit, purchase_price, lifetime_units, running_cost, fuel_type, fuel_price, fuel_consumption)
+  values (:'company_a', 'Airless', 'machine', 'hod', 120000, 1500, 15, 'diesel', 40, 5) returning id as machine \gset
+select t_text((select fuel_price::text from assets where id = :'car_auto'), '43.41', 'auto s naftou dostane aktuální cenu za litr');
+select t_text((select running_cost::text from assets where id = :'car_auto'), '4.12', 'palivo na 1 km = 43,41 × 9,5 / 100 = 4,12 Kč');
+select t_text((select running_cost::text from assets where id = :'car_manual'), '4.00', 'vlastní cena 40 Kč × 10 l = 4,00 Kč/km');
+select t_eq((select count(*)::int from assets where id = :'machine' and fuel_type is null and fuel_price is null and running_cost = 15), 1, 'stroj za hodinu palivo za litr nemá, provoz zůstane');
+-- stažené CSV z ČSÚ (zkrácené): nový týden pro naftu, starší týden pro benzín
+insert into net._http_response (id, status_code, content) values (990001, 200,
+'"Ukazatel","IndicatorType","Druh PHM","CENPHM","Území","Uz0","Týdny","CASTPHM","Hodnota","MJ_TEXT","MJ_SYMBOL"
+"Průměrná cena pohonných hmot (Kč/litr)","6621T","Motorová nafta","0722101","Česko","CZ"," 48. týden 2026","2026-W48","43.41","koruna česká","Kč"
+"Průměrná cena pohonných hmot (Kč/litr)","6621T","Motorová nafta","0722101","Česko","CZ"," 49. týden 2026","2026-W49","42.00","koruna česká","Kč"
+"Index","6621TI","Motorová nafta","0722101","Česko","CZ"," 49. týden 2026","2026-W49","99.1","",""
+"Průměrná cena pohonných hmot (Kč/litr)","6621T","Benzin automobilový bezolovnatý Natural 95 oktanu","0722201","Česko","CZ"," 47. týden 2026","2026-W47","39.44","koruna česká","Kč"
+"Průměrná cena pohonných hmot (Kč/litr)","6621T","LPG","0722301","Česko","CZ"," 49. týden 2026","2026-W49","999.00","koruna česká","Kč"
+');
+insert into app.fuel_price_requests (request_id, requested_at) values (990001, now() - interval '1 minute');
+select app.process_fuel_prices();
+select t_text((select price::text || ' ' || week from public.fuel_prices where fuel = 'diesel'), '42.00 2026-W49', 'nafta: vezme se poslední týden z ČSÚ');
+select t_text((select price::text from public.fuel_prices where fuel = 'petrol'), '38.35', 'benzín: starší týden novější cenu nepřepíše');
+select t_text((select price::text from public.fuel_prices where fuel = 'lpg'), '26.32', 'nesmyslná cena (999 Kč) se ignoruje');
+select t_text((select running_cost::text from assets where id = :'car_auto'), '3.99', 'auto s naftou se přepočítalo samo: 42 × 9,5 / 100');
+select t_text((select running_cost::text from assets where id = :'car_manual'), '4.00', 'auto s vlastní cenou se nemění');
+select t_text((select status from app.fuel_price_requests where request_id = 990001), 'done', 'dotaz je zpracovaný');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq((select count(*)::int from fuel_prices), 3, 'přihlášený vidí aktuální ceny paliv');
+select t_fails($q$update fuel_prices set price = 10 where fuel = 'diesel'$q$, 'firma ceny paliv měnit nemůže');
+select t_fails($q$delete from fuel_prices$q$, 'firma ceny paliv nesmaže');
+update assets set fuel_consumption = 8 where id = :'car_auto';
+select t_text((select running_cost::text from assets where id = :'car_auto'), '3.36', 'změna spotřeby přepočítá cenu za km (42 × 8 / 100)');
+reset role;
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'
