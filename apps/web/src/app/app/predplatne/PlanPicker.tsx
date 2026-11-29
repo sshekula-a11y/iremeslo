@@ -24,8 +24,7 @@ export function PlanPicker({ info }: { info: BillingInfo }) {
       const r = await orderPlan(plan, interval);
       setBusy(null);
       if (r.error) { setError(r.error); return; }
-      router.refresh();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (r.orderId) router.push(`/app/predplatne/faktura/${r.orderId}`); else router.refresh();
     });
   };
 

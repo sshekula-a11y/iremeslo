@@ -79,8 +79,12 @@ export default async function BillingPage() {
             </dl>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-[13px] text-muted">
-            <span>Toto je výzva k platbě, ne daňový doklad. Platbu obvykle zapíšeme do 1–2 pracovních dnů od připsání.</span>
-            {info.is_owner && <CancelOrderButton />}
+            <span>Zálohová faktura není daňový doklad. Platbu obvykle zapíšeme do 1–2 pracovních dnů od připsání.</span>
+            <span className="flex flex-wrap items-center gap-4">
+              <Link className="font-semibold text-accent-ink hover:underline" href={`/app/predplatne/faktura/${p.id}`}>Zobrazit fakturu</Link>
+              <a className="font-semibold text-accent-ink hover:underline" href={`/app/predplatne/faktura/${p.id}/pdf`} target="_blank" rel="noopener">Stáhnout PDF</a>
+              {info.is_owner && <CancelOrderButton />}
+            </span>
           </div>
         </section>
       )}

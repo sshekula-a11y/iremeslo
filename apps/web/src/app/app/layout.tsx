@@ -6,6 +6,7 @@ import { SubscriptionBar, type SubscriptionInfo } from "@/components/Subscriptio
 import { KeyboardWatcher } from "@/components/KeyboardWatcher";
 import { EmailBar, type EmailStatus } from "@/components/EmailBar";
 import { AppShell } from "./AppShell";
+import { ChoosePlanModal } from "@/components/ChoosePlanModal";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const company = await requireCompany();
@@ -17,6 +18,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ]);
   // Aktivní uživatelé pro přehled v administraci: jeden záznam za den, až po odeslání stránky.
   after(async () => { await supabase.rpc("touch_activity"); });
+  // Po skončení zkušební doby / předplatného: majiteli hned nabídnout výběr balíčku (když ještě nic neobjednal ani nezaplatil).
+  const s = sub as SubscriptionInfo | null;
+  const offerPlan = company.role === "owner" && !!s && !s.ok && !s.order_pending && !s.pending_plan_name;
 
   return (
     <>
@@ -31,6 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         {children}
       </AppShell>
+      {offerPlan && <ChoosePlanModal ended={s!.status === "trialing" ? "trial" : "paid"} />}
     </>
   );
 }

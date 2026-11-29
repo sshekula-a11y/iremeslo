@@ -1544,8 +1544,19 @@ select t_fails(format('select admin_confirm_order(%s, current_date, 301.29)', :'
 select t_login('00000000-0000-0000-0000-0000000000a2');
 select t_fails(format('select billing_order(%L, %L, %L)', :'company_a', 'profi', 'month'), 'pracovník předplatné neobjedná');
 reset role;
-select t_eq((select count(*)::int from net._test_requests where body ->> 'subject' like 'Výzva k platbě předplatného%' and body -> 'to' ->> 0 = (select email from auth.users where id = '00000000-0000-0000-0000-00000000000b')), 2,
-  'výzva k platbě přijde e-mailem majiteli');
+select t_eq((select count(*)::int from net._test_requests where body ->> 'subject' like 'Faktura za předplatné%'), 0, 'objednávka sama e-mail neposílá (pošle ho web s PDF)');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000b');
+select billing_send_invoice(:'company_b', :'ord', 'JVBERi0xLjQKJcOkw7zDtsOfCjIgMCBvYmoK');
+select t_fails(format('select billing_send_invoice(%L, %s, %L)', :'company_b', :'ord', '<html>nebezpečné</html>'), 'příloha musí být PDF');
+select t_eq((select (billing_invoice(:'company_b', :'ord') ->> 'total') = '301.29')::int, 1, 'data zálohové faktury: částka');
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_fails(format('select billing_invoice(%L, %s)', :'company_b', :'ord'), 'cizí firma fakturu neotevře');
+select t_fails(format('select billing_send_invoice(%L, %s, null)', :'company_b', :'ord'), 'cizí firma fakturu neposílá');
+reset role;
+select t_eq((select count(*)::int from net._test_requests where body ->> 'subject' like 'Faktura za předplatné iRemeslo.cz – Start (VS%'
+  and body -> 'to' ->> 0 = (select email from auth.users where id = '00000000-0000-0000-0000-00000000000b')
+  and body #>> '{attachments,0,filename}' like 'faktura-iremeslo-%.pdf'), 1, 'faktura přijde majiteli e-mailem s PDF v příloze');
 set role authenticated;
 select t_login('00000000-0000-0000-0000-0000000000ad');
 select t_fails(format('select admin_confirm_order(%s, current_date, 300)', :'ord'), 'jiná částka než ve výzvě neprojde');
