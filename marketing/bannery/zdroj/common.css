@@ -1,0 +1,15 @@
+@font-face{font-family:Archivo;src:url(../../../apps/web/public/fonts/pdf/Archivo_800ExtraBold.ttf);font-weight:800}
+@font-face{font-family:Inter;src:url(../../../apps/web/public/fonts/pdf/Inter_400Regular.ttf);font-weight:400}
+@font-face{font-family:Inter;src:url(../../../apps/web/public/fonts/pdf/Inter_600SemiBold.ttf);font-weight:600}
+@font-face{font-family:Inter;src:url(../../../apps/web/public/fonts/pdf/Inter_700Bold.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1200px;height:600px;overflow:hidden}
+body{font-family:Inter,sans-serif;color:#05264c;-webkit-font-smoothing:antialiased}
+.b{position:relative;width:1200px;height:600px;overflow:hidden}
+h1{font-family:Archivo,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.02}
+.cta{display:inline-flex;align-items:center;gap:12px;background:#fe820d;color:#05264c;font-weight:700;font-size:26px;padding:20px 30px;border-radius:18px;box-shadow:0 10px 30px rgba(254,130,13,.35)}
+.url{font-weight:600;font-size:20px}
+.chk{display:flex;gap:12px;align-items:flex-start;font-size:23px;line-height:1.3;margin-top:14px}
+.chk i{flex:none;width:30px;height:30px;border-radius:50%;background:#fe820d;color:#05264c;font-style:normal;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:18px;margin-top:1px}
+.phone{position:absolute;border-radius:44px;background:#0b1626;padding:12px;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.phone img{display:block;border-radius:34px;width:100%}
