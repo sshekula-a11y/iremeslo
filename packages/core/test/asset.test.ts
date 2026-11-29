@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assetRate, assetUsageCost, fuelCostPerKm } from "../src/index.ts";
+import { assetRate, assetUsageCost, fuelCostPerKm, fuelPriceWithoutVat } from "../src/index.ts";
 
 test("dodávka: cena za 1 km", () => {
   // 900 000 Kč, po 250 000 km prodám za 200 000 Kč, nafta 3,50 Kč/km, pojištění+servis 36 000 Kč/rok při 40 000 km/rok
@@ -49,4 +49,10 @@ test("ojeté auto: odpis jen na zbývající kilometry", () => {
   const nove = assetRate({ purchasePrice: 40_000_000, residualValue: 5_000_000, lifetimeUnits: 300_000, unit: "km" });
   assert.equal(nove.depreciation, 117); // 350 000 ÷ 300 000 = 1,17 Kč/km
   assert.throws(() => assetRate({ purchasePrice: 100, residualValue: 0, lifetimeUnits: 1000, usedAtPurchase: 1000, unit: "km" }));
+});
+
+test("plátce DPH: palivo bez DPH", () => {
+  assert.equal(fuelPriceWithoutVat(4_341), 3_588);              // 43,41 Kč s DPH → 35,88 Kč bez DPH
+  assert.equal(fuelPriceWithoutVat(3_835), 3_169);              // 38,35 → 31,69
+  assert.equal(fuelCostPerKm(fuelPriceWithoutVat(4_341), 950), 341); // 35,88 × 9,5 l = 3,41 Kč/km (s DPH 4,12)
 });

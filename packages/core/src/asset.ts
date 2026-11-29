@@ -66,6 +66,17 @@ export function fuelCostPerKm(pricePerLiter: Money, litersPer100kmHundredths: nu
   return mulDivRound(pricePerLiter, litersPer100kmHundredths, 10_000);
 }
 
+/** Sazba DPH u pohonných hmot (§ 47 ZDPH, základní sazba). */
+export const FUEL_VAT_PCT = 21;
+
+/**
+ * Cena paliva bez DPH pro plátce DPH (DPH si odečtou): 43,41 Kč s DPH → 35,88 Kč bez DPH.
+ * Haléře, zaokrouhlení „půl nahoru“ stejně jako v databázi (app.asset_fuel_cost).
+ */
+export function fuelPriceWithoutVat(priceWithVat: Money): Money {
+  return mulDivRound(priceWithVat, 100, 100 + FUEL_VAT_PCT);
+}
+
 /** Náklad za použití: sazba × množství (množství v setinách jako jinde v kalkulaci). */
 export function assetUsageCost(rate: Money, qtyHundredths: number): Money {
   return mulDivRound(rate, qtyHundredths, 100);

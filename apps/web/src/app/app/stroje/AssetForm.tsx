@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { assetRate, formatCzk, fuelCostPerKm, type AssetUnit } from "@iremeslo/core";
+import { assetRate, formatCzk, fuelCostPerKm, fuelPriceWithoutVat, type AssetUnit } from "@iremeslo/core";
 import { parseInput } from "@/lib/money";
 import { FUEL_LABEL, FUEL_SHORT, FUEL_TYPES, fuelWeek, type AssetRow, type FuelPrice, type FuelType } from "@/lib/assets";
 import { deleteAsset, saveAsset, type AssetState } from "./actions";
@@ -14,7 +14,7 @@ const UNIT_HELP: Record<AssetUnit, { life: string; year: string; run: string; pe
 const show = (v?: string | number | null) => (v === undefined || v === null || v === "" || Number(v) === 0 ? "" : String(Number(v)).replace(".", ","));
 
 /** Přidání i úprava stroje/auta s živým výpočtem ceny za jednotku. */
-export function AssetForm({ asset, fuel = [] }: { asset?: AssetRow; fuel?: FuelPrice[] }) {
+export function AssetForm({ asset, fuel = [], vatPayer = false }: { asset?: AssetRow; fuel?: FuelPrice[]; vatPayer?: boolean }) {
   const initial = {
     unit: (asset?.unit ?? "km") as AssetUnit, purchase: show(asset?.purchase_price), residual: show(asset?.residual_value),
     life: asset ? String(asset.lifetime_units) : "", running: show(asset?.running_cost), annual: show(asset?.annual_costs),
@@ -44,7 +44,10 @@ export function AssetForm({ asset, fuel = [] }: { asset?: AssetRow; fuel?: FuelP
   const per = { km: "km", hod: "hodin", den: "dní" }[v.unit];
   // Auto: palivo na 1 km z ceny za litr a spotřeby. Bez nich zůstane dřív ručně zadaná částka (starší záznamy).
   const auto = v.fuelType ? fuel.find((x) => x.fuel === v.fuelType) ?? null : null;
-  const fuelPrice = auto ? parseInput(auto.price) : parseInput(v.fuelPrice), fuelUse = parseInput(v.fuelUse);
+  // ČSÚ uvádí ceny s DPH; plátce DPH si daň odečte, proto mu počítáme cenu bez DPH (stejně jako databáze).
+  const autoGross = auto ? parseInput(auto.price) : 0;
+  const autoPrice = vatPayer ? fuelPriceWithoutVat(autoGross) : autoGross;
+  const fuelPrice = auto ? autoPrice : parseInput(v.fuelPrice), fuelUse = parseInput(v.fuelUse);
   const fuelKm = v.unit === "km" && fuelPrice > 0 && fuelUse > 0 ? fuelCostPerKm(fuelPrice, fuelUse) : null;
   const running = v.unit === "km" ? (fuelKm ?? (fuelPrice > 0 || fuelUse > 0 ? 0 : parseInput(v.running))) : parseInput(v.running);
   if (v.purchase && Number.isInteger(life) && life > 0) {
@@ -126,12 +129,13 @@ export function AssetForm({ asset, fuel = [] }: { asset?: AssetRow; fuel?: FuelP
               </select>
             </div>
             {field("fuelUse", "Spotřeba (l na 100 km)", "9,5", "fuel_consumption")}
-            {!v.fuelType && field("fuelPrice", "Cena paliva (Kč/l)", "38,90", "fuel_price")}
+            {!v.fuelType && field("fuelPrice", vatPayer ? "Cena paliva bez DPH (Kč/l)" : "Cena paliva (Kč/l)", vatPayer ? "32,15" : "38,90", "fuel_price")}
             <input type="hidden" name="running_cost" value={v.running} />
             <p className="col-span-2 -mt-1 text-[13px] text-muted" role="status">
               {v.fuelType && auto ? (
                 <>
-                  {FUEL_LABEL[v.fuelType]} teď stojí <strong className="num text-ink">{formatCzk(parseInput(auto.price))}</strong> za litr (průměr ČR podle ČSÚ, {fuelWeek(auto.week)}).
+                  {FUEL_LABEL[v.fuelType]} teď stojí <strong className="num text-ink">{formatCzk(autoGross)}</strong> za litr{vatPayer ? " s DPH" : ""} (průměr ČR podle ČSÚ, {fuelWeek(auto.week)}).
+                  {vatPayer && <> Jako plátce DPH si daň odečtete, proto počítáme <strong className="num text-ink">{formatCzk(autoPrice)}</strong> bez DPH.</>}
                   {fuelKm !== null ? <> Palivo na 1 km: <strong className="num text-ink">{formatCzk(fuelKm)}</strong>.</> : " Zadejte spotřebu a spočítáme cenu na 1 km."}
                   {" "}Cenu hlídáme každý týden a u auta ji upravíme sami.
                 </>

@@ -1471,8 +1471,11 @@ insert into public.assets (company_id, name, kind, unit, purchase_price, lifetim
   values (:'company_a', 'Dodávka vlastní cena', 'vehicle', 'km', 900000, 250000, 40, 10) returning id as car_manual \gset
 insert into public.assets (company_id, name, kind, unit, purchase_price, lifetime_units, running_cost, fuel_type, fuel_price, fuel_consumption)
   values (:'company_a', 'Airless', 'machine', 'hod', 120000, 1500, 15, 'diesel', 40, 5) returning id as machine \gset
-select t_text((select fuel_price::text from assets where id = :'car_auto'), '43.41', 'auto s naftou dostane aktuální cenu za litr');
-select t_text((select running_cost::text from assets where id = :'car_auto'), '4.12', 'palivo na 1 km = 43,41 × 9,5 / 100 = 4,12 Kč');
+select t_text((select fuel_price::text from assets where id = :'car_auto'), '35.88', 'plátce DPH: nafta 43,41 Kč s DPH → 35,88 Kč bez DPH');
+select t_text((select running_cost::text from assets where id = :'car_auto'), '3.41', 'plátce: palivo na 1 km = 35,88 × 9,5 / 100 = 3,41 Kč');
+insert into public.assets (company_id, name, kind, unit, purchase_price, lifetime_units, fuel_type, fuel_consumption)
+  values (:'company_b', 'Auto neplátce', 'vehicle', 'km', 300000, 250000, 'diesel', 9.5) returning id as car_nonpayer \gset
+select t_text((select fuel_price::text || ' ' || running_cost::text from assets where id = :'car_nonpayer'), '43.41 4.12', 'neplátce DPH: nafta s DPH 43,41 × 9,5 = 4,12 Kč/km');
 select t_text((select running_cost::text from assets where id = :'car_manual'), '4.00', 'vlastní cena 40 Kč × 10 l = 4,00 Kč/km');
 select t_eq((select count(*)::int from assets where id = :'machine' and fuel_type is null and fuel_price is null and running_cost = 15), 1, 'stroj za hodinu palivo za litr nemá, provoz zůstane');
 -- stažené CSV z ČSÚ (zkrácené): nový týden pro naftu, starší týden pro benzín
@@ -1489,7 +1492,8 @@ select app.process_fuel_prices();
 select t_text((select price::text || ' ' || week from public.fuel_prices where fuel = 'diesel'), '42.00 2026-W49', 'nafta: vezme se poslední týden z ČSÚ');
 select t_text((select price::text from public.fuel_prices where fuel = 'petrol'), '38.35', 'benzín: starší týden novější cenu nepřepíše');
 select t_text((select price::text from public.fuel_prices where fuel = 'lpg'), '26.32', 'nesmyslná cena (999 Kč) se ignoruje');
-select t_text((select running_cost::text from assets where id = :'car_auto'), '3.99', 'auto s naftou se přepočítalo samo: 42 × 9,5 / 100');
+select t_text((select running_cost::text from assets where id = :'car_auto'), '3.30', 'plátce: auto se přepočítalo samo (42 / 1,21 = 34,71 × 9,5 / 100)');
+select t_text((select running_cost::text from assets where id = :'car_nonpayer'), '3.99', 'neplátce: auto se přepočítalo samo (42 × 9,5 / 100)');
 select t_text((select running_cost::text from assets where id = :'car_manual'), '4.00', 'auto s vlastní cenou se nemění');
 select t_text((select status from app.fuel_price_requests where request_id = 990001), 'done', 'dotaz je zpracovaný');
 set role authenticated;
@@ -1498,8 +1502,13 @@ select t_eq((select count(*)::int from fuel_prices), 3, 'přihlášený vidí ak
 select t_fails($q$update fuel_prices set price = 10 where fuel = 'diesel'$q$, 'firma ceny paliv měnit nemůže');
 select t_fails($q$delete from fuel_prices$q$, 'firma ceny paliv nesmaže');
 update assets set fuel_consumption = 8 where id = :'car_auto';
-select t_text((select running_cost::text from assets where id = :'car_auto'), '3.36', 'změna spotřeby přepočítá cenu za km (42 × 8 / 100)');
+select t_text((select running_cost::text from assets where id = :'car_auto'), '2.78', 'změna spotřeby přepočítá cenu za km (34,71 × 8 / 100)');
 reset role;
+update public.companies set vat_payer = false where id = :'company_a';
+select t_text((select fuel_price::text || ' ' || running_cost::text from assets where id = :'car_auto'), '42.00 3.36', 'firma přestala být plátcem → auto se přepočítá na cenu s DPH');
+update public.companies set vat_payer = true where id = :'company_a';
+select t_text((select fuel_price::text from assets where id = :'car_auto'), '34.71', 'a zpět na plátce → bez DPH');
+select t_text((select running_cost::text from assets where id = :'car_manual'), '4.00', 'vlastní cena se při změně plátce nemění');
 
 -- ---------- ojeté auto (049) ----------
 reset role;

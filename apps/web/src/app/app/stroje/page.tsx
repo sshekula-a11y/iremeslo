@@ -61,7 +61,7 @@ export default async function AssetsPage() {
                     <dl className="space-y-1.5 text-[14px]">
                       <div className="flex justify-between gap-3"><dt className="text-muted">Odpis (amortizace)</dt><dd className="num">{formatCzk(r.depreciation)} / {a.unit}</dd></div>
                       <div className="flex justify-between gap-3"><dt className="text-muted">{a.unit === "km" ? (a.fuel_price && a.fuel_consumption
-                        ? `Palivo (${a.fuel_type ? `${FUEL_LABEL[a.fuel_type].toLowerCase()} ` : ""}${czNum(a.fuel_price)} Kč/l × ${czNum(a.fuel_consumption)} l/100 km)` : "Palivo") : "Provoz (palivo, spotřeba)"}</dt><dd className="num">{formatCzk(r.running)} / {a.unit}</dd></div>
+                        ? `Palivo (${a.fuel_type ? `${FUEL_LABEL[a.fuel_type].toLowerCase()} ` : ""}${czNum(a.fuel_price)} Kč/l${company.vatPayer ? " bez DPH" : ""} × ${czNum(a.fuel_consumption)} l/100 km)` : "Palivo") : "Provoz (palivo, spotřeba)"}</dt><dd className="num">{formatCzk(r.running)} / {a.unit}</dd></div>
                       <div className="flex justify-between gap-3"><dt className="text-muted">Roční náklady rozpočítané</dt><dd className="num">{formatCzk(r.fixed)} / {a.unit}</dd></div>
                       <div className="flex justify-between gap-3 border-t border-line pt-1.5 font-semibold"><dt>Celkem</dt><dd className="num">{formatCzk(r.total)} / {a.unit}</dd></div>
                       {a.unit === "km" && a.fuel_type && (() => {
@@ -77,7 +77,7 @@ export default async function AssetsPage() {
                     </dl>
                   )}
                   <div className="space-y-2">
-                    <AssetForm asset={a} fuel={fuel} />
+                    <AssetForm asset={a} fuel={fuel} vatPayer={company.vatPayer} />
                     <DeleteAssetButton id={a.id} name={a.name} />
                   </div>
                 </div>
@@ -89,7 +89,7 @@ export default async function AssetsPage() {
       {allowed && <aside>
         <section className="card p-4" aria-labelledby="pridat-stroj">
           <h2 id="pridat-stroj" className="mb-3 font-display text-[17px] font-bold">Přidat stroj nebo auto</h2>
-          <AssetForm fuel={fuel} />
+          <AssetForm fuel={fuel} vatPayer={company.vatPayer} />
         </section>
       </aside>}
     </div>
