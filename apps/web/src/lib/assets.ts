@@ -10,6 +10,8 @@ export interface AssetRow {
   fuel_price?: string | null; fuel_consumption?: string | null;
   /** palivo s automatickou cenou podle ČSÚ; null = vlastní cena za litr */
   fuel_type?: FuelType | null;
+  /** ojeté: najeto / odpracováno při koupi; null = nové */
+  used_at_purchase?: number | null;
 }
 
 export type FuelType = "diesel" | "petrol" | "lpg";
@@ -29,7 +31,7 @@ export const ASSET_UNIT = { km: "km", hod: "hodinu", den: "den" } as const;
 
 export function rateOf(a: AssetRow) {
   return assetRate({
-    purchasePrice: toHundredths(a.purchase_price), residualValue: toHundredths(a.residual_value), lifetimeUnits: a.lifetime_units, unit: a.unit,
+    purchasePrice: toHundredths(a.purchase_price), residualValue: toHundredths(a.residual_value), lifetimeUnits: a.lifetime_units, usedAtPurchase: a.used_at_purchase ?? undefined, unit: a.unit,
     runningCostPerUnit: toHundredths(a.running_cost), annualCosts: toHundredths(a.annual_costs), unitsPerYear: a.units_per_year ?? undefined,
   });
 }

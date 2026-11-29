@@ -4,7 +4,8 @@ import { mulDivRound, type Money } from "./money.ts";
  * Amortizace stroje, auta nebo nářadí → náklad na jednotku používání (1 km, 1 hodina, 1 den).
  * Všechny částky v haléřích (celá čísla), životnost a roční využití v celých jednotkách.
  *
- *   odpis za jednotku   = (pořizovací cena − zůstatková hodnota) ÷ životnost
+ *   odpis za jednotku   = (pořizovací cena − zůstatková hodnota) ÷ zbývající životnost
+ *   zbývající životnost = celková životnost − najeto při koupi (u ojetého auta / stroje)
  *   provoz za jednotku  = palivo / spotřební materiál na jednotku; u aut z ceny paliva a spotřeby (fuelCostPerKm)
  *   roční náklady       = pojištění, STK, servis za rok ÷ využití za rok
  *   sazba               = odpis + provoz + roční náklady na jednotku
@@ -16,6 +17,8 @@ export interface AssetInput {
   residualValue: Money;
   /** celková životnost v jednotkách (např. 250 000 km, 2 000 hodin) */
   lifetimeUnits: number;
+  /** ojeté: kolik už bylo najeto / odpracováno při koupi (odpis se rozpočítá jen na zbytek životnosti) */
+  usedAtPurchase?: number;
   unit: AssetUnit;
   /** provozní náklady na jednotku (palivo, nafta, filtry…) */
   runningCostPerUnit?: Money;
@@ -32,19 +35,25 @@ export interface AssetRate {
   total: Money;
   /** za kolik let se stroj při daném ročním využití odepíše (null, když využití není zadané) */
   years: number | null;
+  /** zbývající životnost (celková − najeto při koupi), na kterou se rozpočítá odpis */
+  remainingUnits: number;
 }
 
 export function assetRate(a: AssetInput): AssetRate {
   if (!Number.isInteger(a.lifetimeUnits) || a.lifetimeUnits <= 0) throw new RangeError("životnost musí být kladné celé číslo");
   if (a.purchasePrice < 0 || a.residualValue < 0) throw new RangeError("ceny nesmí být záporné");
   if (a.residualValue > a.purchasePrice) throw new RangeError("zůstatková hodnota je vyšší než pořizovací cena");
+  const used = a.usedAtPurchase && a.usedAtPurchase > 0 ? Math.trunc(a.usedAtPurchase) : 0;
+  if (used >= a.lifetimeUnits) throw new RangeError("najeto při koupi je víc než celková životnost – zvyšte životnost");
+  const remaining = a.lifetimeUnits - used;
   const perYear = a.unitsPerYear && a.unitsPerYear > 0 ? Math.trunc(a.unitsPerYear) : 0;
-  const depreciation = mulDivRound(a.purchasePrice - a.residualValue, 1, a.lifetimeUnits);
+  const depreciation = mulDivRound(a.purchasePrice - a.residualValue, 1, remaining);
   const running = Math.max(0, a.runningCostPerUnit ?? 0);
   const fixed = perYear ? mulDivRound(Math.max(0, a.annualCosts ?? 0), 1, perYear) : 0;
   return {
     depreciation, running, fixed, total: depreciation + running + fixed,
-    years: perYear ? Math.round((a.lifetimeUnits / perYear) * 10) / 10 : null,
+    years: perYear ? Math.round((remaining / perYear) * 10) / 10 : null,
+    remainingUnits: remaining,
   };
 }
 

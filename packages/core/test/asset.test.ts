@@ -38,3 +38,15 @@ test("palivo na 1 km z ceny za litr a spotřeby", () => {
     runningCostPerUnit: fuelCostPerKm(3_890, 950), annualCosts: 3_600_000, unitsPerYear: 40_000 });
   assert.equal(r.total, 740);
 });
+
+test("ojeté auto: odpis jen na zbývající kilometry", () => {
+  // koupeno za 400 000 Kč s najetými 120 000 km, vydrží celkem 300 000 km, na konci prodám za 50 000 Kč
+  const r = assetRate({ purchasePrice: 40_000_000, residualValue: 5_000_000, lifetimeUnits: 300_000, usedAtPurchase: 120_000, unit: "km", unitsPerYear: 30_000 });
+  assert.equal(r.remainingUnits, 180_000);
+  assert.equal(r.depreciation, 194);    // 350 000 Kč ÷ 180 000 km = 1,94 Kč/km
+  assert.equal(r.years, 6);             // 180 000 km při 30 000 km za rok
+  // totéž auto jako nové by mělo nižší odpis na km
+  const nove = assetRate({ purchasePrice: 40_000_000, residualValue: 5_000_000, lifetimeUnits: 300_000, unit: "km" });
+  assert.equal(nove.depreciation, 117); // 350 000 ÷ 300 000 = 1,17 Kč/km
+  assert.throws(() => assetRate({ purchasePrice: 100, residualValue: 0, lifetimeUnits: 1000, usedAtPurchase: 1000, unit: "km" }));
+});

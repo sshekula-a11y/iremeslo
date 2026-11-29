@@ -1501,5 +1501,11 @@ update assets set fuel_consumption = 8 where id = :'car_auto';
 select t_text((select running_cost::text from assets where id = :'car_auto'), '3.36', 'změna spotřeby přepočítá cenu za km (42 × 8 / 100)');
 reset role;
 
+-- ---------- ojeté auto (049) ----------
+reset role;
+update public.assets set used_at_purchase = 120000 where id = :'car_auto';
+select t_eq((select used_at_purchase from assets where id = :'car_auto'), 120000, 'ojeté auto: najeto při koupi se uloží');
+select t_fails(format($q$update public.assets set used_at_purchase = 250000 where id = %L$q$, :'car_auto'), 'najeto při koupi nesmí být víc než celková životnost');
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

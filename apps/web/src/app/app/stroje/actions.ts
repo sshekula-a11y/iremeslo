@@ -23,6 +23,12 @@ function fields(f: FormData): { error: string } | { row: Record<string, unknown>
   const purchase = parseInput(t(f, "purchase_price", 20)), residual = parseInput(t(f, "residual_value", 20));
   if (purchase <= 0) return { error: "Zadejte pořizovací cenu." };
   if (residual > purchase) return { error: "Prodejní cena na konci nemůže být vyšší než pořizovací." };
+  // Ojeté: najeto (km, hodin, dní) při koupi; odpis se rozpočítá jen na zbytek životnosti.
+  const used = t(f, "condition", 5) === "used" ? int(f, "used_at_purchase") : null;
+  if (t(f, "condition", 5) === "used" && !used) return { error: unit === "km" ? "Zadejte, kolik km mělo auto najeto, když jste ho kupovali." : "Zadejte, kolik už bylo odpracováno při koupi." };
+  if (used && used >= lifetime) return { error: unit === "km"
+    ? `Celková životnost (${lifetime.toLocaleString("cs-CZ")} km) musí být vyšší než najeto při koupi (${used.toLocaleString("cs-CZ")} km).`
+    : "Celková životnost musí být vyšší než odpracováno při koupi." };
   const date = t(f, "purchased_on", 10);
   // Auto (za km): palivo na 1 km se počítá z ceny za litr a spotřeby na 100 km.
   let running = money(f, "running_cost"), fuelPrice: string | null = null, fuelUse: string | null = null;
@@ -43,7 +49,7 @@ function fields(f: FormData): { error: string } | { row: Record<string, unknown>
     }
   }
   return { row: {
-    name, unit, kind: ["vehicle", "machine", "tool"].includes(kind) ? kind : "machine", lifetime_units: lifetime,
+    name, unit, kind: ["vehicle", "machine", "tool"].includes(kind) ? kind : "machine", lifetime_units: lifetime, used_at_purchase: used,
     purchase_price: money(f, "purchase_price"), residual_value: money(f, "residual_value"), running_cost: running, fuel_price: fuelPrice, fuel_consumption: fuelUse, fuel_type: fuelType,
     annual_costs: money(f, "annual_costs"), units_per_year: int(f, "units_per_year"),
     purchased_on: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null, note: t(f, "note", 500) || null,

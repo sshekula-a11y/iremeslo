@@ -68,6 +68,11 @@ export default async function AssetsPage() {
                         const cur = fuel.find((x) => x.fuel === a.fuel_type);
                         return <p className="pt-1 text-[13px] text-muted">Cenu {FUEL_GENITIVE[a.fuel_type]} hlídáme automaticky podle ČSÚ{cur ? ` (${fuelWeek(cur.week)})` : ""}.</p>;
                       })()}
+                      {a.used_at_purchase ? (
+                        <p className="pt-1 text-[13px] text-muted">
+                          Koupeno ojeté s {a.used_at_purchase.toLocaleString("cs-CZ")} {a.unit === "km" ? "km" : a.unit === "hod" ? "motohodinami" : "dny"} – odpis je rozpočítaný na zbývajících {r.remainingUnits.toLocaleString("cs-CZ")} {a.unit === "km" ? "km" : a.unit === "hod" ? "hodin" : "dní"}.
+                        </p>
+                      ) : null}
                       {r.years !== null && <p className="pt-1 text-[13px] text-muted">Při tomto využití se odepíše zhruba za {String(r.years).replace(".", ",")} let.</p>}
                     </dl>
                   )}
