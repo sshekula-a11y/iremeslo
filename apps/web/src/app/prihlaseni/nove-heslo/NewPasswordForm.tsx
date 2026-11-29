@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import { useFormAction } from "@/lib/use-form-action";
 import { setNewPassword, type NewPasswordState } from "./actions";
 
 export function NewPasswordForm({ token }: { token: string }) {
-  const [state, action, pending] = useActionState<NewPasswordState, FormData>(setNewPassword, {});
+  const [state, form, pending] = useFormAction<NewPasswordState>(setNewPassword, {});
   const [show, setShow] = useState(false);
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <input type="hidden" name="t" value={token} />
       <div>
         <label className="label" htmlFor="password">Nové heslo</label>

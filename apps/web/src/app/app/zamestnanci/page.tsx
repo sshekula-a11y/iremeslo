@@ -3,7 +3,8 @@ import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { czk } from "@/lib/format";
 import { formatDate } from "@/lib/format";
-import { addEmployee, cancelInvite } from "./actions";
+import { cancelInvite } from "./actions";
+import { AddEmployeeForm } from "./AddEmployeeForm";
 import { InviteForm } from "./InviteForm";
 import { EmployeeActions, type EmployeeCard } from "./EmployeeActions";
 import { getPlan } from "@/lib/plan";
@@ -89,28 +90,7 @@ export default async function EmployeesPage() {
             <InviteForm />
           </section>
         )}
-        <form action={addEmployee} className="card space-y-3 p-4">
-          <h2 className="font-display text-[17px] font-bold">Přidat zaměstnance</h2>
-          <div>
-            <label className="label" htmlFor="e-name">Jméno</label>
-            <input className="field" id="e-name" name="name" required />
-          </div>
-          <div>
-            <label className="label" htmlFor="e-phone">Telefon</label>
-            <input className="field" id="e-phone" name="phone" type="tel" />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="label" htmlFor="e-hour">Kč / hod</label>
-              <input className="field num" id="e-hour" name="rate_hour" inputMode="decimal" />
-            </div>
-            <div>
-              <label className="label" htmlFor="e-day">Kč / den</label>
-              <input className="field num" id="e-day" name="rate_day" inputMode="decimal" />
-            </div>
-          </div>
-          <button className="btn-primary w-full">Přidat zaměstnance</button>
-        </form>
+        <AddEmployeeForm />
       </aside>
     </div>
   );

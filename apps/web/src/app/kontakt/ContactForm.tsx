@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import { useFormAction } from "@/lib/use-form-action";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { checkContact, type ContactState } from "./validate";
@@ -13,7 +14,7 @@ const TOPICS = [
 ] as const;
 
 export function ContactForm({ defaultTopic }: { defaultTopic: string }) {
-  const [state, action, pending] = useActionState<ContactState, FormData>(async (_prev, form) => {
+  const [state, formProps, pending] = useFormAction<ContactState>(async (_prev, form) => {
     const check = checkContact(form);
     if (check.robot) return { ok: true }; // robot: tváříme se, že je odesláno
     if (check.error) return { error: check.error, values: check.values };
@@ -39,7 +40,7 @@ export function ContactForm({ defaultTopic }: { defaultTopic: string }) {
   }
 
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form {...formProps} className="space-y-4" noValidate>
       <input type="hidden" name="t" value={started} />
       {/* Pole pro roboty – člověk ho nevidí ani nevyplní */}
       <div className="absolute -left-[10000px] h-px w-px overflow-hidden" aria-hidden="true">

@@ -13,14 +13,19 @@ const schema = z.object({
   rate_day: z.string(),
 });
 
-export async function addEmployee(form: FormData) {
+export type AddEmployeeState = { ok?: boolean; error?: string; message?: string };
+
+/** Nový zaměstnanec. Chyby vrací jako text – formulář zůstane vyplněný. */
+export async function addEmployee(_: AddEmployeeState, form: FormData): Promise<AddEmployeeState> {
   const company = await requireStaff();
-  const v = schema.parse({
+  const parsed = schema.safeParse({
     name: form.get("name"),
     phone: form.get("phone") ?? "",
     rate_hour: String(form.get("rate_hour") ?? ""),
     rate_day: String(form.get("rate_day") ?? ""),
   });
+  if (!parsed.success) return { error: "Vyplňte jméno (nejvýš 120 znaků)." };
+  const v = parsed.data;
   const supabase = await createClient();
   const { error } = await supabase.from("employees").insert({
     company_id: company.id,
@@ -29,8 +34,9 @@ export async function addEmployee(form: FormData) {
     rate_hour: fromHundredths(Math.max(0, parseInput(v.rate_hour))),
     rate_day: fromHundredths(Math.max(0, parseInput(v.rate_day))),
   });
-  if (error) throw new Error("Nepodařilo se uložit.");
+  if (error) return { error: "Zaměstnance se nepodařilo uložit. Zkuste to prosím znovu." };
   revalidatePath("/app/zamestnanci");
+  return { ok: true, message: `Přidáno: ${v.name}` };
 }
 
 export type InviteState = { ok?: boolean; error?: string; message?: string };

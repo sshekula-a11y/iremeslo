@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import { useFormAction } from "@/lib/use-form-action";
 import { submitReview, type ReviewState } from "./actions";
 
 const LABELS = ["", "Nespokojen/a", "Spíš nespokojen/a", "Ujde to", "Spokojen/a", "Výborné"];
@@ -9,7 +10,7 @@ export function ReviewForm({ token, initial, namePreview }: {
   token: string; namePreview: string;
   initial: { rating: number; text: string | null; show_name: boolean } | null;
 }) {
-  const [state, action, pending] = useActionState<ReviewState, FormData>(submitReview, {});
+  const [state, form, pending] = useFormAction<ReviewState>(submitReview, {});
   const [rating, setRating] = useState(initial?.rating ?? 0);
 
   if (state.ok) {
@@ -21,7 +22,7 @@ export function ReviewForm({ token, initial, namePreview }: {
     );
   }
   return (
-    <form action={action} className="space-y-5">
+    <form {...form} className="space-y-5">
       <input type="hidden" name="t" value={token} />
       <fieldset>
         <legend className="label">Jak jste byli spokojeni?</legend>

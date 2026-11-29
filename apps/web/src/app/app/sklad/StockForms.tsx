@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import { useFormAction } from "@/lib/use-form-action";
 import { DEFAULT_UNITS } from "@iremeslo/core";
 import { addStockItem, moveStock, updateStockItem, type StockState } from "./actions";
 
@@ -60,9 +61,9 @@ function ItemFields({ p, item }: { p: string; item?: StockItem }) {
 }
 
 export function AddStockForm() {
-  const [state, action, pending] = useActionState<StockState, FormData>(addStockItem, {});
+  const [state, form, pending] = useFormAction<StockState>(addStockItem, {}, { resetOnOk: true });
   return (
-    <form action={action} className="space-y-3">
+    <form {...form} className="space-y-3">
       <ItemFields p="new" />
       <div>
         <label className="label" htmlFor="new-qty">Počáteční stav</label>
@@ -75,9 +76,9 @@ export function AddStockForm() {
 }
 
 export function EditStockForm({ item }: { item: StockItem }) {
-  const [state, action, pending] = useActionState<StockState, FormData>(updateStockItem, {});
+  const [state, form, pending] = useFormAction<StockState>(updateStockItem, {});
   return (
-    <form action={action} className="space-y-3">
+    <form {...form} className="space-y-3">
       <input type="hidden" name="id" value={item.id} />
       <ItemFields p={`e-${item.id}`} item={item} />
       <button className="btn-ghost min-h-11 w-full sm:min-h-9" disabled={pending}>{pending ? "Ukládám…" : "Uložit změny"}</button>
@@ -87,11 +88,11 @@ export function EditStockForm({ item }: { item: StockItem }) {
 }
 
 export function MoveForm({ item, jobs }: { item: StockItem; jobs: { id: string; title: string }[] }) {
-  const [state, action, pending] = useActionState<StockState, FormData>(moveStock, {});
+  const [state, form, pending] = useFormAction<StockState>(moveStock, {}, { resetOnOk: true });
   const [kind, setKind] = useState<"in" | "out" | "count">("out");
   const label = { in: "Přijmout", out: "Vydat", count: "Uložit stav" }[kind];
   return (
-    <form action={action} className="space-y-3">
+    <form {...form} className="space-y-3">
       <input type="hidden" name="id" value={item.id} />
       <fieldset>
         <legend className="label">Pohyb</legend>

@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useFormAction } from "@/lib/use-form-action";
 import { replyReview, type ReplyState } from "./actions";
 
 export function ReplyForm({ id, initial }: { id: string; initial: string | null }) {
-  const [state, action, pending] = useActionState<ReplyState, FormData>(replyReview, {});
+  const [state, form, pending] = useFormAction<ReplyState>(replyReview, {});
   return (
-    <form action={action} className="mt-3 space-y-2">
+    <form {...form} className="mt-3 space-y-2">
       <input type="hidden" name="id" value={id} />
       <label className="label" htmlFor={`reply-${id}`}>Vaše odpověď (uvidí ji zákazníci u hodnocení)</label>
       <textarea id={`reply-${id}`} name="reply" className="field min-h-20" maxLength={1000} defaultValue={initial ?? ""}

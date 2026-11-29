@@ -19,9 +19,12 @@ const schema = z.object({
   consent: z.boolean(),
 });
 
-export async function addClient(form: FormData) {
+export type ClientState = { ok?: boolean; error?: string; message?: string };
+
+/** Nový zákazník z formuláře na /app/zakaznici. Chyby vrací jako text – formulář zůstane vyplněný. */
+export async function addClient(_: ClientState, form: FormData): Promise<ClientState> {
   const company = await requireStaff();
-  const v = schema.parse({
+  const parsed = schema.safeParse({
     kind: form.get("kind") ?? "person",
     name: form.get("name"),
     ico: form.get("ico") ?? "",
@@ -33,6 +36,14 @@ export async function addClient(form: FormData) {
     zip: form.get("zip") ?? "",
     consent: form.get("consent") === "on",
   });
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    return { error: field === "ico" ? "IČO nemá správný tvar – zkontrolujte, prosím, všech 8 číslic."
+      : field === "email" ? "E-mail nemá správný tvar."
+      : field === "name" ? "Vyplňte jméno nebo název zákazníka."
+      : "Zkontrolujte, prosím, vyplněné údaje." };
+  }
+  const v = parsed.data;
   const supabase = await createClient();
   const { error } = await supabase.from("clients").insert({
     company_id: company.id,
@@ -48,8 +59,9 @@ export async function addClient(form: FormData) {
     marketing_consent: v.consent,
     marketing_consent_at: v.consent ? new Date().toISOString() : null,
   });
-  if (error) throw new Error("Zákazníka se nepodařilo uložit.");
+  if (error) return { error: "Zákazníka se nepodařilo uložit. Zkuste to prosím znovu." };
   revalidatePath("/app/zakaznici");
+  return { ok: true, message: `Uloženo: ${v.name}` };
 }
 
 // ---------------------------------------------------------------------------

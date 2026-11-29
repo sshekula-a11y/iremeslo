@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import { useFormAction } from "@/lib/use-form-action";
 import { inviteMember, type InviteState } from "./actions";
 
 /** Pozvat člověka do aplikace (u karty zaměstnance nebo samostatně – kancelář, účetní). */
 export function InviteForm({ employeeId, compact }: { employeeId?: string; compact?: boolean }) {
-  const [state, action, pending] = useActionState<InviteState, FormData>(inviteMember, {});
+  const [state, form, pending] = useFormAction<InviteState>(inviteMember, {}, { resetOnOk: true });
   const id = employeeId ?? "new";
   return (
-    <form action={action} className={compact ? "mt-2 space-y-2 rounded-xl bg-paper p-3" : "space-y-3"}>
+    <form {...form} className={compact ? "mt-2 space-y-2 rounded-xl bg-paper p-3" : "space-y-3"}>
       {employeeId && <input type="hidden" name="employee" value={employeeId} />}
       <div>
         <label className="label" htmlFor={`inv-email-${id}`}>E-mail</label>

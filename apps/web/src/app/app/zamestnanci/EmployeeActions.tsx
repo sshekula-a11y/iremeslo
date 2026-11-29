@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useFormAction } from "@/lib/use-form-action";
 import { deleteEmployee, removeAccess, setEmployeeActive, updateEmployee, type EmployeeState } from "./actions";
 
 export interface EmployeeCard { id: string; name: string; phone: string | null; rate_hour: string; rate_day: string; active: boolean; user_id: string | null }
@@ -16,7 +17,7 @@ function Status({ s }: { s: EmployeeState }) {
 /** Úprava, vyřazení, smazání a odebrání přístupu u karty zaměstnance. */
 export function EmployeeActions({ e, isOwner }: { e: EmployeeCard; isOwner: boolean }) {
   const [open, setOpen] = useState(false);
-  const [saveState, save, saving] = useActionState<EmployeeState, FormData>(updateEmployee, {});
+  const [saveState, saveForm, saving] = useFormAction<EmployeeState>(updateEmployee, {});
   const [delState, del, deleting] = useActionState<EmployeeState, FormData>(deleteEmployee, {});
   const [accState, acc, removing] = useActionState<EmployeeState, FormData>(removeAccess, {});
   const p = `emp-${e.id.slice(0, 8)}`;
@@ -48,7 +49,7 @@ export function EmployeeActions({ e, isOwner }: { e: EmployeeCard; isOwner: bool
       <Status s={delState} />
       <Status s={accState} />
       {open && (
-        <form id={`${p}-form`} action={save} className="mt-3 space-y-3 rounded-xl border border-line bg-paper/60 p-3">
+        <form id={`${p}-form`} {...saveForm} className="mt-3 space-y-3 rounded-xl border border-line bg-paper/60 p-3">
           <input type="hidden" name="id" value={e.id} />
           <div className="grid gap-2 sm:grid-cols-2">
             <div>
