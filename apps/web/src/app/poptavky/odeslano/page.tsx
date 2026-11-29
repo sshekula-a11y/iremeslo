@@ -3,24 +3,31 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { DataLayerEvent } from "@/components/DataLayerEvent";
+import { SentEmail } from "./SentEmail";
 
-export const metadata: Metadata = { title: "Poptávka odeslána", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Poptávka vytvořena", robots: { index: false, follow: false } };
 
 export default function InquirySentPage() {
   return (
     <main>
       <SiteHeader current="poptavky" />
       <DataLayerEvent name="generate_lead" />
-      <div className="mx-auto max-w-md px-5 py-12">
-        <section className="card p-6 text-center">
-          <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-accent-soft text-[24px]" aria-hidden="true">✉</span>
-          <h1 className="font-display text-[24px] font-extrabold">Zkontrolujte svůj e-mail</h1>
-          <p className="mt-2 text-[15px] text-muted">
-            Na váš e-mail jsme poslali odkaz.
-            Poptávku zveřejníme, jakmile na něj kliknete.
-          </p>
-          <p className="mt-3 text-[14px] text-muted">E-mail nevidíte? Podívejte se i do složky Spam nebo Hromadné. Odkaz platí 3 dny.</p>
-          <Link href="/poptavky" className="btn-ghost mt-6">Prohlédnout poptávky</Link>
+      <div className="mx-auto max-w-lg px-5 py-10 sm:py-14">
+        <section className="card overflow-hidden text-center">
+          <div className="bg-ok-soft px-6 py-8">
+            <span className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-ok text-[32px] text-white" aria-hidden="true">✓</span>
+            <h1 className="font-display text-[30px] font-extrabold leading-tight sm:text-[36px]">Vaše poptávka byla vytvořena</h1>
+            <p className="mt-3 text-[17px] font-semibold text-ink">Zveřejní se hned po potvrzení e-mailu.</p>
+          </div>
+          <div className="space-y-4 p-6">
+            <div className="rounded-2xl bg-accent-soft p-4">
+              <p className="text-[16px]"><span aria-hidden="true">✉ </span>Poslali jsme vám na e-mail odkaz k potvrzení:</p>
+              <SentEmail />
+              <p className="mt-2 text-[15px] text-muted">Otevřete e-mail a klikněte na <strong className="text-ink">Potvrdit a zveřejnit poptávku</strong>. Hned potom ji uvidí řemeslníci z vašeho oboru a kraje.</p>
+            </div>
+            <p className="text-[14px] text-muted">E-mail nevidíte? Podívejte se i do složky Spam nebo Hromadné. Odkaz platí 3 dny.</p>
+            <Link href="/poptavky" className="btn-ghost">Prohlédnout poptávky</Link>
+          </div>
         </section>
       </div>
       <SiteFooter />

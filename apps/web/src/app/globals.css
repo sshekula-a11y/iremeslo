@@ -40,7 +40,7 @@ body {
 
 /* Políčka formulářů: velké a čitelné, aby šla vyplnit jednou rukou na stavbě */
 @utility field {
-  @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-[16px] text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20;
+  @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-[16px] text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 aria-[invalid=true]:border-warn aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-warn/15;
 }
 @utility label {
   @apply mb-1 block text-[13px] font-medium text-muted;

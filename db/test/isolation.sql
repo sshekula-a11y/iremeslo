@@ -48,6 +48,8 @@ end $$;
 grant execute on function public.t_login(uuid), public.t_eq(bigint, bigint, text), public.t_text(text, text, text), public.t_fails(text, text), public.t_affected(text) to authenticated, anon;
 
 set client_min_messages = notice;
+-- Přímé vkládání testovacích poptávek (bez formuláře): telefon je od 054 povinný, doplní ho výchozí hodnota.
+alter table app.inquiries alter column contact_phone set default '777 000 000';
 
 -- ---------- uživatelé ----------
 insert into auth.users (id, email) values
@@ -491,8 +493,8 @@ select (submit_inquiry('{"category":"fasady","title":"Zateplení fasády rodinn�
   "description":"Zateplení fasády 15 cm EPS včetně omítky, dům je dvoupodlažní.","city":"Brno","zip":"602 00",
   "street":"Lipová 12","term":"quarter","contact_name":"Jana Poptávková","contact_phone":"+420 777 123 456",
   "contact_email":"Jana@Example.cz"}'::jsonb) ->> 'id')::uuid as inq \gset
-select t_fails($q$select submit_inquiry('{"category":"fasady","title":"x","description":"krátké","city":"B","term":"asap","contact_name":"J","contact_email":"spatny"}'::jsonb)$q$, 'neúplnou poptávku nejde zadat');
-select t_fails($q$select submit_inquiry('{"category":"neexistuje","title":"Zateplení fasády","description":"Popis poptávky dost dlouhý na kontrolu.","city":"Brno","term":"asap","contact_name":"Jan","contact_email":"jan@example.cz"}'::jsonb)$q$, 'neznámá kategorie neprojde');
+select t_fails($q$select submit_inquiry('{"category":"fasady","title":"x","description":"krátké","city":"B","term":"asap","contact_name":"J","contact_phone":"777 123 456","contact_email":"spatny"}'::jsonb)$q$, 'neúplnou poptávku nejde zadat');
+select t_fails($q$select submit_inquiry('{"category":"neexistuje","title":"Zateplení fasády","description":"Popis poptávky dost dlouhý na kontrolu.","city":"Brno","term":"asap","contact_name":"Jan","contact_phone":"777 123 456","contact_email":"jan@example.cz"}'::jsonb)$q$, 'neznámá kategorie neprojde');
 select t_fails('select * from app.inquiries', 'tabulka poptávek není přímo čitelná');
 select t_eq((select count(*)::int from (select get_inquiry(:'inq') as g) x where g is not null), 0, 'nepotvrzená poptávka není veřejná');
 select t_eq((select (list_inquiries() ->> 'total')::int), 0, 'nepotvrzená poptávka není v seznamu');
@@ -555,10 +557,10 @@ set role anon;
 select t_login(null) \g /dev/null
 select (submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba bytu 2+1','description','Výmalba dvou pokojů a kuchyně, bílá barva.',
   'city','Praha','term','date','term_from',(current_date + 10)::text,'term_date',(current_date + 20)::text,
-  'contact_name','Petr Test','contact_email','petr@example.cz')) ->> 'id')::uuid as inq2 \gset
+  'contact_name','Petr Test','contact_phone','777 123 456','contact_email','petr@example.cz')) ->> 'id')::uuid as inq2 \gset
 select t_fails($q$select submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba bytu 2+1','description','Výmalba dvou pokojů a kuchyně, bílá barva.','city','Praha','term','date','term_from',(current_date + 20)::text,'term_date',(current_date + 10)::text,'contact_name','Petr Test','contact_email','petr@example.cz'))$q$, 'dokončení před zahájením neprojde');
-select t_fails($q$select submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba bytu 2+1','description','Výmalba dvou pokojů a kuchyně, bílá barva.','city','Praha','term','date','term_from',(current_date - 1)::text,'contact_name','Petr Test','contact_email','petr@example.cz'))$q$, 'termín v minulosti neprojde');
-select t_fails($q$select submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba bytu 2+1','description','Výmalba dvou pokojů a kuchyně, bílá barva.','city','Praha','term','date','contact_name','Petr Test','contact_email','petr@example.cz'))$q$, 'vlastní termín bez data neprojde');
+select t_fails($q$select submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba bytu 2+1','description','Výmalba dvou pokojů a kuchyně, bílá barva.','city','Praha','term','date','term_from',(current_date - 1)::text,'contact_name','Petr Test','contact_phone','777 123 456','contact_email','petr@example.cz'))$q$, 'termín v minulosti neprojde');
+select t_fails($q$select submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba bytu 2+1','description','Výmalba dvou pokojů a kuchyně, bílá barva.','city','Praha','term','date','contact_name','Petr Test','contact_phone','777 123 456','contact_email','petr@example.cz'))$q$, 'vlastní termín bez data neprojde');
 reset role;
 select t_text((select term_from::text || '/' || term_date::text from app.inquiries where id = :'inq2'), (current_date + 10)::text || '/' || (current_date + 20)::text, 'vlastní termín od–do se uloží');
 update app.inquiries set status = 'open' where id = :'inq2';
@@ -566,7 +568,7 @@ set role anon;
 select t_text((select get_inquiry(:'inq2') ->> 'term_from'), (current_date + 10)::text, 'veřejný detail ukáže začátek termínu');
 reset role;
 select (submit_inquiry(jsonb_build_object('category','uklid','title','Úklid po malování','description','Jednorázový úklid bytu po malování, 60 m².',
-  'city','Praha','term','asap','term_date',(current_date + 5)::text,'contact_name','Petr Test','contact_email','petr2@example.cz')) ->> 'id')::uuid as inq3 \gset
+  'city','Praha','term','asap','term_date',(current_date + 5)::text,'contact_name','Petr Test','contact_phone','777 123 456','contact_email','petr2@example.cz')) ->> 'id')::uuid as inq3 \gset
 select t_eq((select count(*)::int from app.inquiries where id = :'inq3' and term = 'asap' and term_from is null and term_date is null), 1, 'u „ihned“ se data neukládají');
 
 -- ---------- ověření IČO v ARES (014) ----------
@@ -647,11 +649,11 @@ select t_eq((select jsonb_array_length(list_inquiries() -> 'demo')), 0, 'od 5 sk
 select t_eq((select count(*)::int from (select get_inquiry(:'demo1') g) x where g is not null), 0, '… i jejich detail');
 reset role;
 select t_eq((select count(*)::int from app.inquiries where token_hash = 'realx1' and region is null), 1, 'bez PSČ zůstane kraj prázdný');
-select (submit_inquiry('{"category":"malovani","title":"Výmalba bytu 3+1","description":"Výmalba tří pokojů, kuchyně a chodby.","city":"Zlín","zip":"760 01","term":"flexible","contact_name":"Ivo","contact_email":"ivo@example.cz"}'::jsonb) ->> 'id') as zin \gset
+select (submit_inquiry('{"category":"malovani","title":"Výmalba bytu 3+1","description":"Výmalba tří pokojů, kuchyně a chodby.","city":"Zlín","zip":"760 01","term":"flexible","contact_name":"Ivo","contact_phone":"777 123 456","contact_email":"ivo@example.cz"}'::jsonb) ->> 'id') as zin \gset
 select t_text((select region from app.inquiries where id = :'zin'), 'zlinsky', 'kraj se doplní z PSČ');
-select (submit_inquiry('{"category":"malovani","title":"Výmalba bytu 3+1","description":"Výmalba tří pokojů, kuchyně a chodby.","city":"Zlín","zip":"760 01","region":"olomoucky","term":"flexible","contact_name":"Ivo","contact_email":"ivo@example.cz"}'::jsonb) ->> 'id') as zin2 \gset
+select (submit_inquiry('{"category":"malovani","title":"Výmalba bytu 3+1","description":"Výmalba tří pokojů, kuchyně a chodby.","city":"Zlín","zip":"760 01","region":"olomoucky","term":"flexible","contact_name":"Ivo","contact_phone":"777 123 456","contact_email":"ivo@example.cz"}'::jsonb) ->> 'id') as zin2 \gset
 select t_text((select region from app.inquiries where id = :'zin2'), 'olomoucky', 'zvolený kraj má přednost před PSČ');
-select t_fails($q$select submit_inquiry('{"category":"malovani","title":"Výmalba bytu 3+1","description":"Výmalba tří pokojů, kuchyně a chodby.","city":"Zlín","region":"atlantida","term":"flexible","contact_name":"Ivo","contact_email":"ivo@example.cz"}'::jsonb)$q$, 'neznámý kraj neprojde');
+select t_fails($q$select submit_inquiry('{"category":"malovani","title":"Výmalba bytu 3+1","description":"Výmalba tří pokojů, kuchyně a chodby.","city":"Zlín","region":"atlantida","term":"flexible","contact_name":"Ivo","contact_phone":"777 123 456","contact_email":"ivo@example.cz"}'::jsonb)$q$, 'neznámý kraj neprojde');
 update app.inquiries set expires_at = now() - interval '200 days' where token_hash in ('demo2', 'real2');
 select app.cleanup_inquiries() \g /dev/null
 select t_eq((select count(*)::int from app.inquiries where token_hash = 'demo2'), 1, 'úklid ukázky nemaže');
@@ -662,7 +664,7 @@ reset role;
 delete from app.funnel_log;
 insert into app.inquiries (status, is_demo, category, title, description, city, term, contact_name, contact_email, token_hash)
 values ('pending', true, 'uklid', 'Ukázkový úklid bytu', 'Ukázková poptávka pro představení platformy.', 'Brno', 'flexible', 'Ukázka', 'info@iremeslo.cz', 'demo-f');
-select (submit_inquiry('{"category":"uklid","title":"Úklid kanceláře","description":"Pravidelný úklid kanceláře jednou týdně.","city":"Brno","zip":"602 00","term":"flexible","contact_name":"Ota","contact_email":"ota@example.cz"}'::jsonb) ->> 'id') as fin \gset
+select (submit_inquiry('{"category":"uklid","title":"Úklid kanceláře","description":"Pravidelný úklid kanceláře jednou týdně.","city":"Brno","zip":"602 00","term":"flexible","contact_name":"Ota","contact_phone":"777 123 456","contact_email":"ota@example.cz"}'::jsonb) ->> 'id') as fin \gset
 select t_eq((select count(*)::int from app.funnel_log where event = 'inquiry_submitted'), 1, 'odeslaná poptávka je v přehledu (ukázka ne)');
 select t_text((select region from app.funnel_log where event = 'inquiry_submitted'), 'jihomoravsky', '… s krajem, bez osobních údajů');
 update app.inquiries set confirmed_at = now(), status = 'open' where id = :'fin';
@@ -682,9 +684,9 @@ reset role;
 
 -- ---------- nové obory (017) ----------
 reset role;
-select (submit_inquiry('{"category":"cisteni","title":"Čištění střechy a dlažby","description":"Odstranění mechu ze střechy a čištění zámkové dlažby.","city":"Brno","term":"flexible","contact_name":"Ema","contact_email":"ema@example.cz"}'::jsonb) ->> 'id') is not null as ok \gset
+select (submit_inquiry('{"category":"cisteni","title":"Čištění střechy a dlažby","description":"Odstranění mechu ze střechy a čištění zámkové dlažby.","city":"Brno","term":"flexible","contact_name":"Ema","contact_phone":"777 123 456","contact_email":"ema@example.cz"}'::jsonb) ->> 'id') is not null as ok \gset
 select t_eq(:'ok'::boolean::int, 1, 'obor čištění střech, fasád a dlažeb');
-select (submit_inquiry('{"category":"renovace","title":"Renovace fasády a plotu","description":"Renovace exteriéru rodinného domu včetně plotu.","city":"Brno","term":"flexible","contact_name":"Ema","contact_email":"ema@example.cz"}'::jsonb) ->> 'id') is not null as ok2 \gset
+select (submit_inquiry('{"category":"renovace","title":"Renovace fasády a plotu","description":"Renovace exteriéru rodinného domu včetně plotu.","city":"Brno","term":"flexible","contact_name":"Ema","contact_phone":"777 123 456","contact_email":"ema@example.cz"}'::jsonb) ->> 'id') is not null as ok2 \gset
 select t_eq(:'ok2'::boolean::int, 1, 'obor renovace exteriérů');
 
 -- ---------- profese (018) ----------
@@ -756,8 +758,8 @@ select t_fails($q$insert into storage.objects (bucket_id, name) values ('files',
 insert into storage.objects (bucket_id, name) select 'inquiry-photos', :'fold' || '/0000000' || g || '.jpg' from generate_series(1, 5) g;
 select t_fails(format($q$insert into storage.objects (bucket_id, name) values ('inquiry-photos', %L)$q$, :'fold' || '/ffffffff.jpg'), 'sedmá fotka neprojde');
 select (submit_inquiry(jsonb_build_object('category','obklady','title','Obklad koupelny s fotkami','description','Obklad stěn v koupelně, fotky stavu v příloze.',
-  'city','Brno','term','flexible','contact_name','Fotka','contact_email','fotka@example.cz','photos_folder', :'fold')) ->> 'id') as finq \gset
-select t_fails(format($q$select submit_inquiry(jsonb_build_object('category','obklady','title','Cizí fotky k poptávce','description','Pokus připojit cizí fotky k jiné poptávce.','city','Brno','term','flexible','contact_name','Zloděj','contact_email','z@example.cz','photos_folder', %L))$q$, :'fold'), 'cizí složku fotek připojit nejde');
+  'city','Brno','term','flexible','contact_name','Fotka','contact_phone','777 123 456','contact_email','fotka@example.cz','photos_folder', :'fold')) ->> 'id') as finq \gset
+select t_fails(format($q$select submit_inquiry(jsonb_build_object('category','obklady','title','Cizí fotky k poptávce','description','Pokus připojit cizí fotky k jiné poptávce.','city','Brno','term','flexible','contact_name','Zloděj','contact_phone','777 123 456','contact_email','z@example.cz','photos_folder', %L))$q$, :'fold'), 'cizí složku fotek připojit nejde');
 select t_eq((select count(*)::int from storage.objects where name like :'fold' || '/%'), 0, 'fotky nepotvrzené poptávky nejsou vidět přes API');
 delete from storage.objects where name like :'fold' || '/%';
 reset role;
@@ -791,7 +793,7 @@ select t_eq(app.cleanup_inquiry_photos(), 6, 'úklid smaže i fotky prošlé pop
 set role anon;
 select t_eq((select count(*)::int from professions where slug = 'automobilovy-prumysl' and category = 'auto'), 1, 'stránka Automobilový průmysl');
 reset role;
-select t_eq((select (submit_inquiry('{"category":"auto","title":"Oprava brzd Škoda Octavia","description":"Výměna brzdových destiček a kotoučů vpředu.","city":"Brno","term":"flexible","contact_name":"Aleš","contact_email":"ales@example.cz"}'::jsonb) ->> 'id') is not null)::int, 1, 'poptávka v oboru auto');
+select t_eq((select (submit_inquiry('{"category":"auto","title":"Oprava brzd Škoda Octavia","description":"Výměna brzdových destiček a kotoučů vpředu.","city":"Brno","term":"flexible","contact_name":"Aleš","contact_phone":"777 123 456","contact_email":"ales@example.cz"}'::jsonb) ->> 'id') is not null)::int, 1, 'poptávka v oboru auto');
 
 -- ---------- importované faktury (022) ----------
 set role authenticated;
@@ -1071,11 +1073,11 @@ set role anon;
 select set_config('request.headers', '{"cf-connecting-ip":"203.0.113.9"}', false) \g /dev/null
 select t_eq((select count(*)::int from (select submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba pokoje ' || g,
   'description','Výmalba jednoho pokoje, bílá barva, strop.','city','Brno','term','flexible','contact_name','Pavel',
-  'contact_email','pavel' || g || '@example.cz')) from generate_series(1, 5) g) x), 5, 'pět poptávek z jedné adresy projde');
-select t_fails($q$select submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba pokoje 6','description','Výmalba jednoho pokoje, bílá barva, strop.','city','Brno','term','flexible','contact_name','Pavel','contact_email','pavel6@example.cz'))$q$, 'šestá poptávka za hodinu z jedné adresy neprojde ani s jiným e-mailem');
+  'contact_phone','777 123 456','contact_email','pavel' || g || '@example.cz')) from generate_series(1, 5) g) x), 5, 'pět poptávek z jedné adresy projde');
+select t_fails($q$select submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba pokoje 6','description','Výmalba jednoho pokoje, bílá barva, strop.','city','Brno','term','flexible','contact_name','Pavel','contact_phone','777 123 456','contact_email','pavel6@example.cz'))$q$, 'šestá poptávka za hodinu z jedné adresy neprojde ani s jiným e-mailem');
 select set_config('request.headers', '{"cf-connecting-ip":"198.51.100.7"}', false) \g /dev/null
 select t_eq((submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba chodby','description','Výmalba chodby a schodiště v domě.',
-  'city','Brno','term','flexible','contact_name','Eva','contact_email','eva-jina@example.cz')) ->> 'id' is not null)::int, 1, 'ostatní poptávku zadají dál');
+  'city','Brno','term','flexible','contact_name','Eva','contact_phone','777 123 456','contact_email','eva-jina@example.cz')) ->> 'id' is not null)::int, 1, 'ostatní poptávku zadají dál');
 select set_config('request.headers', '', false) \g /dev/null
 reset role;
 select t_eq((select count(*)::int from app.inquiries where src_hash is not null and contact_email like 'pavel%@example.cz'), 5, 'ukládá se otisk adresy');
@@ -1605,6 +1607,12 @@ delete from app.billing_reminders where company_id = :'company_b' and kind = 're
 delete from app.billing_orders where company_id = :'company_b' and status = 'pending';
 select app.process_billing_reminders();
 select t_eq((select count(*)::int from app.billing_orders where company_id = :'company_b' and status = 'pending'), 0, 'zrušené prodlužování → žádná výzva');
+
+-- ---------- telefon u poptávky povinný (054) ----------
+set role anon;
+select t_fails($q$select submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba bez telefonu','description','Výmalba dvou pokojů a kuchyně, bílá barva.','city','Brno','region','jihomoravsky','term','flexible','contact_name','Jan Bez','contact_email','bez@example.cz'))$q$,
+  'poptávka bez telefonu neprojde');
+reset role;
 
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'
