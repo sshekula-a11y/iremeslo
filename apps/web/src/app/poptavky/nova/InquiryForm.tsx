@@ -160,7 +160,7 @@ export function InquiryForm({ today, defaultCategory = "" }: { today: string; de
           </div>
           <div>
             <label className="label" htmlFor="unit">Jednotka</label>
-            <select className="field" id="unit" name="unit" defaultValue="m2">
+            <select className="field" id="unit" name="unit" defaultValue="">
               <option value="">—</option>
               {INQUIRY_UNITS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>

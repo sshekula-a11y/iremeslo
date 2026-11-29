@@ -39,7 +39,8 @@ export function validateInquiry(form: FormData, today: string): InquiryCheck {
     if ((v.term_from && v.term_from < today) || (v.term_date && v.term_date < today)) return { error: "Zadejte termín v budoucnosti." };
     if (v.term_from && v.term_date && v.term_date < v.term_from) return { error: "Dokončení nesmí být před zahájením." };
   }
-  if (v.unit && v.unit !== "pausal" && !v.quantity) return { error: "K jednotce doplňte rozsah, např. 500 m²." };
+  // Rozsah je nepovinný: bez něj se vybraná jednotka nepoužije (poptávka kvůli tomu nesmí neprojít).
+  // Paušál se posílá bez rozsahu, rozsah bez jednotky zůstane jako číslo.
   return { payload: { ...v, quantity: v.unit === "pausal" ? "" : v.quantity, unit: v.quantity || v.unit === "pausal" ? v.unit : "" } };
 }
 
