@@ -49,6 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "nastaveni", label: "Nastavení", icon: "cog", items: [
       { href: "/app/nastaveni", label: "Firma a údaje", exact: true },
       { href: "/app/nastaveni/faktura", label: "Vzhled dokladů, logo a razítko" },
+      { href: "/app/predplatne", label: "Předplatné a platby" },
     ],
   },
 ];

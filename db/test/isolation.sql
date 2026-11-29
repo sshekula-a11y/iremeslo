@@ -1521,5 +1521,79 @@ update public.assets set year_made = 2014 where id = :'car_auto';
 select t_eq((select year_made::int from assets where id = :'car_auto'), 2014, 'rok výroby se uloží');
 select t_fails(format($q$update public.assets set year_made = 14 where id = %L$q$, :'car_auto'), 'nesmyslný rok výroby neprojde');
 
+-- ---------- předplatné převodem s QR (052) ----------
+reset role;
+delete from app.billing_orders; delete from app.billing_payments where company_id = :'company_b';
+insert into public.subscriptions (company_id, plan_id, status, period_start, period_end)
+  values (:'company_b', 'zkusebni', 'trialing', current_date - 20, current_date + 10)
+  on conflict (company_id) do update set plan_id = 'zkusebni', status = 'trialing', period_start = current_date - 20, period_end = current_date + 10,
+    billing_interval = null, cancel_at_period_end = false, pending_plan_id = null, pending_interval = null, pending_from = null;
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_eq((select jsonb_array_length(billing_info(:'company_b') -> 'options')), 3, 'předplatné: nabídka tří tarifů');
+select t_text((select billing_info(:'company_b') #>> '{options,0,month,starts}'), 'period_end', 'během zkušební doby začne placené období až po ní');
+select t_text((select (billing_info(:'company_b') #>> '{options,0,month,start_date}')), (current_date + 11)::text, 'placené období začne den po konci zkušební doby');
+select billing_order(:'company_b', 'start', 'month') ->> 'vs' as vs1 \gset
+select t_eq((length(:'vs1') = 10)::int, 1, 'objednávka má desetimístný variabilní symbol');
+select t_text((select billing_info(:'company_b') #>> '{pending,total}'), '301.29', 'Start na měsíc: 249 Kč + 21 % DPH = 301,29 Kč');
+select billing_order(:'company_b', 'start', 'month') ->> 'id' as ord \gset
+select t_eq((select count(*)::int from jsonb_path_query(billing_info(:'company_b'), '$.pending')), 1, 'nová objednávka nahradí starou (čeká jen jedna)');
+select t_fails(format('select billing_order(%L, %L, %L)', :'company_a', 'start', 'month'), 'cizí firmě předplatné objednat nejde');
+select t_fails(format('select billing_order(%L, %L, %L)', :'company_b', 'zkusebni', 'month'), 'zkušební tarif objednat nejde');
+select t_fails(format('select admin_confirm_order(%s, current_date, 301.29)', :'ord'), 'platbu potvrzuje jen provozovatel');
+select t_login('00000000-0000-0000-0000-0000000000a2');
+select t_fails(format('select billing_order(%L, %L, %L)', :'company_a', 'profi', 'month'), 'pracovník předplatné neobjedná');
+reset role;
+select t_eq((select count(*)::int from net._test_requests where body ->> 'subject' like 'Výzva k platbě předplatného%' and body -> 'to' ->> 0 = (select email from auth.users where id = '00000000-0000-0000-0000-00000000000b')), 2,
+  'výzva k platbě přijde e-mailem majiteli');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000000ad');
+select t_fails(format('select admin_confirm_order(%s, current_date, 300)', :'ord'), 'jiná částka než ve výzvě neprojde');
+select admin_confirm_order(:'ord', current_date, 301.29) ->> 'doc_number' as doc1 \gset
+select t_text(:'doc1', 'PR' || to_char(current_date, 'YYYY') || '0001', 'daňový doklad dostane číslo z řady PR');
+select t_fails(format('select admin_confirm_order(%s, current_date, 301.29)', :'ord'), 'objednávku nejde zaplatit dvakrát');
+reset role;
+select t_text((select status || ' ' || pending_plan_id || ' ' || pending_from::text from public.subscriptions where company_id = :'company_b'),
+  'trialing start ' || (current_date + 11)::text, 'zaplaceno během zkušební doby: Start začne až po ní');
+select t_eq((select (period_end = (current_date + 11 + interval '1 month')::date)::int from public.subscriptions where company_id = :'company_b'), 1, 'zaplaceno na měsíc od konce zkušební doby');
+select t_eq((select count(*)::int from net._test_requests where body ->> 'subject' like 'Platba přijata%'), 1, 'firmě přijde e-mail o přijaté platbě');
+update public.subscriptions set pending_from = current_date where company_id = :'company_b';
+select app.apply_pending_plans();
+select t_text((select status || ' ' || plan_id from public.subscriptions where company_id = :'company_b'), 'active start', 'po zkušební době se zapne zaplacený tarif');
+-- přechod na vyšší tarif: zápočet nevyčerpaných dnů
+update app.billing_payments set period_start = current_date - 15, period_end = current_date + 15 where company_id = :'company_b';
+update public.subscriptions set period_start = current_date - 15, period_end = current_date + 15 where company_id = :'company_b';
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_text((select billing_info(:'company_b') #>> '{options,1,month,kind}') || ' ' || (select billing_info(:'company_b') #>> '{options,1,month,credit}')
+  || ' ' || (select billing_info(:'company_b') #>> '{options,1,month,total}'), 'upgrade 124.50 453.15',
+  'Profi místo Startu: zápočet půlky měsíce 124,50 Kč, k platbě 453,15 Kč s DPH');
+select t_text((select billing_info(:'company_b') #>> '{options,0,month,kind}'), 'renewal', 'stejný tarif = prodloužení');
+select t_text((select billing_info(:'company_b') #>> '{options,0,year,starts}'), 'period_end', 'roční platba místo měsíční začne od konce období');
+select t_eq((select count(*)::int from jsonb_array_elements(billing_info(:'company_b') -> 'payments') x where x ->> 'doc_number' = :'doc1'), 1, 'platba je v přehledu plateb');
+select t_text((select billing_document(:'company_b', (select (x ->> 'id')::bigint from jsonb_array_elements(billing_info(:'company_b') -> 'payments') x limit 1)) #>> '{customer,ico}'),
+  (select ico from companies where id = :'company_b'), 'daňový doklad obsahuje IČO odběratele');
+select billing_set_cancel(:'company_b', true);
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq((select count(*)::int from jsonb_array_elements(coalesce(billing_info(:'company_a') -> 'payments', '[]'::jsonb))), 0, 'cizí platby firma nevidí');
+select t_fails(format('select billing_document(%L, 1)', :'company_b'), 'cizí doklad firma neotevře');
+reset role;
+select t_eq((select cancel_at_period_end::int from public.subscriptions where company_id = :'company_b'), 1, 'majitel může prodlužování zrušit');
+-- upomínky
+update public.subscriptions set plan_id = 'zkusebni', status = 'trialing', period_end = current_date + 7, cancel_at_period_end = false,
+  pending_plan_id = null, pending_interval = null, pending_from = null where company_id = :'company_b';
+delete from app.billing_orders where company_id = :'company_b' and status = 'pending';
+select app.process_billing_reminders(); select app.process_billing_reminders();
+select t_eq((select count(*)::int from app.billing_reminders where company_id = :'company_b' and kind = 'trial_7'), 1, 'upomínka týden před koncem zkušební doby (jen jednou)');
+select t_eq((select count(*)::int from net._test_requests where body ->> 'subject' = 'Zkušební období iRemeslo.cz končí za týden'), 1, 'upomínka odešla jednou');
+update public.subscriptions set plan_id = 'start', status = 'active', period_end = current_date + 10, billing_interval = 'month' where company_id = :'company_b';
+select app.process_billing_reminders(); select app.process_billing_reminders();
+select t_eq((select count(*)::int from app.billing_orders where company_id = :'company_b' and kind = 'renewal' and status = 'pending'), 1, '10 dní před koncem vznikne výzva k prodloužení (jen jedna)');
+update public.subscriptions set cancel_at_period_end = true, period_end = current_date + 10 where company_id = :'company_b';
+delete from app.billing_reminders where company_id = :'company_b' and kind = 'renew';
+delete from app.billing_orders where company_id = :'company_b' and status = 'pending';
+select app.process_billing_reminders();
+select t_eq((select count(*)::int from app.billing_orders where company_id = :'company_b' and status = 'pending'), 0, 'zrušené prodlužování → žádná výzva');
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

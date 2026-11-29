@@ -29,14 +29,14 @@ export function AppShell({ worker, companyName, banners, children }: {
   if (lastPath !== path) { setLastPath(path); setDrawer(false); setSheet(false); }
 
   return (
-    <div className="min-h-dvh lg:pl-64">
+    <div className="min-h-dvh lg:pl-64 print:pl-0">
       {/* Boční panel – počítač */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-white lg:flex" aria-label="Menu aplikace">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-white lg:flex print:!hidden" aria-label="Menu aplikace">
         <SideContent worker={worker} companyName={companyName} path={path} />
       </aside>
 
       {/* Horní lišta – tablet a telefon */}
-      <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-white px-3 py-2 lg:hidden">
+      <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-white px-3 py-2 lg:hidden print:hidden">
         <button type="button" className="flex size-11 items-center justify-center rounded-xl text-ink hover:bg-paper" aria-label="Otevřít menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>
           <Icon name="menu" className="size-6" />
         </button>
@@ -51,12 +51,12 @@ export function AppShell({ worker, companyName, banners, children }: {
         </>}
       </header>
 
-      {banners}
+      <div className="print:hidden">{banners}</div>
       <main className="mx-auto max-w-6xl px-4 pb-24 pt-5 sm:pb-8 lg:px-8">{children}</main>
 
       {/* Dolní lišta – telefon */}
       {!worker && (
-        <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] sm:hidden kb:hidden" aria-label="Rychlé menu">
+        <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] sm:hidden kb:hidden print:hidden" aria-label="Rychlé menu">
           <BottomLink href="/app" label="Přehled" icon="home" active={path === "/app"} />
           <BottomLink href="/app/zakazky" label="Zakázky" icon="briefcase" active={path.startsWith("/app/zakazky")} />
           <button type="button" onClick={() => setSheet(true)} aria-haspopup="dialog" className="flex flex-col items-center justify-center" aria-label="Vytvořit nový">

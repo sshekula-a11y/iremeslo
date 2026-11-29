@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { czAccountToIban, formatIban } from "@iremeslo/core";
 import { requireAdmin } from "@/lib/admin";
 
 export type AdminState = { ok?: boolean; error?: string; message?: string };
@@ -245,4 +246,45 @@ export async function setReviewStatus(_: AdminState, form: FormData): Promise<Ad
   if (error) return fail(error, "Nepodařilo se uložit.");
   revalidatePath("/ssh/hodnoceni");
   return { ok: true, message: status === "hidden" ? "Skryto." : "Zveřejněno." };
+}
+
+// ---------------------------------------------------------------------------
+// Předplatné převodem: účet pro platby, potvrzení přijaté platby k objednávce
+// ---------------------------------------------------------------------------
+
+export async function setBillingAccount(_: AdminState, form: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const account = String(form.get("account") ?? "").trim().replace(/\s/g, "");
+  let iban: string;
+  try { iban = czAccountToIban(account); } catch { return { error: "Zadejte číslo účtu ve tvaru 123456789/0800." }; }
+  const { error } = await supabase.rpc("admin_set_billing_account", { p_account: account, p_iban: iban });
+  if (error) return fail(error, "Účet se nepodařilo uložit.");
+  refresh();
+  return { ok: true, message: `Uloženo: ${account} (${formatIban(iban)})` };
+}
+
+export async function confirmOrder(_: AdminState, form: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const p = z.object({ order: z.coerce.number().int().positive(), paid_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Zadejte datum platby."),
+    amount: z.string().trim().min(1, "Zadejte přijatou částku.") }).safeParse({
+    order: form.get("order"), paid_on: form.get("paid_on"), amount: form.get("amount"),
+  });
+  if (!p.success) return { error: p.error.issues[0]?.message };
+  const amount = Number(p.data.amount.replace(/\s/g, "").replace(",", "."));
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "Zadejte přijatou částku." };
+  const { data, error } = await supabase.rpc("admin_confirm_order", { p_order: p.data.order, p_paid_on: p.data.paid_on, p_amount: amount });
+  if (error) return fail(error, "Platbu se nepodařilo potvrdit.");
+  refresh();
+  const r = data as { doc_number: string; period_end: string };
+  return { ok: true, message: `Zaplaceno – doklad ${r.doc_number}, předplatné do ${r.period_end.split("-").reverse().map(Number).join(". ")}. Firmě odešel e-mail.` };
+}
+
+export async function cancelOrder(_: AdminState, form: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const order = Number(form.get("order"));
+  if (!Number.isInteger(order) || order <= 0) return { error: "Neplatná objednávka." };
+  const { error } = await supabase.rpc("admin_cancel_order", { p_order: order });
+  if (error) return fail(error, "Nepodařilo se zrušit.");
+  refresh();
+  return { ok: true, message: "Výzva zrušena." };
 }

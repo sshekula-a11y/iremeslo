@@ -8,7 +8,7 @@ export function PlanUpsell({ feature, text, compact = false }: { feature: PlanFe
   const tariffs = feature === "priority" ? "tarifu Firma" : "tarifech Profi a Firma";
   const actions = (
     <div className="flex flex-wrap gap-2">
-      <Link href="/kontakt?tema=predplatne" className={compact ? "btn-ghost min-h-10" : "btn-primary"}>Chci změnit tarif</Link>
+      <Link href="/app/predplatne" className={compact ? "btn-ghost min-h-10" : "btn-primary"}>Změnit tarif</Link>
       <Link href="/cenik" className="btn-ghost min-h-10">Porovnat tarify</Link>
     </div>
   );
