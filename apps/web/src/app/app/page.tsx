@@ -3,86 +3,140 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/data";
 import type { JobStatus } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/server";
-import { StatusBadge } from "@/components/StatusBadge";
+import { Icon, type IconName } from "@/components/Icon";
 import { formatDate } from "@/lib/format";
-import { formatCzk, formatPercent } from "@iremeslo/core";
+import { formatPercent } from "@iremeslo/core";
 import { loadJobProfits, totals } from "@/lib/profit";
 import { toHundredths } from "@/lib/money";
-import { todayInPrague } from "@/lib/calendar";
+import { addDays, todayInPrague } from "@/lib/calendar";
 
+/** Rychlé akce – nejčastější práce na jedno klepnutí (i na telefonu). */
+const QUICK: { href: string; label: string; icon: IconName }[] = [
+  { href: "/app/zakazky/nova", label: "Nová zakázka", icon: "briefcase" },
+  { href: "/app/zakazky/nova?cil=kalkulace", label: "Nová kalkulace", icon: "calc" },
+  { href: "/app/zakazky/nova?cil=nabidka", label: "Cenová nabídka", icon: "send" },
+  { href: "/app/faktury/rychla", label: "Nová faktura", icon: "file" },
+  { href: "/app/zakaznici#novy-zakaznik", label: "Nový zákazník", icon: "userPlus" },
+  { href: "/app/kalendar", label: "Kalendář", icon: "calendar" },
+];
+
+const kc0 = (h: number) => `${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 0 }).format(Math.round(h / 100))} Kč`;
+const plural = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n > 1 && n < 5 ? few : many}`;
+const monthLabel = (ym: string, opts: Intl.DateTimeFormatOptions = { month: "long" }) =>
+  new Intl.DateTimeFormat("cs-CZ", { ...opts, timeZone: "Europe/Prague" }).format(new Date(`${ym}-15T12:00:00Z`));
+const lastDay = (ym: string) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).toISOString().slice(0, 10);
+const shiftMonth = (ym: string, n: number) => {
+  const d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+};
+
+interface Upcoming { date: string; kind: "job" | "due" | "quote"; title: string; detail: string; href: string; bad?: boolean }
+
+/**
+ * Přehled podnikání: rychlé akce, co je potřeba udělat, stav zakázek a peněz, plán × skutečnost tohoto měsíce,
+ * příjmy a výdaje za půl roku a nadcházející termíny. Vše ze skutečných dat firmy.
+ */
 export default async function Dashboard({ searchParams }: PageProps<"/app">) {
   const { firma } = await searchParams;
   const company = await requireStaff();
   const supabase = await createClient();
+  const today = todayInPrague();
+  const in14 = addDays(today, 14);
+  const month = today.slice(0, 7);
+  const firstMonth = shiftMonth(month, -5);
+  const cid = company.id;
 
-  const today = new Date();
-  const in7 = new Date(today.getTime() + 7 * 86400000);
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const [
+    { count: activeCount }, { count: doneCount }, { count: inquiryCount }, { data: quoteJobs }, { count: staleQuotes },
+    { data: open }, { data: upcomingJobs }, { data: expiringQuotes }, { data: pays }, { data: exps }, { data: stockMin }, { count: professionCount },
+    monthJobs,
+  ] = await Promise.all([
+    supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", cid).in("status", ["approved", "in_progress"]),
+    supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", cid).eq("status", "done"),
+    supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", cid).eq("status", "inquiry"),
+    supabase.from("jobs").select("id").eq("company_id", cid).eq("status", "quote_sent").limit(500),
+    supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", cid).eq("status", "quote_sent").lt("updated_at", `${addDays(today, -7)}T00:00:00Z`),
+    supabase.from("documents").select("id, number, total_due, due_date, clients(name)").eq("company_id", cid)
+      .in("type", ["invoice", "invoice_non_payer", "advance"]).in("status", ["issued", "sent"]),
+    supabase.from("jobs").select("id, title, status, date_from, date_to, clients(name)").eq("company_id", cid)
+      .not("date_from", "is", null).lte("date_from", in14).gte("date_to", today).not("status", "in", "(rejected,paid,invoiced)").order("date_from").limit(20),
+    supabase.from("documents").select("id, number, valid_until, clients(name)").eq("company_id", cid).eq("type", "quote")
+      .eq("status", "sent").gte("valid_until", today).lte("valid_until", in14).limit(20),
+    supabase.from("payments").select("paid_on, amount").eq("company_id", cid).gte("paid_on", `${firstMonth}-01`).lte("paid_on", lastDay(month)),
+    supabase.from("expenses").select("issue_date, total").eq("company_id", cid).gte("issue_date", `${firstMonth}-01`).lte("issue_date", lastDay(month)),
+    supabase.from("stock_items").select("qty, min_qty").eq("company_id", cid).not("min_qty", "is", null),
+    supabase.from("company_professions").select("profession_slug", { count: "exact", head: true }).eq("company_id", cid),
+    loadJobProfits(company, `${month}-01`, lastDay(month)),
+  ]);
 
-  const todayIso = todayInPrague();
-  const [{ data: jobs }, { count: inquiries }, { data: open }] = await Promise.all([
-    supabase
-      .from("jobs")
-      .select("id, number, title, status, date_from, date_to, clients(name)")
-      .eq("company_id", company.id)
-      .lte("date_from", iso(in7))
-      .gte("date_to", iso(today))
-      .not("status", "in", "(rejected,paid)")
-      .order("date_from"),
-    supabase
-      .from("jobs")
-      .select("id", { count: "exact", head: true })
-      .eq("company_id", company.id)
-      .in("status", ["inquiry", "quote_sent"]),
-    supabase
-      .from("documents")
-      .select("total_due, due_date")
-      .eq("company_id", company.id)
-      .in("type", ["invoice", "invoice_non_payer", "advance"])
-      .in("status", ["issued", "sent"]),
-  ]);
-  // Tento měsíc: obrat a zisk z odsouhlasených zakázek (stejné výpočty jako stránka Ziskovost).
-  const month = todayIso.slice(0, 7);
-  const monthEnd = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
-  const thisMonth = totals(await loadJobProfits(company, `${month}-01`, monthEnd));
-  const kc0 = (n: number) => `${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 0 }).format(Math.round(n / 100))} Kč`;
-  const monthName = new Intl.DateTimeFormat("cs-CZ", { month: "long", timeZone: "Europe/Prague" }).format(new Date(`${month}-15T12:00:00Z`));
-  // Co je potřeba udělat: peníze a zákazníci, kteří čekají (počty z vlastních zakázek a faktur).
-  const weekAgo = new Date(today.getTime() - 7 * 86400000).toISOString();
-  const [{ count: doneCount }, { count: inquiryCount }, { count: staleQuotes }, { data: stockMin }] = await Promise.all([
-    supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("status", "done"),
-    supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("status", "inquiry"),
-    supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("status", "quote_sent").lt("updated_at", weekAgo),
-    supabase.from("stock_items").select("qty, min_qty").eq("company_id", company.id).not("min_qty", "is", null),
-  ]);
+  const m = totals(monthJobs);
+  const finishedThisMonth = monthJobs.filter((j) => ["done", "invoiced", "paid"].includes(j.status)).length;
+  const missingActuals = monthJobs.filter((j) => j.scenario === "actual" && j.missingActuals > 0).length;
+
+  type OpenDoc = { id: string; number: string; total_due: string; due_date: string | null; clients: { name: string } | null };
+  const openDocs = (open ?? []) as unknown as OpenDoc[];
+  const unpaid = openDocs.reduce((s, d) => s + toHundredths(d.total_due), 0);
+  const overdueDocs = openDocs.filter((d) => d.due_date && d.due_date < today);
+  const overdue = overdueDocs.reduce((s, d) => s + toHundredths(d.total_due), 0);
   const lowStock = (stockMin ?? []).filter((i) => Number(i.qty) <= Number(i.min_qty)).length;
-  const overdueCount = (open ?? []).filter((d) => d.due_date && d.due_date < todayIso).length;
-  const plural = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n < 5 ? few : many}`;
+
+  // Příjmy (přijaté platby) a výdaje (účtenky a přijaté faktury) po měsících, s DPH.
+  const months = Array.from({ length: 6 }, (_, i) => shiftMonth(firstMonth, i));
+  const cash = months.map((ym) => ({
+    ym,
+    income: (pays ?? []).filter((p) => p.paid_on.startsWith(ym)).reduce((s, p) => s + toHundredths(p.amount), 0),
+    spent: (exps ?? []).filter((e) => e.issue_date.startsWith(ym)).reduce((s, e) => s + toHundredths(e.total), 0),
+  }));
+  const now = cash[cash.length - 1]!;
+  const maxCash = Math.max(1, ...cash.flatMap((c) => [c.income, c.spent]));
+
+  const upcoming: Upcoming[] = [
+    ...((upcomingJobs ?? []) as unknown as { id: string; title: string; status: JobStatus; date_from: string; date_to: string | null; clients: { name: string } | null }[]).map((j) => ({
+      date: j.date_from < today ? today : j.date_from, kind: "job" as const, title: j.title,
+      detail: `${j.clients?.name ?? "Bez zákazníka"} · ${formatDate(j.date_from)}${j.date_to && j.date_to !== j.date_from ? ` – ${formatDate(j.date_to)}` : ""}${j.date_from < today ? " · probíhá" : ""}`,
+      href: `/app/zakazky/${j.id}`,
+    })),
+    ...openDocs.filter((d) => d.due_date && d.due_date >= today && d.due_date <= in14).map((d) => ({
+      date: d.due_date!, kind: "due" as const, title: `Splatnost faktury ${d.number}`,
+      detail: `${d.clients?.name ?? ""} · ${kc0(toHundredths(d.total_due))}`, href: `/app/doklady/${d.id}`,
+    })),
+    ...((expiringQuotes ?? []) as unknown as { id: string; number: string; valid_until: string; clients: { name: string } | null }[]).map((q) => ({
+      date: q.valid_until, kind: "quote" as const, title: `Končí platnost nabídky ${q.number}`,
+      detail: `${q.clients?.name ?? "Bez zákazníka"} · zákazník zatím nerozhodl`, href: `/app/doklady/${q.id}`,
+    })),
+  ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10);
+
   const todos = [
-    overdueCount > 0 && { href: "/app/faktury?f=po-splatnosti", bad: true, text: `${plural(overdueCount, "faktura je", "faktury jsou", "faktur je")} po splatnosti`, action: "Poslat upomínku" },
+    overdueDocs.length > 0 && { href: "/app/faktury?f=po-splatnosti", bad: true, text: `${plural(overdueDocs.length, "faktura je", "faktury jsou", "faktur je")} po splatnosti`, action: "Poslat upomínku" },
     (doneCount ?? 0) > 0 && { href: "/app/zakazky?stav=done", text: `${plural(doneCount ?? 0, "dokončená zakázka čeká", "dokončené zakázky čekají", "dokončených zakázek čeká")} na fakturu`, action: "Vyfakturovat" },
     (inquiryCount ?? 0) > 0 && { href: "/app/zakazky?stav=inquiry", text: `${plural(inquiryCount ?? 0, "poptávka čeká", "poptávky čekají", "poptávek čeká")} na nabídku`, action: "Spočítat a poslat" },
-    lowStock > 0 && { href: "/app/sklad?nizky=1", text: `${plural(lowStock, "položka je", "položky jsou", "položek je")} ve skladu pod minimem`, action: "Doobjednat" },
     (staleQuotes ?? 0) > 0 && { href: "/app/zakazky?stav=quote_sent", text: `${plural(staleQuotes ?? 0, "nabídka je", "nabídky jsou", "nabídek je")} bez odpovědi déle než týden`, action: "Připomenout se" },
+    missingActuals > 0 && { href: "/app/ziskovost", text: `${plural(missingActuals, "dokončená zakázka nemá", "dokončené zakázky nemají", "dokončených zakázek nemá")} zapsanou skutečnost`, action: "Doplnit" },
+    lowStock > 0 && { href: "/app/sklad?nizky=1", text: `${plural(lowStock, "položka je", "položky jsou", "položek je")} ve skladu pod minimem`, action: "Doobjednat" },
   ].filter(Boolean) as { href: string; text: string; action: string; bad?: boolean }[];
-  const { count: professionCount } = await supabase
-    .from("company_professions").select("profession_slug", { count: "exact", head: true }).eq("company_id", company.id);
-  const unpaid = (open ?? []).reduce((sum, d) => sum + toHundredths(d.total_due), 0);
-  const overdue = (open ?? []).filter((d) => d.due_date && d.due_date < todayIso).reduce((sum, d) => sum + toHundredths(d.total_due), 0);
+
+  const diff = m.actualProfit - m.planProfit;
 
   return (
     <div className="space-y-5">
       {firma === "nova" && <DataLayerEvent name="company_registered" />}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[13px] text-muted">{company.name}</p>
-          <h1 className="font-display text-[26px] font-extrabold">Přehled</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/app/zakazky/nova" className="btn-ghost">+ Nová zakázka</Link>
-          <Link href="/app/faktury/rychla" className="btn-primary">+ Vystavit fakturu</Link>
-        </div>
+      <div>
+        <p className="text-[13px] text-muted">{company.name}</p>
+        <h1 className="font-display text-[26px] font-extrabold">Přehled</h1>
       </div>
+
+      <nav aria-label="Rychlé akce">
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {QUICK.map((q, i) => (
+            <li key={q.href}>
+              <Link href={q.href} className={`card flex min-h-[4.5rem] flex-col items-center justify-center gap-1 px-1 py-2.5 text-center text-[13px] font-semibold leading-tight hover:border-accent sm:text-[14px] ${i === 0 ? "border-accent bg-accent-soft" : ""}`}>
+                <Icon name={q.icon} className="size-6 text-accent-ink" />
+                {q.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       {professionCount === 0 && company.role === "owner" && (
         <Link href="/app/nastaveni#profese" className="card flex items-center justify-between gap-3 border-accent/40 bg-accent-soft p-4 hover:border-accent">
@@ -110,64 +164,118 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
         </section>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Zakázky tento týden" value={String(jobs?.length ?? 0)} />
-        <Stat label="Poptávky a nabídky" value={String(inquiries ?? 0)} />
-        <Stat label="Čeká na platbu" value={formatCzk(unpaid)} href="/app/faktury?f=nezaplacene" />
-        <Stat label="Po splatnosti" value={formatCzk(overdue)} href="/app/faktury?f=po-splatnosti" bad={overdue > 0} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Aktivní zakázky" value={String(activeCount ?? 0)} sub="odsouhlasené a probíhající" href="/app/zakazky?stav=approved" />
+        <Stat label="Dokončené tento měsíc" value={String(finishedThisMonth)} sub={(doneCount ?? 0) > 0 ? `${doneCount} čeká na fakturu` : "vše vyfakturováno"} href="/app/zakazky?stav=done" />
+        <Stat label="Čekající nabídky" value={String(quoteJobs?.length ?? 0)} sub={(staleQuotes ?? 0) > 0 ? `${staleQuotes} déle než týden` : "zákazník ještě nerozhodl"} href="/app/zakazky?stav=quote_sent" />
+        <Stat label="Neuhrazené faktury" value={kc0(unpaid)} sub={overdue > 0 ? `po splatnosti ${kc0(overdue)}` : `${plural(openDocs.length, "faktura", "faktury", "faktur")}`} href="/app/faktury?f=nezaplacene" bad={overdue > 0} />
       </div>
 
       <section className="card" aria-labelledby="mesic">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
-          <h2 id="mesic" className="font-display text-[17px] font-bold first-letter:uppercase">{monthName}: kolik vyděláváte</h2>
-          <Link href="/app/ziskovost" className="inline-flex min-h-11 items-center sm:min-h-0 text-[14px] font-semibold text-accent-ink hover:underline">Ziskovost zakázek →</Link>
+          <h2 id="mesic" className="font-display text-[17px] font-bold first-letter:uppercase">{monthLabel(month)}: obrat a zisk</h2>
+          <Link href="/app/ziskovost" className="inline-flex min-h-11 items-center text-[14px] font-semibold text-accent-ink hover:underline sm:min-h-0">Ziskovost zakázek →</Link>
         </div>
-        {thisMonth.count > 0 ? (
-          <dl className="grid grid-cols-3 gap-3 px-4 py-3">
-            <div className="min-w-0"><dt className="text-[13px] text-muted">Obrat</dt><dd className="num truncate font-display text-[18px] font-extrabold sm:text-[22px]">{kc0(thisMonth.net)}</dd></div>
-            <div className="min-w-0"><dt className="text-[13px] text-muted">Zisk</dt><dd className={`num truncate font-display text-[18px] font-extrabold sm:text-[22px] ${thisMonth.profit < 0 ? "text-warn" : "text-ok"}`}>{kc0(thisMonth.profit)}</dd></div>
-            <div className="min-w-0"><dt className="text-[13px] text-muted">Marže</dt><dd className="num truncate font-display text-[18px] font-extrabold sm:text-[22px]">{thisMonth.marginBp === null ? "–" : formatPercent(thisMonth.marginBp)}</dd></div>
-          </dl>
+        {m.count > 0 ? (
+          <>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-3 px-4 py-3 sm:grid-cols-4">
+              <Figure label="Obrat (skutečnost)" value={kc0(m.actualNet)} />
+              <Figure label="Plánovaný zisk" value={kc0(m.planProfit)} tone={m.planProfit < 0 ? "bad" : undefined} />
+              <Figure label="Skutečný zisk" value={kc0(m.actualProfit)} tone={m.actualProfit < 0 ? "bad" : "good"}
+                note={diff === 0 ? "stejně jako plán" : `${diff > 0 ? "+" : "−"}${kc0(Math.abs(diff))} proti plánu`} noteBad={diff < 0} />
+              <Figure label="Marže" value={m.actualNet === 0 ? "–" : formatPercent(Math.round((m.actualProfit * 10_000) / m.actualNet))} />
+            </dl>
+            <p className="border-t border-line px-4 py-2 text-[12px] text-muted">
+              {plural(m.count, "odsouhlasená zakázka", "odsouhlasené zakázky", "odsouhlasených zakázek")} s termínem v tomto měsíci, bez DPH. Skutečnost = zapsaná spotřeba, čas a vícepráce (kde chybí, počítá se plán).
+            </p>
+          </>
         ) : (
-          <p className="px-4 py-3 text-[14px] text-muted">Tento měsíc zatím nemáte odsouhlasenou zakázku. Jakmile ji označíte jako Schváleno, uvidíte tu obrat, zisk a marži.</p>
+          <p className="px-4 py-3 text-[14px] text-muted">Tento měsíc zatím nemáte odsouhlasenou zakázku. Jakmile zákazník nabídku přijme (nebo zakázku označíte jako Schváleno), uvidíte tu obrat a zisk.</p>
         )}
       </section>
 
-      <section className="card">
-        <h2 className="border-b border-line px-4 py-3 font-display text-[17px] font-bold">Tento týden</h2>
-        {jobs && jobs.length > 0 ? (
-          <ul className="divide-y divide-line">
-            {jobs.map((j) => (
-              <li key={j.id}>
-                <Link href={`/app/zakazky/${j.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-paper">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold">{j.title}</p>
-                    <p className="text-[13px] text-muted">
-                      {(j.clients as unknown as { name: string } | null)?.name ?? "Bez zákazníka"} · {formatDate(j.date_from)} – {formatDate(j.date_to)}
-                    </p>
-                  </div>
-                  <StatusBadge status={j.status as JobStatus} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="px-4 py-8 text-center">
-            <p className="text-muted">Na tento týden nemáte naplánovanou žádnou zakázku.</p>
-            <Link href="/app/zakazky/nova" className="btn-ghost mt-3">Založit první zakázku</Link>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
+        <section className="card" aria-labelledby="penize">
+          <div className="border-b border-line px-4 py-3">
+            <h2 id="penize" className="font-display text-[17px] font-bold">Příjmy a výdaje</h2>
+            <p className="text-[12px] text-muted">Přijaté platby faktur proti výdajům a účtenkám, s DPH.</p>
           </div>
-        )}
-      </section>
+          <dl className="grid grid-cols-3 gap-3 px-4 py-3">
+            <Figure label={`Příjmy ${monthLabel(month, { month: "short" })}`} value={kc0(now.income)} tone="good" />
+            <Figure label="Výdaje" value={kc0(now.spent)} />
+            <Figure label="Rozdíl" value={kc0(now.income - now.spent)} tone={now.income - now.spent < 0 ? "bad" : undefined} />
+          </dl>
+          <div className="px-4 pb-4">
+            <ul className="flex h-28 items-end gap-2" aria-label="Příjmy a výdaje za posledních 6 měsíců">
+              {cash.map((c) => (
+                <li key={c.ym} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${monthLabel(c.ym)}: příjmy ${kc0(c.income)}, výdaje ${kc0(c.spent)}`}>
+                  <div className="flex w-full flex-1 items-end justify-center gap-0.5">
+                    <span className="w-1/2 max-w-4 rounded-t bg-ok" style={{ height: `${Math.max(c.income ? 3 : 0, (c.income / maxCash) * 100)}%` }} />
+                    <span className="w-1/2 max-w-4 rounded-t bg-accent" style={{ height: `${Math.max(c.spent ? 3 : 0, (c.spent / maxCash) * 100)}%` }} />
+                  </div>
+                  <span className="text-[11px] text-muted">{monthLabel(c.ym, { month: "short" })}</span>
+                  <span className="sr-only">příjmy {kc0(c.income)}, výdaje {kc0(c.spent)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 flex gap-4 text-[12px] text-muted" aria-hidden="true">
+              <span><span className="mr-1 inline-block size-2.5 rounded-sm bg-ok align-middle" />příjmy</span>
+              <span><span className="mr-1 inline-block size-2.5 rounded-sm bg-accent align-middle" />výdaje</span>
+              <Link href="/app/vydaje/novy" className="ml-auto font-semibold text-accent-ink hover:underline">+ Výdaj nebo účtenka</Link>
+            </p>
+          </div>
+        </section>
+
+        <section className="card" aria-labelledby="terminy">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
+            <h2 id="terminy" className="font-display text-[17px] font-bold">Nadcházející termíny</h2>
+            <Link href="/app/kalendar" className="inline-flex min-h-11 items-center text-[14px] font-semibold text-accent-ink hover:underline sm:min-h-0">Kalendář →</Link>
+          </div>
+          {upcoming.length > 0 ? (
+            <ul className="divide-y divide-line">
+              {upcoming.map((u, i) => (
+                <li key={`${u.kind}-${u.href}-${i}`}>
+                  <Link href={u.href} className="flex items-start gap-3 px-4 py-2.5 hover:bg-paper">
+                    <span className={`mt-0.5 w-14 shrink-0 text-center text-[12px] font-bold leading-tight ${u.date === today ? "text-accent-ink" : "text-muted"}`}>
+                      {u.date === today ? "dnes" : u.date === addDays(today, 1) ? "zítra" : formatDate(u.date).replace(/\s?\d{4}$/, "")}
+                    </span>
+                    <Icon name={u.kind === "due" ? "wallet" : u.kind === "quote" ? "send" : "briefcase"} className="mt-0.5 size-4 shrink-0 text-muted" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{u.title}</span>
+                      <span className="block truncate text-[13px] text-muted">{u.detail}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="px-4 py-8 text-center">
+              <p className="text-muted">Na příštích 14 dní nemáte žádnou zakázku ani splatnost.</p>
+              <Link href="/app/zakazky/nova" className="btn-ghost mt-3">Naplánovat zakázku</Link>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
 
-function Stat({ label, value, href, bad }: { label: string; value: string; href?: string; bad?: boolean }) {
-  const body = (
-    <>
+function Stat({ label, value, sub, href, bad }: { label: string; value: string; sub?: string; href: string; bad?: boolean }) {
+  return (
+    <Link href={href} className="card block min-w-0 px-4 py-3 hover:border-ink/30">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className={`num font-display text-[22px] font-extrabold sm:text-[26px] ${bad ? "text-warn" : ""}`}>{value}</p>
-    </>
+      <p className={`num font-display text-[19px] font-extrabold leading-tight min-[390px]:text-[22px] sm:text-[26px] ${bad ? "text-warn" : ""}`}>{value}</p>
+      {sub && <p className={`text-[12px] leading-snug ${bad ? "font-semibold text-warn" : "text-muted"}`}>{sub}</p>}
+    </Link>
   );
-  return href ? <Link href={href} className="card block px-4 py-3 hover:border-ink/30">{body}</Link> : <div className="card px-4 py-3">{body}</div>;
+}
+
+function Figure({ label, value, tone, note, noteBad }: { label: string; value: string; tone?: "good" | "bad"; note?: string; noteBad?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[13px] text-muted">{label}</dt>
+      <dd className={`num truncate font-display text-[18px] font-extrabold sm:text-[22px] ${tone === "bad" ? "text-warn" : tone === "good" ? "text-ok" : ""}`}>{value}</dd>
+      {note && <dd className={`text-[12px] ${noteBad ? "text-warn" : "text-muted"}`}>{note}</dd>}
+    </div>
+  );
 }

@@ -45,11 +45,21 @@ async function draftFromOffer(company: ActiveCompany, offerId: string): Promise<
 export default async function NewJobPage({ searchParams }: PageProps<"/app/zakazky/nova">) {
   const company = await requireStaff();
   const { clients, employees, catalog, assets } = await loadOptions(company.id);
-  const offer = (await searchParams).nabidka;
+  const sp = await searchParams;
+  const offer = sp.nabidka;
+  // Rychlé akce z přehledu: kalkulace i cenová nabídka vznikají ze zakázky – jen jiný nadpis a nápověda.
+  const goal = sp.cil === "kalkulace" ? "kalkulace" : sp.cil === "nabidka" ? "nabidka" : null;
   const fromOffer = typeof offer === "string" ? await draftFromOffer(company, offer) : null;
   return (
     <>
-      <h1 className="mb-4 font-display text-[26px] font-extrabold">Nová zakázka</h1>
+      <h1 className="mb-4 font-display text-[26px] font-extrabold">{goal === "kalkulace" ? "Nová kalkulace" : goal === "nabidka" ? "Nová cenová nabídka" : "Nová zakázka"}</h1>
+      {goal && !offer && (
+        <p className="mb-4 rounded-xl bg-accent-soft px-4 py-3 text-[14px]" role="note">
+          {goal === "kalkulace"
+            ? "Spočítejte práci, materiál, lidi a výdaje – souhrn hned ukazuje cenu, náklady, výdělek a marži. Kalkulace se uloží jako zakázka ve stavu Poptávka."
+            : "Vyplňte zákazníka, práci a materiál a klepněte na „Vystavit nabídku“. Nabídka vznikne z této zakázky a pak ji zákazníkovi pošlete e-mailem nebo odkazem ke schválení."}
+        </p>
+      )}
       {fromOffer && (
         <p className="mb-4 rounded-xl bg-ok-soft px-4 py-3 text-[14px] text-ok" role="status">
           Předvyplněno z vybrané nabídky: zákazník, místo, termín a cena. Doplňte materiál a lidi – uvidíte náklady a zisk.

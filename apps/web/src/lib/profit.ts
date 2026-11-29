@@ -18,9 +18,14 @@ export interface JobProfit {
   date: string; month: string; scenario: Scenario;
   net: number; materials: number; labor: number; expenses: number; costs: number;
   profit: number; marginBp: number | null; lowMargin: boolean; missingActuals: number;
+  /** původní kalkulace a skutečnost (zapsaná množství + vícepráce; kde skutečnost chybí, plán) */
+  planNet: number; planProfit: number; actualNet: number; actualProfit: number;
 }
 
-export interface ProfitTotals { count: number; net: number; materials: number; labor: number; expenses: number; costs: number; profit: number; marginBp: number | null }
+export interface ProfitTotals {
+  count: number; net: number; materials: number; labor: number; expenses: number; costs: number; profit: number; marginBp: number | null;
+  planNet: number; planProfit: number; actualNet: number; actualProfit: number;
+}
 
 const h = toHundredths;
 
@@ -61,12 +66,14 @@ export async function loadJobProfits(company: ActiveCompany, from: string, to: s
       vatMode: j.vat_mode, vatRate: j.vat_rate, minMarginBp,
     };
     const scenario: Scenario = ACTUAL.includes(j.status) ? "actual" : "plan";
-    let s;
-    try { s = summarizeJob(job, scenario); } catch { continue; } // např. sleva vyšší než cena – zakázka se v přehledu vynechá
+    let s, plan, actual;
+    try { s = summarizeJob(job, scenario); plan = summarizeJob(job, "plan"); actual = summarizeJob(job, "actual"); }
+    catch { continue; } // např. sleva vyšší než cena – zakázka se v přehledu vynechá
     out.push({
       id: j.id, number: j.number, title: j.title, client: j.clients?.name ?? null, status: j.status, date, month: date.slice(0, 7), scenario,
       net: s.revenue.net, materials: s.costs.materials, labor: s.costs.labor, expenses: s.costs.expenses, costs: s.costs.total,
       profit: s.profit, marginBp: s.marginBp, lowMargin: s.lowMargin, missingActuals: s.missingActuals,
+      planNet: plan.revenue.net, planProfit: plan.profit, actualNet: actual.revenue.net, actualProfit: actual.profit,
     });
   }
   return out;
@@ -74,7 +81,8 @@ export async function loadJobProfits(company: ActiveCompany, from: string, to: s
 
 export function totals(list: JobProfit[]): ProfitTotals {
   const t = list.reduce((a, j) => ({ count: a.count + 1, net: a.net + j.net, materials: a.materials + j.materials, labor: a.labor + j.labor,
-    expenses: a.expenses + j.expenses, costs: a.costs + j.costs, profit: a.profit + j.profit }),
-    { count: 0, net: 0, materials: 0, labor: 0, expenses: 0, costs: 0, profit: 0 });
+    expenses: a.expenses + j.expenses, costs: a.costs + j.costs, profit: a.profit + j.profit,
+    planNet: a.planNet + j.planNet, planProfit: a.planProfit + j.planProfit, actualNet: a.actualNet + j.actualNet, actualProfit: a.actualProfit + j.actualProfit }),
+    { count: 0, net: 0, materials: 0, labor: 0, expenses: 0, costs: 0, profit: 0, planNet: 0, planProfit: 0, actualNet: 0, actualProfit: 0 });
   return { ...t, marginBp: t.net === 0 ? null : Math.round((t.profit * 10_000) / t.net) };
 }

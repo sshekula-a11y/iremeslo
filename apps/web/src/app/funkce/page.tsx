@@ -45,7 +45,7 @@ const GROUPS: { id: string; title: string; items: { t: string; d: string; plan?:
     { t: "Převzetí z jiného programu", d: "Faktury z PDF nebo ISDOC a kontakty z Excelu či vCard." },
   ] },
   { id: "penize", title: "Peníze, daně a přehled", items: [
-    { t: "Přehled podnikání", d: "Obrat, zisk a marže tohoto měsíce, co čeká na platbu a co je po splatnosti." },
+    { t: "Přehled podnikání", d: "Rychlé akce, aktivní a dokončené zakázky, čekající nabídky, neuhrazené faktury, plánovaný a skutečný zisk měsíce, příjmy a výdaje a nadcházející termíny." },
     { t: "Ziskovost zakázek", d: "Zisk a marže každé zakázky i celých měsíců, nejlepší a nejslabší zakázky.", plan: "Tarif Profi a Firma" },
     { t: "Výdaje a účtenky", d: "Účtenky z fotky nebo PDF – přečteme dodavatele, částky a DPH. S AI i bez ní.", plan: "Počet čtení AI podle tarifu" },
     { t: "Daňový přehled", d: "Příjmy a výdaje za rok, hlídání obratu pro DPH a termíny, podklady pro účetní." },
