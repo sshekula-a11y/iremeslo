@@ -18,8 +18,8 @@ import { PLANS, kc, withVat } from "@/lib/pricing";
 
 
 export const metadata: Metadata = {
-  title: { absolute: "iRemeslo – platforma pro řemeslníky, firmy a správu bytových domů" },
-  description: "Zakázky, kalkulace, nabídky se schválením zákazníkem, faktury a ziskovost pro řemeslníky a firmy. Poptávky zdarma. iRemeslo SVJ připravujeme. 30 dní zdarma.",
+  title: { absolute: "iRemeslo – poptávky řemeslných prací zdarma a program pro řemeslníky" },
+  description: "Sháníte řemeslníka? Zadejte poptávku zdarma a bez registrace, ozvou se ověření řemeslníci z vašeho kraje. Pro řemeslníky a firmy: zakázky, nabídky, faktury – 30 dní zdarma.",
   alternates: { canonical: "/" },
 };
 
@@ -71,40 +71,84 @@ export default async function Home() {
       <SiteHeader />
 
       <header className="bg-ink text-white">
-        <div className="mx-auto max-w-6xl px-5 pb-10 pt-8 sm:pb-14 sm:pt-12">
-          <p className="text-[13px] font-bold uppercase tracking-wider text-accent">Jedna platforma. Tři řešení.</p>
-          <h1 className="mt-2 max-w-4xl font-display text-[30px] font-extrabold leading-[1.1] tracking-tight min-[390px]:text-[33px] sm:text-[46px] lg:text-[52px]">
-            iRemeslo – Digitální platforma pro <span className="text-accent">řemeslníky, firmy a správu bytových domů</span>
+        <div className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:pb-24 sm:pt-12">
+          <p className="text-[13px] font-bold uppercase tracking-wider text-accent">Poptávky řemeslných prací zdarma</p>
+          <h1 className="mt-2 max-w-4xl font-display text-[32px] font-extrabold leading-[1.08] tracking-tight min-[390px]:text-[36px] sm:text-[50px] lg:text-[58px]">
+            Sháníte řemeslníka? <span className="text-accent">Zadejte poptávku zdarma.</span>
           </h1>
           <p className="mt-4 max-w-3xl text-[16px] leading-relaxed text-white/80 sm:text-[19px]">
-            Vše důležité pro vaše podnikání, zakázky a správu nemovitostí na jednom místě. Vyberte si řešení, které odpovídá tomu, co potřebujete.
+            Popište, co potřebujete, a řemeslníci z vašeho oboru a kraje se vám ozvou sami. Bez registrace – zadání trvá pár minut.
           </p>
-
-          <div className="mt-7 sm:mt-9">
-            <ProductCards />
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link href="/poptavky/nova" className="btn-primary min-h-14 px-7 text-[18px]">Zadat poptávku zdarma</Link>
+            <Link href="/poptavky" className="btn min-h-14 border border-white/30 px-6 text-[17px] text-white hover:bg-white/10">Prohlédnout poptávky{total > 0 ? ` (${total})` : ""}</Link>
           </div>
-
-          <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-4" aria-labelledby="hledam">
-            <p className="text-[16px]">
-              <strong id="hledam" className="font-display text-[18px]">Hledáte řemeslníka?</strong>{" "}
-              <span className="text-white/80">Zadejte poptávku zdarma a bez registrace – řemeslníci se vám ozvou sami.</span>
-            </p>
-            <Link href="/poptavky/nova" className="btn-primary">Zadat poptávku zdarma</Link>
-          </section>
-
-          <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[14px] text-white/70" aria-label="Proč iRemeslo.cz">
-            <li><span className="text-accent" aria-hidden="true">✓ </span>30 dní zdarma, bez platební karty</li>
-            <li><span className="text-accent" aria-hidden="true">✓ </span>Data v EU, každá firma zvlášť</li>
-            <li><span className="text-accent" aria-hidden="true">✓ </span>Česká firma a podpora</li>
+          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-1.5 text-[14px] text-white/70" aria-label="Proč zadat poptávku na iRemeslo.cz">
+            <li><span className="text-accent" aria-hidden="true">✓ </span>Zdarma a bez registrace</li>
+            <li><span className="text-accent" aria-hidden="true">✓ </span>Kontakt uvidí jen firmy s IČO ověřeným v ARES</li>
+            <li><span className="text-accent" aria-hidden="true">✓ </span>Nabídky porovnáte na jednom místě</li>
           </ul>
         </div>
       </header>
 
       <div className="mx-auto max-w-6xl px-5">
+        <section className="relative -mt-12 sm:-mt-14" aria-labelledby="poptavky">
+          <div className="card overflow-hidden shadow-[0_20px_50px_rgba(5,38,76,0.18)]">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 pb-3 pt-5 sm:px-5">
+              <div>
+                <h2 id="poptavky" className="font-display text-[22px] font-extrabold">Nejnovější poptávky</h2>
+                <p className="text-[14px] text-muted">Zakázky od zákazníků pro řemeslníky a firmy z daného oboru.</p>
+              </div>
+              {total > 0 && <Link href="/poptavky" className="text-[14px] font-semibold text-accent-ink hover:underline">Všechny poptávky ({total}) →</Link>}
+            </div>
+            {latest.length > 0 && (
+              <ul className="divide-y divide-line">
+                {latest.map((q) => <InquiryRow key={q.id} q={q} />)}
+              </ul>
+            )}
+            {latest.length === 0 && demo.length === 0 && (
+              <div className="px-5 py-6 text-center">
+                <p className="text-muted">Zatím tu není žádná skutečná poptávka. Buďte první – zadání trvá pár minut.</p>
+                <Link href="/poptavky/nova" className="btn-ghost mt-3">Zadat první poptávku</Link>
+              </div>
+            )}
+            {demo.length > 0 && (
+              <>
+                <p className="border-y border-line bg-paper px-4 py-2 text-[13px] text-muted sm:px-5">
+                  <strong className="text-ink">Ukázky</strong> – takto budou poptávky vypadat. Nejde o skutečné zakázky.
+                </p>
+                <ul className="divide-y divide-line">
+                  {demo.map((q) => <InquiryRow key={q.id} q={q} />)}
+                </ul>
+              </>
+            )}
+          </div>
+        </section>
+
+        <section className="pt-14" aria-labelledby="jak">
+          <h2 id="jak" className="font-display text-[26px] font-extrabold sm:text-[30px]">Jak funguje poptávka</h2>
+          <Steps label="Zákazník nebo SVJ" steps={CUSTOMER_STEPS} />
+          <Steps label="Řemeslník nebo firma" steps={TRADESMAN_STEPS} />
+        </section>
+
+        <section className="pt-14" aria-labelledby="pro-koho">
+          <p className="text-[13px] font-bold uppercase tracking-wider text-accent-ink">Jedna platforma. Tři řešení.</p>
+          <h2 id="pro-koho" className="mt-1 font-display text-[26px] font-extrabold leading-tight sm:text-[32px]">Pro koho je iRemeslo</h2>
+          <p className="mb-6 mt-2 max-w-3xl text-[16px] leading-relaxed text-muted">
+            Digitální platforma pro řemeslníky, firmy a správu bytových domů. Vyberte si řešení, které odpovídá tomu, co potřebujete.
+          </p>
+          <ProductCards headingLevel={3} />
+          <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[14px] text-muted" aria-label="Proč iRemeslo.cz">
+            <li><span className="text-ok" aria-hidden="true">✓ </span>30 dní zdarma, bez platební karty</li>
+            <li><span className="text-ok" aria-hidden="true">✓ </span>Data v EU, každá firma zvlášť</li>
+            <li><span className="text-ok" aria-hidden="true">✓ </span>Česká firma a podpora</li>
+          </ul>
+        </section>
+
         <section className="pt-14" aria-labelledby="platforma">
           <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr] lg:items-center">
             <div>
-              <h2 id="platforma" className="font-display text-[26px] font-extrabold leading-tight sm:text-[32px]">Jedna platforma. Tři řešení. Více přehledu a kontroly.</h2>
+              <h2 id="platforma" className="font-display text-[26px] font-extrabold leading-tight sm:text-[32px]">Řešení, která do sebe zapadají</h2>
               <p className="mt-3 text-[16px] leading-relaxed text-muted">
                 iRemeslo propojuje řemeslníky, firmy a správce bytových domů. Každý má vlastní prostředí přizpůsobené své práci –
                 a všechna tři do sebe zapadají: poptávka na opravu se dostane k řemeslníkům z oboru, ti pošlou nabídku
@@ -181,45 +225,6 @@ export default async function Home() {
           <p className="mt-3 text-[14px] text-muted">
             Zákazníci a SVJ zadávají poptávky vždy zdarma. <Link href="/cenik" className="font-semibold text-accent-ink underline">Celý ceník a srovnání tarifů →</Link>
           </p>
-        </section>
-
-        <section className="pt-14" aria-labelledby="poptavky">
-          <div className="card overflow-hidden">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 pb-3 pt-5 sm:px-5">
-              <div>
-                <h2 id="poptavky" className="font-display text-[22px] font-extrabold">Nejnovější poptávky</h2>
-                <p className="text-[14px] text-muted">Zakázky od zákazníků pro řemeslníky a firmy z daného oboru.</p>
-              </div>
-              {total > 0 && <Link href="/poptavky" className="text-[14px] font-semibold text-accent-ink hover:underline">Všechny poptávky ({total}) →</Link>}
-            </div>
-            {latest.length > 0 && (
-              <ul className="divide-y divide-line">
-                {latest.map((q) => <InquiryRow key={q.id} q={q} />)}
-              </ul>
-            )}
-            {latest.length === 0 && demo.length === 0 && (
-              <div className="px-5 py-6 text-center">
-                <p className="text-muted">Zatím tu není žádná skutečná poptávka. Buďte první – zadání trvá pár minut.</p>
-                <Link href="/poptavky/nova" className="btn-ghost mt-3">Zadat první poptávku</Link>
-              </div>
-            )}
-            {demo.length > 0 && (
-              <>
-                <p className="border-y border-line bg-paper px-4 py-2 text-[13px] text-muted sm:px-5">
-                  <strong className="text-ink">Ukázky</strong> – takto budou poptávky vypadat. Nejde o skutečné zakázky.
-                </p>
-                <ul className="divide-y divide-line">
-                  {demo.map((q) => <InquiryRow key={q.id} q={q} />)}
-                </ul>
-              </>
-            )}
-          </div>
-        </section>
-
-        <section className="pt-14" aria-labelledby="jak">
-          <h2 id="jak" className="font-display text-[26px] font-extrabold sm:text-[30px]">Jak funguje poptávka</h2>
-          <Steps label="Zákazník nebo SVJ" steps={CUSTOMER_STEPS} />
-          <Steps label="Řemeslník nebo firma" steps={TRADESMAN_STEPS} />
         </section>
 
         <section className="pt-14" aria-labelledby="bezpecnost">
