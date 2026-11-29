@@ -5,7 +5,7 @@ import { mulDivRound, type Money } from "./money.ts";
  * Všechny částky v haléřích (celá čísla), životnost a roční využití v celých jednotkách.
  *
  *   odpis za jednotku   = (pořizovací cena − zůstatková hodnota) ÷ životnost
- *   provoz za jednotku  = palivo / spotřební materiál na jednotku (zadává se přímo)
+ *   provoz za jednotku  = palivo / spotřební materiál na jednotku; u aut z ceny paliva a spotřeby (fuelCostPerKm)
  *   roční náklady       = pojištění, STK, servis za rok ÷ využití za rok
  *   sazba               = odpis + provoz + roční náklady na jednotku
  */
@@ -46,6 +46,15 @@ export function assetRate(a: AssetInput): AssetRate {
     depreciation, running, fixed, total: depreciation + running + fixed,
     years: perYear ? Math.round((a.lifetimeUnits / perYear) * 10) / 10 : null,
   };
+}
+
+/**
+ * Palivo na 1 km z ceny za litr a spotřeby na 100 km: 38,90 Kč/l × 9,5 l/100 km = 3,70 Kč/km.
+ * Cena v haléřích, spotřeba v setinách litru (9,5 l = 950); výsledek zaokrouhlený na haléře.
+ */
+export function fuelCostPerKm(pricePerLiter: Money, litersPer100kmHundredths: number): Money {
+  if (pricePerLiter < 0 || litersPer100kmHundredths < 0) throw new RangeError("cena paliva ani spotřeba nesmí být záporné");
+  return mulDivRound(pricePerLiter, litersPer100kmHundredths, 10_000);
 }
 
 /** Náklad za použití: sazba × množství (množství v setinách jako jinde v kalkulaci). */

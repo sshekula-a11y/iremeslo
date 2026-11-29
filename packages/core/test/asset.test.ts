@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assetRate, assetUsageCost } from "../src/index.ts";
+import { assetRate, assetUsageCost, fuelCostPerKm } from "../src/index.ts";
 
 test("dodávka: cena za 1 km", () => {
   // 900 000 Kč, po 250 000 km prodám za 200 000 Kč, nafta 3,50 Kč/km, pojištění+servis 36 000 Kč/rok při 40 000 km/rok
@@ -26,4 +26,15 @@ test("zaokrouhlení na haléře a nesmyslné vstupy", () => {
   assert.equal(assetRate({ purchasePrice: 100_000, residualValue: 0, lifetimeUnits: 3, unit: "den" }).depreciation, 33_333);
   assert.throws(() => assetRate({ purchasePrice: 100, residualValue: 0, lifetimeUnits: 0, unit: "km" }));
   assert.throws(() => assetRate({ purchasePrice: 100, residualValue: 200, lifetimeUnits: 10, unit: "km" }));
+});
+
+test("palivo na 1 km z ceny za litr a spotřeby", () => {
+  assert.equal(fuelCostPerKm(3_890, 950), 370);   // 38,90 Kč/l × 9,5 l/100 km = 3,6955 → 3,70 Kč/km
+  assert.equal(fuelCostPerKm(3_650, 700), 256);   // 36,50 × 7 l = 2,555 → 2,56 Kč/km
+  assert.equal(fuelCostPerKm(0, 950), 0);
+  assert.throws(() => fuelCostPerKm(-1, 950));
+  // dodávka: odpis 2,80 + palivo 3,70 + roční náklady 0,90 = 7,40 Kč/km
+  const r = assetRate({ purchasePrice: 90_000_000, residualValue: 20_000_000, lifetimeUnits: 250_000, unit: "km",
+    runningCostPerUnit: fuelCostPerKm(3_890, 950), annualCosts: 3_600_000, unitsPerYear: 40_000 });
+  assert.equal(r.total, 740);
 });

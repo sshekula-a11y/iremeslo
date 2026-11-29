@@ -6,6 +6,8 @@ export interface AssetRow {
   id: string; name: string; kind: "vehicle" | "machine" | "tool"; unit: AssetUnit;
   purchase_price: string; residual_value: string; lifetime_units: number; running_cost: string;
   annual_costs: string; units_per_year: number | null; purchased_on: string | null; note: string | null; active: boolean;
+  /** jen u aut: cena paliva Kč/l a spotřeba l/100 km, z nich running_cost */
+  fuel_price?: string | null; fuel_consumption?: string | null;
 }
 
 export const ASSET_KIND = { vehicle: "Auto / dodávka", machine: "Stroj", tool: "Nářadí" } as const;

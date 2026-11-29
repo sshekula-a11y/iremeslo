@@ -1,13 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { assetRate, formatCzk, type AssetUnit } from "@iremeslo/core";
+import { assetRate, formatCzk, fuelCostPerKm, type AssetUnit } from "@iremeslo/core";
 import { parseInput } from "@/lib/money";
 import type { AssetRow } from "@/lib/assets";
 import { deleteAsset, saveAsset, type AssetState } from "./actions";
 
 const UNIT_HELP: Record<AssetUnit, { life: string; year: string; run: string; per: string }> = {
-  km: { life: "Životnost (km)", year: "Najetých km za rok", run: "Palivo a provoz na 1 km (Kč)", per: "km" },
+  km: { life: "Životnost (km)", year: "Najetých km za rok", run: "Palivo na 1 km (Kč)", per: "km" },
   hod: { life: "Životnost (hodin práce)", year: "Hodin práce za rok", run: "Provoz na 1 hodinu (Kč) – palivo, filtry, trysky", per: "hod" },
   den: { life: "Životnost (pracovních dnů)", year: "Pracovních dnů za rok", run: "Provoz na 1 den (Kč)", per: "den" },
 };
@@ -19,6 +19,9 @@ export function AssetForm({ asset }: { asset?: AssetRow }) {
     unit: (asset?.unit ?? "km") as AssetUnit, purchase: show(asset?.purchase_price), residual: show(asset?.residual_value),
     life: asset ? String(asset.lifetime_units) : "", running: show(asset?.running_cost), annual: show(asset?.annual_costs),
     perYear: asset?.units_per_year ? String(asset.units_per_year) : "",
+    fuelPrice: show(asset?.fuel_price), fuelUse: show(asset?.fuel_consumption),
+    // Textová pole jsou řízená stavem: React po odeslání formulář vyprázdní a po chybě by se ztratil název i poznámka.
+    name: asset?.name ?? "", kind: asset?.kind ?? "vehicle", date: asset?.purchased_on ?? "", note: asset?.note ?? "",
   };
   const [v, setV] = useState(initial);
   // Po přidání nového stroje formulář vyprázdníme (jinak by další stroj zdědil hodnoty předchozího).
@@ -31,16 +34,21 @@ export function AssetForm({ asset }: { asset?: AssetRow }) {
   const id = asset?.id ?? "new";
   let preview: { text: string; bad?: boolean } | null = null;
   const life = Number(v.life.replace(/\s/g, ""));
+  // Auto: palivo na 1 km z ceny za litr a spotřeby. Bez nich zůstane dřív ručně zadaná částka (starší záznamy).
+  const fuelPrice = parseInput(v.fuelPrice), fuelUse = parseInput(v.fuelUse);
+  const fuelKm = v.unit === "km" && fuelPrice > 0 && fuelUse > 0 ? fuelCostPerKm(fuelPrice, fuelUse) : null;
+  const running = v.unit === "km" ? (fuelKm ?? (fuelPrice > 0 || fuelUse > 0 ? 0 : parseInput(v.running))) : parseInput(v.running);
   if (v.purchase && Number.isInteger(life) && life > 0) {
     try {
       const r = assetRate({ purchasePrice: parseInput(v.purchase), residualValue: parseInput(v.residual), lifetimeUnits: life, unit: v.unit,
-        runningCostPerUnit: parseInput(v.running), annualCosts: parseInput(v.annual), unitsPerYear: Number(v.perYear.replace(/\s/g, "")) || undefined });
-      preview = { text: `${formatCzk(r.total)} za ${h.per} (odpis ${formatCzk(r.depreciation)} + provoz ${formatCzk(r.running)} + roční náklady ${formatCzk(r.fixed)})` };
+        runningCostPerUnit: running, annualCosts: parseInput(v.annual), unitsPerYear: Number(v.perYear.replace(/\s/g, "")) || undefined });
+      preview = { text: `${formatCzk(r.total)} za ${h.per} (odpis ${formatCzk(r.depreciation)} + ${v.unit === "km" ? "palivo" : "provoz"} ${formatCzk(r.running)} + roční náklady ${formatCzk(r.fixed)})` };
     } catch (e) { preview = { text: e instanceof Error ? e.message : "Zkontrolujte údaje.", bad: true }; }
   }
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
+  // Pole ve dvojici zarovnaná dolů: když se na úzkém displeji zalomí popisek, políčka zůstanou v jedné řadě.
   const field = (k: keyof typeof v, label: string, ph?: string, name?: string) => (
-    <div>
+    <div className="flex flex-col justify-end">
       <label className="label" htmlFor={`${id}-${k}`}>{label}</label>
       <input className="field num" id={`${id}-${k}`} name={name ?? k} inputMode="decimal" value={v[k]} onChange={set(k)} placeholder={ph} />
     </div>
@@ -51,12 +59,12 @@ export function AssetForm({ asset }: { asset?: AssetRow }) {
       {asset && <input type="hidden" name="id" value={asset.id} />}
       <div>
         <label className="label" htmlFor={`${id}-name`}>Název</label>
-        <input className="field" id={`${id}-name`} name="name" required maxLength={120} defaultValue={asset?.name} placeholder="např. Dodávka Ford Transit, Airless Graco" />
+        <input className="field" id={`${id}-name`} name="name" required maxLength={120} value={v.name} onChange={set("name")} placeholder="např. Dodávka Ford Transit, Airless Graco" />
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="label" htmlFor={`${id}-kind`}>Druh</label>
-          <select className="field" id={`${id}-kind`} name="kind" defaultValue={asset?.kind ?? "vehicle"}>
+          <select className="field" id={`${id}-kind`} name="kind" value={v.kind} onChange={set("kind")}>
             <option value="vehicle">Auto / dodávka</option><option value="machine">Stroj</option><option value="tool">Nářadí</option>
           </select>
         </div>
@@ -69,18 +77,29 @@ export function AssetForm({ asset }: { asset?: AssetRow }) {
         {field("purchase", "Pořizovací cena (Kč)", "900000", "purchase_price")}
         {field("residual", "Prodám na konci za (Kč)", "0", "residual_value")}
         {field("life", h.life, v.unit === "km" ? "250000" : v.unit === "hod" ? "1500" : "1000", "lifetime_units")}
-        {field("running", h.run, "0", "running_cost")}
-        {field("annual", "Roční náklady (Kč) – pojištění, STK, servis", "0", "annual_costs")}
         {field("perYear", h.year, v.unit === "km" ? "40000" : "400", "units_per_year")}
+        {v.unit === "km" ? (
+          <>
+            {field("fuelPrice", "Cena paliva (Kč/l)", "38,90", "fuel_price")}
+            {field("fuelUse", "Spotřeba (l na 100 km)", "9,5", "fuel_consumption")}
+            <input type="hidden" name="running_cost" value={v.running} />
+            <p className="col-span-2 -mt-1 text-[13px] text-muted" role="status">
+              {fuelKm !== null ? <>Palivo na 1 km: <strong className="num text-ink">{formatCzk(fuelKm)}</strong> ({v.fuelPrice} Kč × {v.fuelUse} l ÷ 100 km)</>
+                : !v.fuelPrice && !v.fuelUse && parseInput(v.running) > 0 ? <>Dosud zadáno palivo {formatCzk(parseInput(v.running))} na 1 km. Vyplňte cenu paliva a spotřebu a spočítáme ho přesně.</>
+                : "Z ceny paliva a spotřeby spočítáme cenu paliva na 1 km."}
+            </p>
+          </>
+        ) : field("running", h.run, "0", "running_cost")}
+        <div className={v.unit === "km" ? "col-span-2" : undefined}>{field("annual", "Roční náklady (Kč) – pojištění, STK, servis", "0", "annual_costs")}</div>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="label" htmlFor={`${id}-date`}>Koupeno</label>
-          <input className="field" id={`${id}-date`} name="purchased_on" type="date" defaultValue={asset?.purchased_on ?? ""} />
+          <input className="field" id={`${id}-date`} name="purchased_on" type="date" value={v.date} onChange={set("date")} />
         </div>
         <div>
           <label className="label" htmlFor={`${id}-note`}>Poznámka</label>
-          <input className="field" id={`${id}-note`} name="note" maxLength={500} defaultValue={asset?.note ?? ""} />
+          <input className="field" id={`${id}-note`} name="note" maxLength={500} value={v.note} onChange={set("note")} />
         </div>
       </div>
       {preview && <p className={`rounded-xl px-3 py-2.5 text-[14px] ${preview.bad ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok"}`} role="status">{preview.text}</p>}

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
+import { fuelCostPerKm } from "@iremeslo/core";
 import { fromHundredths, parseInput } from "@/lib/money";
 
 export type AssetState = { ok?: boolean; error?: string; message?: string };
@@ -23,9 +24,20 @@ function fields(f: FormData): { error: string } | { row: Record<string, unknown>
   if (purchase <= 0) return { error: "Zadejte pořizovací cenu." };
   if (residual > purchase) return { error: "Prodejní cena na konci nemůže být vyšší než pořizovací." };
   const date = t(f, "purchased_on", 10);
+  // Auto (za km): palivo na 1 km se počítá z ceny za litr a spotřeby na 100 km.
+  let running = money(f, "running_cost"), fuelPrice: string | null = null, fuelUse: string | null = null;
+  if (unit === "km") {
+    const price = parseInput(t(f, "fuel_price", 12)), use = parseInput(t(f, "fuel_consumption", 12));
+    if ((price > 0) !== (use > 0)) return { error: "Vyplňte cenu paliva za litr i spotřebu na 100 km (nebo obojí nechte prázdné)." };
+    if (use > 20_000) return { error: "Spotřeba vypadá příliš vysoká – zadejte litry na 100 km (např. 9,5)." };
+    if (price > 0) {
+      fuelPrice = fromHundredths(price); fuelUse = fromHundredths(use);
+      running = fromHundredths(fuelCostPerKm(price, use));
+    }
+  }
   return { row: {
     name, unit, kind: ["vehicle", "machine", "tool"].includes(kind) ? kind : "machine", lifetime_units: lifetime,
-    purchase_price: money(f, "purchase_price"), residual_value: money(f, "residual_value"), running_cost: money(f, "running_cost"),
+    purchase_price: money(f, "purchase_price"), residual_value: money(f, "residual_value"), running_cost: running, fuel_price: fuelPrice, fuel_consumption: fuelUse,
     annual_costs: money(f, "annual_costs"), units_per_year: int(f, "units_per_year"),
     purchased_on: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null, note: t(f, "note", 500) || null,
   } };

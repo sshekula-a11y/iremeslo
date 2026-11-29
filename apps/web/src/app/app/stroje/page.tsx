@@ -10,6 +10,8 @@ import { PlanUpsell } from "@/components/PlanUpsell";
 export const metadata: Metadata = { title: "Stroje, auta a nářadí" };
 
 const EXAMPLE = { km: [100, "100 km"], hod: [8, "8 hodin"], den: [5, "5 dní"] } as const;
+/** „38.90“ → „38,9“ (údaj z databáze pro text). */
+const czNum = (v: string) => String(Number(v)).replace(".", ",");
 
 export default async function AssetsPage() {
   const company = await requireStaff();
@@ -54,7 +56,7 @@ export default async function AssetsPage() {
                   {r && (
                     <dl className="space-y-1.5 text-[14px]">
                       <div className="flex justify-between gap-3"><dt className="text-muted">Odpis (amortizace)</dt><dd className="num">{formatCzk(r.depreciation)} / {a.unit}</dd></div>
-                      <div className="flex justify-between gap-3"><dt className="text-muted">Provoz (palivo, spotřeba)</dt><dd className="num">{formatCzk(r.running)} / {a.unit}</dd></div>
+                      <div className="flex justify-between gap-3"><dt className="text-muted">{a.unit === "km" ? (a.fuel_price && a.fuel_consumption ? `Palivo (${czNum(a.fuel_price)} Kč/l × ${czNum(a.fuel_consumption)} l/100 km)` : "Palivo") : "Provoz (palivo, spotřeba)"}</dt><dd className="num">{formatCzk(r.running)} / {a.unit}</dd></div>
                       <div className="flex justify-between gap-3"><dt className="text-muted">Roční náklady rozpočítané</dt><dd className="num">{formatCzk(r.fixed)} / {a.unit}</dd></div>
                       <div className="flex justify-between gap-3 border-t border-line pt-1.5 font-semibold"><dt>Celkem</dt><dd className="num">{formatCzk(r.total)} / {a.unit}</dd></div>
                       {r.years !== null && <p className="pt-1 text-[13px] text-muted">Při tomto využití se odepíše zhruba za {String(r.years).replace(".", ",")} let.</p>}
