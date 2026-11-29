@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { signOut } from "@/app/prihlaseni/actions";
+import { clearJobDrafts } from "@/lib/job-draft";
 import { NAV_GROUPS, NAV_HOME, NEW_ITEMS, WORKER_ITEMS, activeHref, type NavItem } from "./nav-config";
 
 const COLLAPSED_KEY = "iremeslo-nav-collapsed";
@@ -172,7 +173,7 @@ function SideContent({ worker, companyName, path, onNew }: { worker: boolean; co
 
       <div className="border-t border-line px-3 py-3">
         <p className="truncate px-3 text-[13px] font-semibold" title={companyName}>{companyName}</p>
-        <form action={signOut}>
+        <form action={signOut} onSubmit={clearJobDrafts}>
           <button className="mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-[14px] text-muted hover:bg-paper hover:text-ink">
             <Icon name="logout" className="size-5" /> Odhlásit
           </button>

@@ -11,6 +11,7 @@ import { createQuote } from "../doklady/actions";
 import { safeSummary } from "./summary";
 import type { AssetOption, CatalogOption, ClientOption, EmployeeOption, ExpenseRow, JobDraft, LaborRow, MaterialRow, WorkRow } from "./types";
 import { pushEvent } from "@/lib/consent";
+import { JOB_DRAFT_PREFIX } from "@/lib/job-draft";
 
 let seq = 0;
 const key = () => `r${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -69,7 +70,7 @@ export function JobForm({
 
   // Rozpracovaná zakázka se průběžně ukládá v zařízení (výpadek signálu, zavřený prohlížeč, omylem jinam).
   // Po uložení na server se koncept smaže. Při návratu nabídneme obnovení.
-  const draftKey = `iremeslo-job-draft:${initial.id ?? "nova"}`;
+  const draftKey = `${JOB_DRAFT_PREFIX}${initial.id ?? "nova"}`;
   const [savedSnap, setSavedSnap] = useState(() => JSON.stringify(initial));
   const [restore, setRestore] = useState<{ d: JobDraft; at: number } | null>(null);
   const dirty = JSON.stringify(d) !== savedSnap;
@@ -97,7 +98,7 @@ export function JobForm({
   }, [dirty]);
   const markSaved = (id: string) => {
     setSavedSnap(JSON.stringify(d));
-    try { localStorage.removeItem(draftKey); localStorage.removeItem(`iremeslo-job-draft:${id}`); } catch { /* nic */ }
+    try { localStorage.removeItem(draftKey); localStorage.removeItem(`${JOB_DRAFT_PREFIX}${id}`); } catch { /* nic */ }
   };
 
   function updateRow<S extends SectionKey>(section: S, rowKey: string, patch: Partial<JobDraft[S][number]>) {
