@@ -51,6 +51,9 @@ function enhance(c: HTMLCanvasElement): HTMLCanvasElement {
   return c;
 }
 
+/** Spolehlivost řádku (0–100), od které rozpoznaný text bereme. */
+const MIN_LINE_CONFIDENCE = 45;
+
 /** Text z fotky (čeština). `onProgress` dostává 0–100. */
 export async function recognizeText(blob: Blob, onProgress?: (pct: number) => void): Promise<string> {
   const { createWorker } = await import("tesseract.js");
@@ -66,8 +69,12 @@ export async function recognizeText(blob: Blob, onProgress?: (pct: number) => vo
   });
   try {
     const c = enhance(await toCanvas(blob, 2200));
-    const { data } = await worker.recognize(c);
-    return data.text ?? "";
+    const { data } = await worker.recognize(c, {}, { text: true, blocks: true });
+    // Jen řádky, které rozpoznávání považuje za spolehlivé: čitelný text účtenky má kolem 90 %,
+    // „text“ vyčtený ze šumu (QR kód, vzor, stín) pod 30 % – ten by vymyslel třeba falešného dodavatele.
+    if (!data.blocks) return data.text ?? "";
+    return data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines))
+      .filter((l) => l.confidence >= MIN_LINE_CONFIDENCE).map((l) => l.text.trim()).filter(Boolean).join("\n");
   } finally {
     await worker.terminate();
   }

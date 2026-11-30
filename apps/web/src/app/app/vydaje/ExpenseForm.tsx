@@ -2,32 +2,14 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { EXPENSE_CATEGORIES, PAID_METHODS } from "@/lib/expenses";
-import { deleteExpense, discardUpload, readReceipt, readReceiptLocal, saveExpense, type ExpenseFields } from "./actions";
-import { recognizeText, scanPaymentQr } from "@/lib/receipt-ocr";
+import { deleteExpense, discardUpload, saveExpense, type ExpenseFields } from "./actions";
+import { prepareReceipt, readUploadedReceipt, uploadReceipt } from "@/lib/receipt-files";
 import { ReceiptBreakdown } from "./ReceiptBreakdown";
 
 export interface JobOption { id: string; label: string }
 
-/** Fotka z telefonu → JPEG s delší stranou nejvýš 2000 px (účtenka zůstane čitelná, soubor malý). PDF beze změny. */
-async function prepareFile(file: File): Promise<{ blob: Blob; ext: "jpg" | "pdf" }> {
-  if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) return { blob: file, ext: "pdf" };
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(bitmap.width * scale));
-  c.height = Math.max(1, Math.round(bitmap.height * scale));
-  const ctx = c.getContext("2d")!;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bitmap, 0, 0, c.width, c.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.85));
-  if (!blob) throw new Error("obrázek");
-  return { blob, ext: "jpg" };
-}
-
-const EMPTY: ExpenseFields = {
+export const EMPTY_EXPENSE: ExpenseFields = {
   kind: "receipt", supplierName: "", supplierIco: "", docNumber: "", issueDate: "", total: "", vatBase: "", vat: "",
   currency: "CZK", category: "material", description: "", paidMethod: "card", jobId: "",
   buyerName: "", buyerIco: "", vatRows: [],
@@ -46,9 +28,12 @@ export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, 
   ai: { enabled: boolean; used: number; limit: number }; today: string; vatPayer: boolean; ownIco: string | null;
 }) {
   const router = useRouter();
-  const [f, setF] = useState<ExpenseFields>(initial ? withRows(initial) : { ...EMPTY, issueDate: today });
+  const [f, setF] = useState<ExpenseFields>(initial ? withRows(initial) : { ...EMPTY_EXPENSE, issueDate: today });
   const [path, setPath] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ url: string; pdf: boolean } | null>(null);
+  /** fotky aktuální účtenky (dlouhá účtenka = víc fotek pod sebou) */
+  const [parts, setParts] = useState<Blob[]>([]);
+  const more = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<"idle" | "upload" | "reading" | "ocr">("idle");
   const [progress, setProgress] = useState(0);
   const [localFound, setLocalFound] = useState<string[] | null>(null);
@@ -69,64 +54,36 @@ export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, 
   const set = <K extends keyof ExpenseFields>(k: K, v: ExpenseFields[K]) => setF((p) => ({ ...p, [k]: v }));
   const canAi = ai.enabled && used < ai.limit;
 
-  async function pick(file: File) {
+  /** Nová účtenka (jedna nebo víc fotek najednou, nebo PDF), případně další část té samé (`append`). */
+  async function pick(files: File[], append = false) {
     setError(null); setAiNote(null); setAiFilled(false); setLocalFound(null);
-    if (file.size > 25 * 1024 * 1024) { setError("Soubor je příliš velký."); return; }
+    if (!files.length) return;
+    if (files.some((x) => x.size > 25 * 1024 * 1024)) { setError("Soubor je příliš velký."); return; }
     setPhase("upload");
     try {
-      const prepared = await prepareFile(file);
-      if (prepared.blob.size > 10 * 1024 * 1024) { setError("PDF je příliš velké (nejvýš 10 MB)."); setPhase("idle"); return; }
-      const p = `${companyId}/expenses/${crypto.randomUUID()}.${prepared.ext}`;
-      const { error: upErr } = await createClient().storage.from("files").upload(p, prepared.blob, { contentType: prepared.ext === "pdf" ? "application/pdf" : "image/jpeg", upsert: false });
-      if (upErr) { setError("Soubor se nepodařilo nahrát."); setPhase("idle"); return; }
+      const all = append ? [...parts, ...files] : files;
+      const prepared = await prepareReceipt(all);
+      const p = await uploadReceipt(companyId, prepared);
       if (path) void discardUpload(path);
       setPath(p);
+      setParts(prepared.parts);
       setPreview({ url: URL.createObjectURL(prepared.blob), pdf: prepared.ext === "pdf" });
-      const fill = (fields: Partial<ExpenseFields>) => setF((prev) => {
+      const r = await readUploadedReceipt(p, prepared, canAi, setPhase, setProgress);
+      setPhase("idle");
+      setF((prev) => {
         const next = { ...prev };
-        for (const [k, v] of Object.entries(fields)) {
+        for (const [k, v] of Object.entries(r.fields)) {
           if (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== "") (next as Record<string, unknown>)[k] = v;
         }
         return next;
       });
-
-      // 1) AI (je-li zapnutá a v limitu) – nejpřesnější
-      if (canAi) {
-        setPhase("reading");
-        const r = await readReceipt(p);
-        if (r.ok) {
-          setPhase("idle");
-          setUsed((u) => u + 1);
-          fill(r.fields);
-          setAiFilled(true);
-          setAiNote(r.readable ? r.note || null : "Doklad se nepodařilo spolehlivě přečíst – údaje prosím doplňte nebo opravte.");
-          return;
-        }
-        if (r.error.includes("limit")) setAiNote(r.error);
-      }
-
-      // 2) Bez AI: PDF přečte server, fotku telefon (QR Platba + rozpoznání textu)
-      setPhase("ocr"); setProgress(0);
-      let res: Awaited<ReturnType<typeof readReceiptLocal>>;
-      let qr: Awaited<ReturnType<typeof scanPaymentQr>> = null;
-      if (prepared.ext === "pdf") {
-        res = await readReceiptLocal({ path: p });
-      } else {
-        qr = await scanPaymentQr(prepared.blob);
-        const text = await recognizeText(prepared.blob, setProgress);
-        res = await readReceiptLocal({ text });
-      }
+      if (r.ai.used) { setUsed((u) => u + 1); setAiFilled(true); setAiNote(r.ai.note); return; }
+      if (r.warning && !r.found?.length) { setError(r.warning); return; }
+      if (r.warning) setAiNote(r.warning);
+      setLocalFound(r.found ?? []);
+    } catch (e) {
       setPhase("idle");
-      const found = res.ok ? [...res.found] : [];
-      if (res.ok) fill(res.fields);
-      if (qr?.amount) { fill({ total: qr.amount.toFixed(2).replace(".", ","), kind: "invoice", paidMethod: "bank" }); if (!found.includes("částka")) found.push("částka (QR)"); }
-      if (qr?.vs) fill({ docNumber: qr.vs });
-      if (!res.ok && !qr) { setError(res.error); return; }
-      if (res.ok && res.fields.supplierName) found.unshift("dodavatel");
-      setLocalFound(found);
-    } catch {
-      setPhase("idle");
-      setError("Soubor se nepodařilo zpracovat. Zkuste jinou fotku nebo PDF.");
+      setError(e instanceof Error && /PDF|velk|nahrát/.test(e.message) ? e.message : "Soubor se nepodařilo zpracovat. Zkuste jinou fotku nebo PDF.");
     }
   }
 
@@ -170,8 +127,13 @@ export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, 
           <button type="button" className="btn-primary" disabled={busy} onClick={() => input.current?.click()}>
             {phase === "upload" ? "Nahrávám…" : phase === "reading" ? "AI čte účtenku…" : phase === "ocr" ? `Čtu doklad… ${progress ? `${progress} %` : ""}` : path || hasFile ? "Nahrát jinou" : "Vyfotit nebo nahrát účtenku"}
           </button>
-          <input ref={input} type="file" accept="image/*,application/pdf" className="sr-only" tabIndex={-1} aria-hidden="true"
-            onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void pick(file); }} />
+          <input ref={input} type="file" accept="image/*,application/pdf" multiple className="sr-only" tabIndex={-1} aria-hidden="true"
+            onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void pick(files); }} />
+          {path && parts.length > 0 && !busy && (
+            <button type="button" className="btn-ghost" onClick={() => more.current?.click()}>+ Další část účtenky</button>
+          )}
+          <input ref={more} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true"
+            onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void pick(files, true); }} />
           {phase === "reading" && <span className="text-[14px] text-muted" role="status">Obvykle to trvá 5–15 sekund.</span>}
           {phase === "ocr" && <span className="text-[14px] text-muted" role="status">Poprvé to trvá déle – telefon si stahuje češtinu pro čtení textu.</span>}
           {hasFile && !path && <span className="text-[14px] text-muted">Účtenka je uložená u výdaje.</span>}
@@ -182,6 +144,8 @@ export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, 
             // eslint-disable-next-line @next/next/no-img-element
             : <img src={preview.url} alt="Nahraná účtenka" className="max-h-64 rounded-[10px] ring-1 ring-line" />
         )}
+        {parts.length > 1 && <p className="text-[13px] text-muted">Spojeno z {parts.length} fotek do jednoho dokladu.</p>}
+        {path && parts.length === 1 && !busy && <p className="text-[13px] text-muted">Dlouhá účtenka? Vyfoťte zbytek přes „+ Další část účtenky“ – spojíme to do jednoho dokladu.</p>}
         {aiFilled && (
           <p role="status" className="rounded-[10px] bg-ok-soft px-3 py-2 text-[14px] text-ok">
             Údaje vyplnila AI účetní – před uložením je zkontrolujte.{aiNote ? ` ${aiNote}` : ""}

@@ -36,7 +36,10 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/app/vyd
           <h1 className="font-display text-[24px] font-extrabold">Výdaje</h1>
           <p className="text-[14px] text-muted">Účtenky a přijaté faktury. Vyfoťte účtenku nebo nahrajte PDF – údaje se přečtou samy.</p>
         </div>
-        <Link href="/app/vydaje/novy" className="btn-primary">Přidat výdaj</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/app/vydaje/hromadne" className="btn-ghost">Nahrát víc účtenek</Link>
+          <Link href="/app/vydaje/novy" className="btn-primary">Přidat výdaj</Link>
+        </div>
       </div>
 
       <nav className="flex flex-wrap gap-2" aria-label="Rok">

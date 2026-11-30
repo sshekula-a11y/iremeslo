@@ -489,6 +489,7 @@ async function pdfFile(name, html) {
 const webRequire = createRequire(new URL("../apps/web/package.json", import.meta.url));
 const czDate = (d) => `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;
 const daysAgo = (n) => new Date(Date.now() - n * 86400000);
+const digitsOf = (t) => String(parseInt(t, 36)).slice(-8);
 
 async function supabaseAs(email) {
   const { createClient } = require("@supabase/supabase-js");
@@ -541,7 +542,7 @@ async function soubory(page, jobUrl, st, tag) {
       <p>Barva malířská 2× 484,00</p><p>Kniha 242,00</p>
       <p>21 % 800,00 168,00</p><p>12 % 216,07 25,93</p><p>Celkem k úhradě 1 210,00 Kč</p><p>Zaplaceno kartou</p>`);
     await page.goto(base + "/app/vydaje/novy", { waitUntil: "networkidle" });
-    await page.locator("input[type=file]").setInputFiles(pdf);
+    await page.locator("input[type=file]").first().setInputFiles(pdf);
     await page.waitForSelector("text=📄 PDF nahráno", { timeout: 30000 });
     await page.waitForSelector("[role=status]:has-text('Přečteno')", { timeout: 60000 });
     expect(await page.inputValue("#e-ico") === "25020137", `IČO: ${await page.inputValue("#e-ico")}`);
@@ -561,15 +562,65 @@ async function soubory(page, jobUrl, st, tag) {
     const QR = webRequire("qrcode");
     const buffer = await QR.toBuffer("SPD*1.0*ACC:CZ6508000000192000145399*AM:1873.50*CC:CZK*X-VS:20260153*DT:20261202*MSG:Faktura", { width: 600, margin: 4 });
     await page.goto(base + "/app/vydaje/novy", { waitUntil: "networkidle" });
-    await page.locator("input[type=file]").setInputFiles({ name: "faktura-qr.png", mimeType: "image/png", buffer });
+    await page.locator("input[type=file]").first().setInputFiles({ name: "faktura-qr.png", mimeType: "image/png", buffer });
     await page.waitForSelector("img[alt='Nahraná účtenka']", { timeout: 30000 });
     // čtení textu (OCR) poprvé stahuje češtinu – dáme mu čas
     await page.waitForFunction(() => document.querySelector("#e-total")?.value === "1873,50", null, { timeout: 180000 });
     expect(await page.inputValue("#e-doc") === "20260153", `číslo dokladu: ${await page.inputValue("#e-doc")}`);
     expect(await page.inputValue("#e-paid") === "bank", "platba má být převodem");
+    expect(await page.inputValue("#e-supplier") === "", `z QR kódu se vymyslel dodavatel: „${await page.inputValue("#e-supplier")}“`);
     await page.fill("#e-supplier", "Dodavatel z QR test");
     await Promise.all([page.waitForURL(/\/app\/vydaje$/, { timeout: 30000 }), visible(page, "button", /^Uložit výdaj$/).click()]);
     expect((await page.locator("main").innerText()).includes("Dodavatel z QR test"), "výdaj chybí v seznamu");
+  }, page);
+
+  await step("dlouhá účtenka: 2 fotky najednou + další část → jeden doklad", async () => {
+    await page.goto(base + "/app/vydaje/novy", { waitUntil: "networkidle" });
+    const inputs = page.locator("input[type=file]");
+    await inputs.nth(0).setInputFiles([await pngFile(page, "horni.png", "Lidl Česká republika"), await pngFile(page, "stred.png", "Rohlík 3,90")]);
+    await page.waitForSelector("text=Spojeno z 2 fotek", { timeout: 60000 });
+    await page.waitForFunction(() => !document.body.innerText.includes("Čtu doklad"), null, { timeout: 180000 });
+    await visible(page, "button", /^\+ Další část účtenky$/).click().catch(() => {});
+    await inputs.nth(1).setInputFiles([await pngFile(page, "spodni.png", "Celkem 99,90")]);
+    await page.waitForSelector("text=Spojeno z 3 fotek", { timeout: 60000 });
+    const img = page.locator("img[alt='Nahraná účtenka']");
+    const size = await img.evaluate((i) => i.complete ? { w: i.naturalWidth, h: i.naturalHeight } : new Promise((ok) => { i.onload = () => ok({ w: i.naturalWidth, h: i.naturalHeight }); }));
+    expect(size.w === 800 && size.h === 1800, `spojená fotka má ${size.w}×${size.h}, čekali jsme 800×1800`);
+    await page.waitForFunction(() => !document.body.innerText.includes("Čtu doklad"), null, { timeout: 180000 });
+    await page.fill("#e-supplier", `Dlouhá účtenka ${tag}`);
+    await page.fill("#e-total", "99,90");
+    await Promise.all([page.waitForURL(/\/app\/vydaje$/, { timeout: 30000 }), visible(page, "button", /^Uložit výdaj$/).click()]);
+    expect((await page.locator("main").innerText()).includes(`Dlouhá účtenka ${tag}`), "výdaj chybí v seznamu");
+  }, page);
+
+  await step("hromadné nahrání: 3 účtenky najednou, kontrola, přiřazení k zakázce, uložit vše", async () => {
+    const date = daysAgo(2);
+    const pdf = await pdfFile("hromadne-1.pdf", `<h2>ESTI INTERNATIONAL s.r.o.</h2><p>IČO 25020137</p><p>Daňový doklad č. HR-${tag}</p>
+      <p>Datum vystavení ${czDate(date)}</p><p>21 % 500,00 105,00</p><p>Celkem k úhradě 605,00 Kč</p>`);
+    const QR = webRequire("qrcode");
+    const qr = { name: "hromadne-2.png", mimeType: "image/png", buffer: await QR.toBuffer(`SPD*1.0*ACC:CZ6508000000192000145399*AM:2420.00*CC:CZK*X-VS:${digitsOf(tag)}`, { width: 600, margin: 4 }) };
+    const photo = await pngFile(page, "hromadne-3.png", "Účtenka");
+    await page.goto(base + "/app/vydaje/hromadne", { waitUntil: "networkidle" });
+    await page.getByLabel("Vybrat účtenky").setInputFiles([pdf, qr, photo, await pngFile(page, "omylem.png", "omylem")]);
+    await page.waitForSelector("button:has-text('Uložit vše (4)')", { timeout: 240000 });
+    await page.click("button[aria-label='Odebrat účtenku 4']");
+    await page.waitForSelector("button:has-text('Uložit vše (3)')", { timeout: 10000 });
+    expect(/ESTI/i.test(await page.inputValue("#b-supplier-0")), `dodavatel z PDF: ${await page.inputValue("#b-supplier-0")}`);
+    expect(/^605[,.]00$/.test(await page.inputValue("#b-total-0")), `částka z PDF: ${await page.inputValue("#b-total-0")}`);
+    expect(await page.inputValue("#b-date-0") === date.toISOString().slice(0, 10), "datum z PDF");
+    expect(await page.inputValue("#b-total-1") === "2420,00", `částka z QR: ${await page.inputValue("#b-total-1")}`);
+    expect(await page.inputValue("#b-supplier-1") === "", `z obrázku s QR kódem nemá vzniknout vymyšlený dodavatel: „${await page.inputValue("#b-supplier-1")}“`);
+    await page.fill("#b-supplier-1", `QR dodavatel ${tag}`);
+    await page.fill("#b-supplier-2", `Foto dodavatel ${tag}`);
+    await page.fill("#b-total-2", "150");
+    const foot = (await page.locator("p:has-text('· celkem')").last().innerText()).replace(/\s+/g, " ");
+    expect(/3 účtenky · celkem 3 175,00/.test(foot), `souhrn: ${foot}`);
+    const job = await page.locator("#b-job-all option").nth(1).getAttribute("value");
+    await page.selectOption("#b-job-all", job);
+    expect(await page.inputValue("#b-job-2") === job, "přiřazení k zakázce se nepropsalo do účtenek");
+    await Promise.all([page.waitForURL(/\/app\/vydaje$/, { timeout: 60000 }), page.click("button:has-text('Uložit vše (3)')")]);
+    const list = await page.locator("main").innerText();
+    for (const n of [`QR dodavatel ${tag}`, `Foto dodavatel ${tag}`]) expect(list.includes(n), `v seznamu chybí ${n}`);
   }, page);
 
   await step("import zákazníků: vCard + CSV + Excel, podruhé bez duplicit", async () => {
