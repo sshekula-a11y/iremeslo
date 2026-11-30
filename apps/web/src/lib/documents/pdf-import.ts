@@ -72,7 +72,7 @@ function dateAfter(lines: Line[], label: RegExp): string {
 export function parseInvoiceLines(lines: Line[], fileName = ""): ParsedInvoice {
   const all = lines.map((l) => l.text).join("\n");
   const advance = /z[aá]lohov[aá]\s+faktura|v[yý]zva\s+k\s+platb[eě]|proforma/i.test(all) || /zaloh/i.test(fileName);
-  const numberMatch = all.match(/(?:FAKTURA|faktura|DOKLAD|doklad)[^\n]*?(?:č\.|číslo|c\.)\s*:?\s*([A-Z0-9][\w/-]*)/)
+  const numberMatch = all.match(/(?:FAKTURA|[Ff]aktura|DOKLAD|[Dd]oklad)[^\n]*?(?:č\.|číslo|c\.)\s*:?\s*([A-Z0-9][\w/-]*)/)
     ?? all.match(/Variabilní symbol\s*:?\s*(\d+)/i)
     ?? fileName.match(/(\d{4,})/);
   const number = numberMatch?.[1] ?? "";

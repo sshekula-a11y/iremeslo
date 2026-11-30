@@ -170,6 +170,11 @@ async function priprava() {
   await step("zákazník zadá poptávku (3 kroky)", async () => {
     await z.goto(base + "/poptavky/nova", { waitUntil: "networkidle" });
     await fillInquiryStep1(z, inquiryTitle);
+    // Dvě fotky nahrát, jednu odebrat – zůstane jedna (zobrazí se po zveřejnění).
+    await z.getByLabel("Vybrat fotky").setInputFiles([await pngFile(z, "fasada-1.png"), await pngFile(z, "fasada-2.png")]);
+    await z.waitForFunction(() => document.querySelectorAll("img[src^='blob:']").length === 2 && !document.body.innerText.includes("Nahrávám"), null, { timeout: 60000 });
+    await z.locator("button[aria-label='Odebrat fotku']").first().click();
+    await z.waitForFunction(() => document.querySelectorAll("img[src^='blob:']").length === 1, null, { timeout: 30000 });
     await z.click("text=Pokračovat");
     await z.fill("#city", "Brno");
     await z.fill("#zip", "602 00");
@@ -279,7 +284,10 @@ async function testy() {
     await checkPage(page, "/app", errors);
   }, page);
 
-  await moduly(page, errors, jobUrl, st.run);
+  // Jedinečná značka každého spuštění – test jde pouštět opakovaně na stejném zkušebním účtu.
+  const tag = Date.now().toString(36);
+  await moduly(page, errors, jobUrl, tag);
+  await soubory(page, jobUrl, st, tag);
   // Znovu všechny stránky, teď s daty (dlouhé částky, seznamy) – prázdné stránky chybu rozložení často skryjí.
   for (const p of appPaths) await step(`stránka s daty ${p}`, () => checkPage(page, p, errors), page);
 
@@ -287,12 +295,27 @@ async function testy() {
     const { page: z, errors: ze } = await newPage();
     await checkPage(z, `/poptavky/sprava?t=${st.token}`, ze);
     expect(/zveřejněn|potvrzen/i.test(await z.locator("main").innerText()), "stránka nepotvrdila zveřejnění");
+    await Promise.all([z.waitForURL(/\/poptavky\/[0-9a-f-]{36}$/, { timeout: 30000 }), z.click("a:has-text('Zobrazit poptávku')")]);
+    const img = z.locator("img[alt^='Fotka 1 k poptávce']");
+    await img.waitFor({ timeout: 15000 });
+    await img.scrollIntoViewIfNeeded(); // fotky se načítají až při posunutí k nim (loading=lazy)
+    await img.evaluate((i) => i.complete && i.naturalWidth > 0 ? null : new Promise((ok, ko) => { i.onload = ok; i.onerror = () => ko(new Error("fotka poptávky se nenačetla")); }));
+    expect(await z.locator("img[alt^='Fotka 2 k poptávce']").count() === 0, "odebraná fotka se zobrazuje");
     await z.context().close();
   }, page);
 
   await step("předplatné: tarify a platba převodem", async () => {
     await checkPage(page, "/app/predplatne", errors);
     expect(/Profi/.test(await page.locator("main").innerText()), "chybí tarify");
+  }, page);
+
+  await step("úklid: smazat soubory zkušební firmy z úložiště", async () => {
+    const sb = await supabaseAs(st.email);
+    const { data: m } = await sb.from("memberships").select("company_id").limit(1).single();
+    const files = await listFiles(sb, m.company_id);
+    if (files.length) { const { error } = await sb.storage.from("files").remove(files); if (error) throw error; }
+    const left = await listFiles(sb, m.company_id);
+    expect(left.length === 0, `v úložišti zůstalo ${left.length} souborů`);
   }, page);
 
   await step("odhlášení", async () => {
@@ -427,6 +450,160 @@ async function moduly(page, errors, jobUrl, run) {
     await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
     await page.waitForSelector("[aria-label='Faktura vystavena']", { timeout: 15000 });
     await pdfDownload(page);
+  }, page);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Soubory pro testy se vyrábějí při běhu (žádné binární soubory v repozitáři).
+
+/** Obrázek PNG nakreslený v prohlížeči (barevná plocha s textem, 800×600). */
+async function pngFile(page, name, text = name) {
+  const b64 = await page.evaluate((t) => {
+    const c = document.createElement("canvas"); c.width = 800; c.height = 600;
+    const g = c.getContext("2d"); g.fillStyle = "#c96"; g.fillRect(0, 0, 800, 600);
+    g.fillStyle = "#123"; g.font = "48px sans-serif"; g.fillText(t, 40, 300);
+    return c.toDataURL("image/png").split(",")[1];
+  }, text);
+  return { name, mimeType: "image/png", buffer: Buffer.from(b64, "base64") };
+}
+/** PDF s textovou vrstvou vytištěné z HTML. */
+async function pdfFile(name, html) {
+  const p = await browser.newPage();
+  await p.setContent(`<html><body style="font-family:sans-serif;font-size:14px">${html}</body></html>`);
+  const buffer = await p.pdf({ format: "A4" });
+  await p.close();
+  return { name, mimeType: "application/pdf", buffer };
+}
+const webRequire = createRequire(new URL("../apps/web/package.json", import.meta.url));
+const czDate = (d) => `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;
+const daysAgo = (n) => new Date(Date.now() - n * 86400000);
+
+async function supabaseAs(email) {
+  const { createClient } = require("@supabase/supabase-js");
+  const cfg = readFileSync(new URL("../apps/web/src/lib/supabase/config.ts", import.meta.url), "utf8");
+  const url = cfg.match(/SUPABASE_URL = [^"]*"([^"]+)"/)[1], key = cfg.match(/SUPABASE_KEY = [^"]*"([^"]+)"/)[1];
+  const sb = createClient(url, key, { auth: { persistSession: false } });
+  const { error } = await sb.auth.signInWithPassword({ email, password: PASSWORD });
+  if (error) throw error;
+  return sb;
+}
+async function listFiles(sb, prefix) {
+  const { data, error } = await sb.storage.from("files").list(prefix, { limit: 1000 });
+  if (error) throw error;
+  const out = [];
+  for (const f of data ?? []) {
+    if (f.id) out.push(`${prefix}/${f.name}`);
+    else out.push(...await listFiles(sb, `${prefix}/${f.name}`));
+  }
+  return out;
+}
+
+/** Fotky u zakázky, účtenky (PDF s textem a obrázek s QR Platbou), import zákazníků a převzetí faktur. */
+async function soubory(page, jobUrl, st, tag) {
+  const digits = String(Date.now()).slice(-6);
+  page.on("dialog", (d) => d.accept());
+
+  await step("zakázka: fotky před a po, smazání fotky", async () => {
+    await page.goto(jobUrl, { waitUntil: "networkidle" });
+    const det = page.locator("details", { hasText: "Fotky ze zakázky" }).first();
+    if (!(await det.evaluate((d) => d.open))) await det.locator("summary").click();
+    const inputs = page.locator("input[type=file]");
+    await inputs.nth(0).setInputFiles([await pngFile(page, "pred-1.png"), await pngFile(page, "pred-2.png")]);
+    await page.waitForSelector("summary:has-text('Fotky ze zakázky (2)')", { timeout: 60000 });
+    await inputs.nth(1).setInputFiles([await pngFile(page, "po-1.png")]);
+    await page.waitForSelector("summary:has-text('Fotky ze zakázky (3)')", { timeout: 60000 });
+    const imgs = page.locator("a[aria-label^='Fotka'] img");
+    await imgs.first().waitFor();
+    expect(await imgs.count() === 3, `fotek je ${await imgs.count()}, čekali jsme 3`);
+    for (const i of await imgs.all()) await i.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => [...document.querySelectorAll("a[aria-label^='Fotka'] img")].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 30000 });
+    await page.locator("button[aria-label='Smazat fotku']").first().click();
+    await page.waitForSelector("summary:has-text('Fotky ze zakázky (2)')", { timeout: 30000 });
+  }, page);
+
+  await step("výdaj z PDF účtenky: přečte IČO, datum a částku, dodavatele z ARES", async () => {
+    const date = daysAgo(3);
+    const pdf = await pdfFile("uctenka.pdf", `<h2>ESTI INTERNATIONAL s.r.o.</h2><p>IČO 25020137</p>
+      <p>Daňový doklad č. UC-${st.run}</p><p>Datum vystavení ${czDate(date)}</p>
+      <p>Barva malířská 2× 605,00</p><p>Celkem k úhradě 1 210,00 Kč</p><p>Zaplaceno kartou</p>`);
+    await page.goto(base + "/app/vydaje/novy", { waitUntil: "networkidle" });
+    await page.locator("input[type=file]").setInputFiles(pdf);
+    await page.waitForSelector("text=📄 PDF nahráno", { timeout: 30000 });
+    await page.waitForSelector("[role=status]:has-text('Přečteno')", { timeout: 60000 });
+    expect(await page.inputValue("#e-ico") === "25020137", `IČO: ${await page.inputValue("#e-ico")}`);
+    expect(/^1\s?210[,.]00$/.test(await page.inputValue("#e-total")), `částka: ${await page.inputValue("#e-total")}`);
+    expect(await page.inputValue("#e-date") === date.toISOString().slice(0, 10), `datum: ${await page.inputValue("#e-date")}`);
+    expect((await page.inputValue("#e-supplier")).length > 2, "dodavatel se nedoplnil");
+    await Promise.all([page.waitForURL(/\/app\/vydaje$/, { timeout: 30000 }), visible(page, "button", /^Uložit výdaj$/).click()]);
+  }, page);
+
+  await step("výdaj z fotky s QR Platbou: přečte částku a variabilní symbol", async () => {
+    const QR = webRequire("qrcode");
+    const buffer = await QR.toBuffer("SPD*1.0*ACC:CZ6508000000192000145399*AM:1873.50*CC:CZK*X-VS:20260153*DT:20261202*MSG:Faktura", { width: 600, margin: 4 });
+    await page.goto(base + "/app/vydaje/novy", { waitUntil: "networkidle" });
+    await page.locator("input[type=file]").setInputFiles({ name: "faktura-qr.png", mimeType: "image/png", buffer });
+    await page.waitForSelector("img[alt='Nahraná účtenka']", { timeout: 30000 });
+    // čtení textu (OCR) poprvé stahuje češtinu – dáme mu čas
+    await page.waitForFunction(() => document.querySelector("#e-total")?.value === "1873,50", null, { timeout: 180000 });
+    expect(await page.inputValue("#e-doc") === "20260153", `číslo dokladu: ${await page.inputValue("#e-doc")}`);
+    expect(await page.inputValue("#e-paid") === "bank", "platba má být převodem");
+    await page.fill("#e-supplier", "Dodavatel z QR test");
+    await Promise.all([page.waitForURL(/\/app\/vydaje$/, { timeout: 30000 }), visible(page, "button", /^Uložit výdaj$/).click()]);
+    expect((await page.locator("main").innerText()).includes("Dodavatel z QR test"), "výdaj chybí v seznamu");
+  }, page);
+
+  await step("import zákazníků: vCard + CSV + Excel, podruhé bez duplicit", async () => {
+    const { zipSync, strToU8 } = webRequire("fflate");
+    const vcf = { name: "kontakty.vcf", mimeType: "text/vcard", buffer: Buffer.from(
+      `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Import Vcard ${tag}\r\nTEL:+420602${digits}\r\nEMAIL:delivered+e2e-vcf-${tag}@resend.dev\r\nADR:;;Lipová 1;Brno;;60200;Česko\r\nEND:VCARD\r\n`) };
+    const csv = { name: "kontakty.csv", mimeType: "text/csv", buffer: Buffer.from(
+      `Jméno nebo název;IČO;Telefon;E-mail;Obec\nImport Csv ${tag};;603${digits};delivered+e2e-csv-${tag}@resend.dev;Praha\n`) };
+    const sheet = `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Název</t></is></c><c r="B1" t="inlineStr"><is><t>Obec</t></is></c></row>` +
+      `<row r="2"><c r="A2" t="inlineStr"><is><t>Import Excel ${tag} s.r.o.</t></is></c><c r="B2" t="inlineStr"><is><t>Ostrava</t></is></c></row></sheetData></worksheet>`;
+    const xlsx = { name: "kontakty.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: Buffer.from(zipSync({ "xl/worksheets/sheet1.xml": strToU8(sheet) })) };
+    for (const round of [1, 2]) {
+      await page.goto(base + "/app/zakaznici/import-export", { waitUntil: "networkidle" });
+      await page.getByLabel("Vybrat soubor s kontakty").setInputFiles([vcf, csv, xlsx]);
+      const btn = visible(page, "button", /^Importovat 3 kontakt/);
+      await btn.waitFor({ timeout: 30000 });
+      await btn.click();
+      const msg = await page.waitForSelector("[role=status]:has-text('Uloženo')", { timeout: 30000 });
+      const t = await msg.innerText();
+      if (round === 1) expect(/Uloženo 3 zákazník/.test(t), `první import: ${t}`);
+      else expect(/Uloženo 0 zákazník.*3 už jste měli/.test(t), `druhý import nemá uložit duplicity: ${t}`);
+    }
+    await page.goto(base + "/app/zakaznici", { waitUntil: "networkidle" });
+    const list = await page.locator("main").innerText();
+    for (const n of [`Import Vcard ${tag}`, `Import Csv ${tag}`, `Import Excel ${tag} s.r.o.`]) expect(list.includes(n), `v seznamu chybí ${n}`);
+  }, page);
+
+  await step("převzetí faktur z jiného programu: ISDOC + PDF", async () => {
+    const isdoc = { name: `faktura-${tag}.isdoc`, mimeType: "application/xml", buffer: Buffer.from(
+      `<?xml version="1.0" encoding="UTF-8"?><Invoice xmlns="http://isdoc.cz/namespace/2013" version="6.0.2"><DocumentType>1</DocumentType>` +
+      `<ID>ISD-${tag}</ID><IssuingSystem>e2e</IssuingSystem><IssueDate>${daysAgo(10).toISOString().slice(0, 10)}</IssueDate><VATApplicable>false</VATApplicable>` +
+      `<AccountingCustomerParty><Party><PartyIdentification><ID>25020137</ID></PartyIdentification><PartyName><Name>Odběratel ISDOC s.r.o.</Name></PartyName></Party></AccountingCustomerParty>` +
+      `<PaymentMeans><Payment><Details><PaymentDueDate>${daysAgo(-4).toISOString().slice(0, 10)}</PaymentDueDate></Details></Payment></PaymentMeans>` +
+      `<LegalMonetaryTotal><PayableAmount>1210.00</PayableAmount></LegalMonetaryTotal></Invoice>`) };
+    const pdf = await pdfFile(`jina-${tag}.pdf`, `<h1>Faktura č. PDF-${tag}</h1>
+      <table style="width:100%"><tr><td style="width:50%"><b>DODAVATEL</b></td><td><b>ODBĚRATEL</b></td></tr>
+      <tr><td>Malíř Novák</td><td>Odběratel PDF test</td></tr><tr><td>IČO 00000019</td><td>Brno</td></tr></table>
+      <p>Datum vystavení ${czDate(daysAgo(8))}</p><p>Datum splatnosti ${czDate(daysAgo(-6))}</p><p>Neplátce DPH</p>
+      <p>Celkem k úhradě 2 500,00 Kč</p>`);
+    await page.goto(base + "/app/faktury/import", { waitUntil: "networkidle" });
+    await page.getByLabel("Vybrat faktury k převzetí").setInputFiles([isdoc, pdf]);
+    const btn = visible(page, "button", /^Uložit 2 faktur/);
+    await btn.waitFor({ timeout: 60000 });
+    const table = await page.locator("main").innerText();
+    expect(table.includes(`ISD-${tag}`) || (await page.locator(`input[value='ISD-${tag}']`).count()) > 0, "v náhledu chybí faktura z ISDOC");
+    expect(table.includes(`PDF-${tag}`) || (await page.locator(`input[value='PDF-${tag}']`).count()) > 0, "v náhledu chybí faktura z PDF");
+    await btn.click();
+    const msg = await page.waitForSelector("[role=status]:has-text('Uloženo 2 faktur')", { timeout: 60000 });
+    expect(!/nepodařilo/.test(await msg.innerText()), await msg.innerText());
+    await page.goto(base + "/app/faktury", { waitUntil: "networkidle" });
+    const list = await page.locator("main").innerText();
+    expect(/Převzaté z jiného programu \(\d+\)/.test(list), "chybí sekce převzatých faktur");
+    for (const n of [`ISD-${tag}`, `PDF-${tag}`]) expect(list.includes(n), `v seznamu chybí převzatá faktura ${n}`);
   }, page);
 }
 
