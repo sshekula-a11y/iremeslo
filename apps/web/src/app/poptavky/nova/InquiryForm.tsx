@@ -332,9 +332,11 @@ export function InquiryForm({ today, defaultCategory = "" }: { today: string; de
       {state.error && <p className="rounded-xl bg-warn-soft px-3 py-2.5 text-[14px] text-warn" role="alert">{state.error}</p>}
       <div className="flex flex-wrap items-center gap-3">
         {step > 0 && <button type="button" className="btn-ghost" onClick={() => go(step - 1)}>← Zpět</button>}
+        {/* Různé klíče: jinak React tlačítko „Pokračovat“ jen přepne na odesílací a prohlížeč dokončí
+            totéž kliknutí jako odeslání formuláře (na posledním kroku by se hned ukázaly chyby). */}
         {step < STEPS.length - 1
-          ? <button type="button" className="btn-dark min-w-40" onClick={next}>Pokračovat</button>
-          : <button className="btn-primary min-w-40" disabled={pending || uploading}>{pending ? "Odesílám…" : uploading ? "Nahrávám fotky…" : "Odeslat poptávku"}</button>}
+          ? <button key="next" type="button" className="btn-dark min-w-40" onClick={next}>Pokračovat</button>
+          : <button key="submit" type="submit" className="btn-primary min-w-40" disabled={pending || uploading}>{pending ? "Odesílám…" : uploading ? "Nahrávám fotky…" : "Odeslat poptávku"}</button>}
       </div>
       {step === STEPS.length - 1
         ? <p className="text-[13px] text-muted">Na váš e-mail pošleme odkaz. Poptávka se zveřejní hned po jeho potvrzení a platí 60 dní.</p>
