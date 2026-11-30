@@ -205,7 +205,7 @@ async function testy() {
 
   const appPaths = ["/app", "/app/zakazky", "/app/zakazky/nova", "/app/nabidky", "/app/doklady", "/app/faktury", "/app/faktury/rychla",
     "/app/faktury/export", "/app/faktury/import", "/app/zakaznici", "/app/zakaznici/import-export", "/app/kalendar", "/app/vydaje",
-    "/app/vydaje/novy", "/app/pokladna", "/app/sklad", "/app/stroje", "/app/zamestnanci", "/app/ziskovost", "/app/ucetni", "/app/cenik",
+    "/app/vydaje/novy", "/app/vydaje/hromadne", "/app/vydaje/souhrn", "/app/pokladna", "/app/sklad", "/app/stroje", "/app/zamestnanci", "/app/ziskovost", "/app/ucetni", "/app/cenik",
     "/app/hledat?q=test", "/app/nastaveni", "/app/nastaveni/faktura", "/app/predplatne", "/app/listiny/nova?typ=prijmovy-doklad", "/app/moje-zakazky", "/app/hodnoceni"];
   for (const p of appPaths) await step(`stránka aplikace ${p}`, () => checkPage(page, p, errors), page);
 
@@ -287,7 +287,7 @@ async function testy() {
   // Jedinečná značka každého spuštění – test jde pouštět opakovaně na stejném zkušebním účtu.
   const tag = Date.now().toString(36);
   await moduly(page, errors, jobUrl, tag);
-  await soubory(page, jobUrl, st, tag);
+  await soubory(page, jobUrl, st, tag, errors);
   // Znovu všechny stránky, teď s daty (dlouhé částky, seznamy) – prázdné stránky chybu rozložení často skryjí.
   for (const p of appPaths) await step(`stránka s daty ${p}`, () => checkPage(page, p, errors), page);
 
@@ -512,7 +512,7 @@ async function listFiles(sb, prefix) {
 }
 
 /** Fotky u zakázky, účtenky (PDF s textem a obrázek s QR Platbou), import zákazníků a převzetí faktur. */
-async function soubory(page, jobUrl, st, tag) {
+async function soubory(page, jobUrl, st, tag, errors) {
   const digits = String(Date.now()).slice(-6);
   page.on("dialog", (d) => d.accept());
 
@@ -621,6 +621,54 @@ async function soubory(page, jobUrl, st, tag) {
     await Promise.all([page.waitForURL(/\/app\/vydaje$/, { timeout: 60000 }), page.click("button:has-text('Uložit vše (3)')")]);
     const list = await page.locator("main").innerText();
     for (const n of [`QR dodavatel ${tag}`, `Foto dodavatel ${tag}`]) expect(list.includes(n), `v seznamu chybí ${n}`);
+  }, page);
+
+  await step("archiv účtenek: období, hledání, kategorie, náhledy, detail s fotkou", async () => {
+    const year = new Date().getFullYear();
+    await checkPage(page, `/app/vydaje?obdobi=${year}`, errors);
+    const sumText = (await page.locator("[aria-label=Souhrn]").innerText()).replace(/\s+/g, " ");
+    expect(/bez DPH .*Kč · DPH .*Kč/.test(sumText), `souhrn bez DPH / DPH chybí: ${sumText.slice(0, 160)}`);
+    expect(/DPH 21 %: základ/.test(sumText), "chybí součet DPH po sazbách");
+    const thumbs = page.locator("[aria-label=Účtenky] img");
+    expect(await thumbs.count() >= 3, `náhledů fotek je ${await thumbs.count()}`);
+    await thumbs.first().scrollIntoViewIfNeeded();
+    await thumbs.first().evaluate((i) => i.complete && i.naturalWidth > 0 ? null : new Promise((ok, ko) => { i.onload = ok; i.onerror = () => ko(new Error("náhled účtenky se nenačetl")); }));
+    await checkPage(page, `/app/vydaje?obdobi=${year}&q=${encodeURIComponent(`QR dodavatel ${tag}`)}`, errors);
+    expect(await page.locator("[aria-label=Účtenky] li").count() === 1, `hledání vrátilo ${await page.locator("[aria-label=Účtenky] li").count()} řádků`);
+    await checkPage(page, `/app/vydaje?obdobi=${year}&kategorie=phm&q=${encodeURIComponent(`QR dodavatel ${tag}`)}`, errors);
+    expect(await page.locator("text=Žádný výdaj neodpovídá filtru").count() === 1, "filtr kategorie nefunguje");
+    await checkPage(page, `/app/vydaje?obdobi=${year}&q=${encodeURIComponent(`Foto dodavatel ${tag}`)}`, errors);
+    await page.click(`a:has-text("Foto dodavatel ${tag}")`);
+    const img = page.locator("img[alt='Účtenka']");
+    await img.waitFor({ timeout: 15000 });
+    await img.evaluate((i) => i.complete && i.naturalWidth > 0 ? null : new Promise((ok, ko) => { i.onload = ok; i.onerror = () => ko(new Error("fotka účtenky v detailu se nenačetla")); }));
+  }, page);
+
+  await step("souhrn pro účetní: součty, Excel, PDF a ZIP s účtenkami", async () => {
+    const year = new Date().getFullYear();
+    await checkPage(page, `/app/vydaje/souhrn?obdobi=${year}`, errors);
+    const t = await page.locator("main").innerText();
+    for (const h of ["Celkem s DPH", "Podle kategorií", "DPH po sazbách", "Doklady"]) expect(t.includes(h), `souhrn: chybí „${h}“`);
+    const { unzipSync, strFromU8 } = webRequire("fflate");
+    const grab = async (label) => {
+      const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 120000 }), page.click(`button:has-text('${label}')`)]);
+      return { name: dl.suggestedFilename(), buf: readFileSync(await dl.path()) };
+    };
+    const x = await grab("Excel");
+    expect(x.name === `vydaje_${year}.xlsx`, `název Excelu: ${x.name}`);
+    const sheet = strFromU8(unzipSync(new Uint8Array(x.buf))["xl/worksheets/sheet1.xml"]);
+    for (const n of [`QR dodavatel ${tag}`, `Foto dodavatel ${tag}`, "Celkem (CZK)", "DPH 21 %"]) expect(sheet.includes(n), `Excel: chybí ${n}`);
+    const p = await grab("PDF přehled");
+    expect(p.buf.subarray(0, 5).toString() === "%PDF-" && p.buf.length > 3000, `PDF přehled je vadný (${p.buf.length} B)`);
+    const z = await grab("Stáhnout vše (ZIP)");
+    const zip = unzipSync(new Uint8Array(z.buf));
+    const names = Object.keys(zip);
+    expect(names.includes(`vydaje_${year}.xlsx`) && names.includes(`vydaje_${year}.pdf`), `ZIP: ${names.slice(0, 5).join(", ")}`);
+    const receipts = names.filter((n) => n.startsWith("uctenky/"));
+    expect(receipts.length >= 4, `v ZIPu je ${receipts.length} účtenek`);
+    expect(receipts.some((n) => n.includes(`Foto-dodavatel-${tag}`)), `soubor není pojmenovaný podle dodavatele: ${receipts.join(", ").slice(0, 200)}`);
+    expect(receipts.every((n) => zip[n].length > 500), "některá účtenka v ZIPu je prázdná");
+    await page.waitForSelector("[role=status]:has-text('ZIP stažen')", { timeout: 10000 });
   }, page);
 
   await step("import zákazníků: vCard + CSV + Excel, podruhé bez duplicit", async () => {

@@ -3,7 +3,7 @@ import { Document, Font, Image, Page, StyleSheet, Text, View, pdf } from "@react
 import { toRoman, type DocumentView } from "./view";
 
 let fontsReady = false;
-function registerFonts() {
+export function registerFonts() {
   if (fontsReady) return;
   const base = `${window.location.origin}/fonts/pdf`;
   Font.register({
