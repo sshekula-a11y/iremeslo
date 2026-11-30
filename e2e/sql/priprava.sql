@@ -1,0 +1,15 @@
+-- Celkový test, krok mezi „priprava“ a „testy“. Místo {{run}} a {{token}} dosaďte hodnoty, které vypíše `node e2e/celek.mjs priprava`.
+-- 1) zkušební účet řemeslníka označí jako ověřený (jako by klikl na odkaz v e-mailu),
+-- 2) zkušební poptávku označí jako ukázkovou (žádná upozornění skutečným firmám) a nastaví známý token pro potvrzení.
+-- Mění jen data zkušebního běhu (účet delivered+e2e-r-<run>@resend.dev, poptávka od delivered+e2e-<run>@resend.dev).
+with u as (
+  delete from app.unverified_users
+  where email = 'delivered+e2e-r-' || '{{run}}' || '@resend.dev'
+  returning 1
+), i as (
+  update app.inquiries
+  set is_demo = true, token_hash = encode(extensions.digest('{{token}}', 'sha256'), 'hex')
+  where contact_email = 'delivered+e2e-' || '{{run}}' || '@resend.dev' and status = 'pending'
+  returning 1
+)
+select (select count(*) from u) as overeno_uctu, (select count(*) from i) as pripraveno_poptavek;

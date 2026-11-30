@@ -6,3 +6,4 @@ node_modules/
 .tmp/
 dist/
 .next/
+e2e/out/

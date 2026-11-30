@@ -1,0 +1,40 @@
+-- Celkový test: úklid po běhu. Smaže VŠECHNY zkušební firmy a účty z testů:
+--   firmy s názvem „TEST e2e (smazat)“ nebo „… (TEST, smazat)“, jejichž všichni členové mají e-mail test-e2e-*@example.com,
+--   účty test-e2e-*@example.com a delivered+e2e-*@resend.dev a poptávky od delivered+e2e-*@resend.dev.
+-- Skutečných uživatelů se nedotkne (firma se smaže, jen když v ní není nikdo jiný než zkušební účet).
+do $$
+declare
+  c uuid;
+  t record;
+  n_firm int := 0;
+begin
+  set local session_replication_role = replica;  -- bez triggerů (zámky dokladů, číselné řady) – mažeme celou firmu najednou
+  for c in
+    select co.id from public.companies co
+    where (co.name = 'TEST e2e (smazat)' or co.name like '%(TEST, smazat)')
+      and not exists (select 1 from public.memberships m join auth.users u on u.id = m.user_id
+                      where m.company_id = co.id and u.email not like 'test-e2e-%@example.com'
+                        and u.email not like 'delivered+%@resend.dev')
+  loop
+    for t in
+      select table_schema, table_name from information_schema.columns
+      where column_name = 'company_id' and table_schema in ('public', 'app')
+        and table_name in (select table_name from information_schema.tables where table_type = 'BASE TABLE' and table_schema in ('public', 'app'))
+    loop
+      execute format('delete from %I.%I where company_id = $1', t.table_schema, t.table_name) using c;
+    end loop;
+    delete from public.companies where id = c;
+    n_firm := n_firm + 1;
+  end loop;
+  -- Zbytek zase s triggery a cizími klíči (smazání účtu smaže i jeho přihlášení, relace atd.).
+  set local session_replication_role = origin;
+  delete from app.inquiries where contact_email like 'delivered+e2e-%@resend.dev';
+  delete from auth.users where (email like 'test-e2e-%@example.com' or email like 'delivered+e2e-%@resend.dev')
+    and not exists (select 1 from public.memberships m where m.user_id = auth.users.id);
+  raise notice 'smazáno firem: %', n_firm;
+end $$;
+
+select
+  (select count(*) from public.companies where name = 'TEST e2e (smazat)' or name like '%(TEST, smazat)') as zbyle_firmy,
+  (select count(*) from auth.users where email like 'test-e2e-%@example.com' or email like 'delivered+e2e-%@resend.dev') as zbyle_ucty,
+  (select count(*) from app.inquiries where contact_email like 'delivered+e2e-%@resend.dev') as zbyle_poptavky;

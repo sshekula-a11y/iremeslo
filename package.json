@@ -17,7 +17,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
-    "test:isdoc": "bash scripts/test-isdoc.sh"
+    "test:isdoc": "bash scripts/test-isdoc.sh",
+    "e2e:verejne": "node e2e/celek.mjs verejne",
+    "e2e:priprava": "node e2e/celek.mjs priprava",
+    "e2e:testy": "node e2e/celek.mjs testy"
   },
   "devDependencies": {
     "@types/node": "^26.6.3",

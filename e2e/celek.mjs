@@ -1,0 +1,313 @@
+// iŘemeslo – celkový test: projde aplikaci jako skutečný zákazník a řemeslník a ověří, že funkce fungují DOHROMADY.
+//
+// Spouští se proti produkční databázi se zkušebními účty, proto ve fázích (mezi nimi SQL přes Supabase):
+//   node e2e/celek.mjs verejne <url>    – veřejné stránky (bez účtu; i po nasazení proti https://www.iremeslo.cz)
+//   node e2e/celek.mjs priprava <url>   – registrace řemeslníka + firma, zadání poptávky → e2e/out/stav.json
+//   → e2e/sql/priprava.sql (ověří e-mail účtu, poptávku označí jako ukázkovou = žádná upozornění firmám, nastaví známý token)
+//   node e2e/celek.mjs testy <url>      – přihlášení, všechny stránky aplikace, zakázka → nabídka → přijetí odkazem
+//                                         → faktura → zaplaceno → přehledy, potvrzení poptávky, předplatné, odhlášení
+//   → e2e/sql/kontrola.sql (všechny e-maily z běhu Resend přijal: ověření účtu, poptávka, přijetí nabídky)
+//   → e2e/sql/uklid.sql (smaže zkušební firmu, účet i poptávku)
+//
+// Výstup: řádek ✓/✗ za každý krok, na konci souhrn; při chybě snímek do e2e/out/. Kód 1 = něco selhalo.
+import { createRequire } from "node:module";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const [, , phase, baseArg] = process.argv;
+const base = (baseArg || "http://localhost:3155").replace(/\/$/, "");
+const OUT = new URL("./out/", import.meta.url).pathname;
+mkdirSync(OUT, { recursive: true });
+const STATE = OUT + "stav.json";
+const PASSWORD = "ZkusebniHeslo2026";
+const COMPANY = "TEST e2e (smazat)";
+
+const results = [];
+let browser;
+
+/** Jeden krok testu: chyba se zapíše a test pokračuje dalším krokem (ať vidíme všechny problémy najednou). */
+async function step(name, fn, page) {
+  const t = Date.now();
+  try {
+    await fn();
+    results.push({ name, ok: true });
+    console.log(`✓ ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+    return true;
+  } catch (e) {
+    const msg = String(e?.message || e).split("\n")[0].slice(0, 300);
+    results.push({ name, ok: false, msg });
+    console.log(`✗ ${name}: ${msg}`);
+    if (page) await page.screenshot({ path: `${OUT}${name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`, fullPage: true }).catch(() => {});
+    return false;
+  }
+}
+const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+/** Stránka se načetla bez chyby: HTTP < 400, žádná chybová stránka, žádná chyba v JavaScriptu, nic nepřetéká do strany. */
+async function checkPage(page, path, errors, { width = 390 } = {}) {
+  errors.length = 0;
+  const res = await page.goto(base + path, { waitUntil: "networkidle", timeout: 90000 });
+  const status = res?.status() ?? 0;
+  expect(status > 0 && status < 400, `${path}: HTTP ${status}`);
+  const body = await page.locator("body").innerText();
+  expect(!/Něco se pokazilo|Application error|Internal Server Error|This page could not be found|Stránka nenalezena/i.test(body), `${path}: chybová stránka`);
+  expect(errors.length === 0, `${path}: chyba v prohlížeči – ${errors[0]}`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow <= 1, `${path}: na šířce ${width} px přetéká o ${overflow} px`);
+}
+
+async function newPage(opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts });
+  // Lišta cookies by překrývala tlačítka – v testu ji odmítneme rovnou.
+  await ctx.addInitScript(() => { try { localStorage.setItem("iremeslo-consent", JSON.stringify({ v: 1, analytics: false, marketing: false, ts: Date.now() })); } catch {} });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|favicon|googletagmanager|net::ERR/i.test(m.text())) errors.push(m.text()); });
+  return { ctx, page, errors };
+}
+
+async function login(page, email) {
+  await page.goto(base + "/prihlaseni", { waitUntil: "networkidle", timeout: 90000 });
+  await page.fill("input[type=email]", email);
+  await page.fill("input[type=password]", PASSWORD);
+  await Promise.all([page.waitForURL(/\/app/, { timeout: 60000 }), page.click("form button.btn-primary")]);
+}
+
+// ---------------------------------------------------------------------------------------------
+async function verejne() {
+  const { page, errors } = await newPage();
+  const xml = await (await fetch(base + "/sitemap.xml")).text();
+  const fromSitemap = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+  const paths = [...new Set(["/", "/poptavky", "/poptavky/nova", "/prihlaseni", "/prihlaseni/zapomenute-heslo", "/cenik", "/kontakt", ...fromSitemap])];
+  for (const p of paths) await step(`veřejná stránka ${p}`, () => checkPage(page, p, errors), page);
+  for (const p of ["/", "/poptavky", "/cenik", "/app"]) await step(`počítač 1280 px ${p}`, async () => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await checkPage(page, p, errors, { width: 1280 });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }, page);
+  await step("formulář poptávky: kroky bez předčasných chyb a s kontrolou při odeslání", () => inquiryFormChecks(page), page);
+}
+
+/** Formulář poptávky: Pokračovat nesmí nic odeslat, na kroku Kontakt nejsou chyby, Odeslat bez kontaktu chyby ukáže. */
+async function inquiryFormChecks(page) {
+  await page.goto(base + "/poptavky/nova", { waitUntil: "networkidle" });
+  await page.click("text=Pokračovat");
+  expect(await page.locator("form [role=alert]").count() > 0, "prázdný 1. krok má ukázat chyby");
+  await fillInquiryStep1(page, "Kontrola formuláře – test");
+  await page.click("text=Pokračovat");
+  await page.fill("#city", "Brno");
+  await page.fill("#zip", "602 00");
+  await page.click("text=Pokračovat");
+  await page.waitForTimeout(400);
+  const early = await page.locator("form [role=alert]").allInnerTexts();
+  expect(early.filter(Boolean).length === 0, `na kroku Kontakt hned chyby: ${early.join(" | ")}`);
+  await page.click("button:has-text('Odeslat poptávku')");
+  await page.waitForTimeout(400);
+  expect(await page.locator("#contact_name[aria-invalid=true]").count() === 1, "odeslání bez kontaktu má ukázat chybu u jména");
+  expect(new URL(page.url()).pathname === "/poptavky/nova", "bez kontaktu se nesmí odeslat");
+  await page.evaluate(() => localStorage.removeItem("iremeslo-poptavka-koncept"));
+}
+async function fillInquiryStep1(page, title) {
+  await page.selectOption("#category", { index: 1 });
+  await page.fill("#title", title);
+  await page.fill("#quantity", "65");
+  await page.selectOption("#unit", { index: 1 });
+  await page.fill("#description", "Vymalování bytu 2+kk, stěny i stropy dvakrát bílou, byt je prázdný. TEST e2e – nereagujte.");
+}
+
+// ---------------------------------------------------------------------------------------------
+async function priprava() {
+  const run = Date.now().toString(36);
+  // Testovací adresy Resendu: e-mail se opravdu odešle (ověříme ho), ale nikomu nepřijde.
+  const email = `delivered+e2e-r-${run}@resend.dev`;
+  const inquiryEmail = `delivered+e2e-${run}@resend.dev`;
+  const inquiryTitle = `TEST e2e ${run} Vymalování bytu`;
+  const { page } = await newPage();
+
+  await step("registrace řemeslníka", async () => {
+    await page.goto(base + "/prihlaseni?rezim=registrace", { waitUntil: "networkidle", timeout: 90000 });
+    await page.fill("#email", email);
+    await page.fill("#password", PASSWORD);
+    await page.check("input[name=terms]");
+    await Promise.all([page.waitForURL(/registrace-firmy/, { timeout: 60000 }), page.click("button:has-text('Vytvořit účet zdarma')")]);
+  }, page);
+  await step("založení firmy: vymyšlené IČO formulář odmítne", async () => {
+    await page.fill("#ico", "00000019");
+    await page.fill("#name", COMPANY);
+    await page.fill("#street", "Polní 8");
+    await page.fill("#city", "Brno");
+    await page.fill("#zip", "602 00");
+    await page.click("button:has-text('Založit firmu')");
+    await page.waitForSelector("text=v ARES nenašli", { timeout: 30000 });
+    expect(/registrace-firmy/.test(page.url()), "s vymyšleným IČO se firma nesmí založit");
+  }, page);
+  // Skutečné IČO cizí firmy v testu použít nesmíme (spotřebovalo by jí zkušební období), proto firmu se zkušebním
+  // IČO založíme stejnou funkcí databáze jako formulář, jen bez kontroly v ARES.
+  await step("založení firmy (zkušební IČO)", async () => {
+    const { createClient } = require("@supabase/supabase-js");
+    const cfg = readFileSync(new URL("../apps/web/src/lib/supabase/config.ts", import.meta.url), "utf8");
+    const url = cfg.match(/SUPABASE_URL = [^"]*"([^"]+)"/)[1], key = cfg.match(/SUPABASE_KEY = [^"]*"([^"]+)"/)[1];
+    const sb = createClient(url, key, { auth: { persistSession: false } });
+    const { error: le } = await sb.auth.signInWithPassword({ email, password: PASSWORD });
+    if (le) throw le;
+    const { error } = await sb.rpc("register_company", { p_name: COMPANY, p_ico: "00000019", p_dic: null, p_street: "Polní 8",
+      p_city: "Brno", p_zip: "602 00", p_vat_payer: false });
+    if (error) throw error;
+    await page.goto(base + "/app", { waitUntil: "networkidle" });
+    expect(/\/app$/.test(page.url()), `po založení firmy se neotevřela aplikace (${page.url()})`);
+  }, page);
+
+  const { page: z } = await newPage();
+  await step("zákazník zadá poptávku (3 kroky)", async () => {
+    await z.goto(base + "/poptavky/nova", { waitUntil: "networkidle" });
+    await fillInquiryStep1(z, inquiryTitle);
+    await z.click("text=Pokračovat");
+    await z.fill("#city", "Brno");
+    await z.fill("#zip", "602 00");
+    await z.click("text=Pokračovat");
+    await z.fill("#contact_name", "Jana Testová");
+    await z.fill("#contact_phone", "777 123 456");
+    await z.fill("#contact_email", inquiryEmail);
+    await z.check("input[name=consent]");
+    await z.waitForTimeout(3200); // ochrana proti robotům odmítne odeslání do 3 s
+    await Promise.all([z.waitForURL(/odeslano/, { timeout: 90000 }), z.click("button:has-text('Odeslat poptávku')")]);
+    await z.waitForSelector(`text=${inquiryEmail}`, { timeout: 15000 }).catch(() => {});
+    const t = await z.locator("main").innerText();
+    expect(t.replace(/\s/g, "").includes(inquiryEmail), "potvrzovací stránka neukazuje e-mail");
+    expect(t.includes("objeví až po potvrzení"), "chybí upozornění, že se poptávka zveřejní po potvrzení");
+  }, z);
+
+  const token = createHash("sha256").update(run).digest("hex");
+  writeFileSync(STATE, JSON.stringify({ run, email, inquiryEmail, inquiryTitle, token }, null, 2));
+  console.log(`\nDalší krok: spusťte e2e/sql/priprava.sql s run='${run}' a token='${token}'.`);
+}
+
+// ---------------------------------------------------------------------------------------------
+async function testy() {
+  const st = JSON.parse(readFileSync(STATE, "utf8"));
+  const { page, errors } = await newPage({ acceptDownloads: true });
+
+  await step("přihlášení", () => login(page, st.email), page);
+
+  const appPaths = ["/app", "/app/zakazky", "/app/zakazky/nova", "/app/nabidky", "/app/doklady", "/app/faktury", "/app/faktury/rychla",
+    "/app/faktury/export", "/app/faktury/import", "/app/zakaznici", "/app/zakaznici/import-export", "/app/kalendar", "/app/vydaje",
+    "/app/vydaje/novy", "/app/pokladna", "/app/sklad", "/app/stroje", "/app/zamestnanci", "/app/ziskovost", "/app/ucetni", "/app/cenik",
+    "/app/hledat?q=test", "/app/nastaveni", "/app/nastaveni/faktura", "/app/predplatne", "/app/listiny/nova?typ=prijmovy-doklad", "/app/moje-zakazky", "/app/hodnoceni"];
+  for (const p of appPaths) await step(`stránka aplikace ${p}`, () => checkPage(page, p, errors), page);
+
+  let jobUrl = "";
+  await step("nová zakázka s automatickým ukládáním konceptu", async () => {
+    await page.goto(base + "/app/zakazky/nova", { waitUntil: "networkidle" });
+    await page.fill("#title", "Výmalba bytu – test e2e");
+    await page.fill("#nc-name", "Jan Zákazník");
+    await page.fill("input[aria-label='Popis práce']", "Výmalba stěn a stropů 2×");
+    const nums = page.locator("input[inputmode=decimal]");
+    await nums.nth(0).fill("120");
+    await nums.nth(1).fill("48");
+    await page.waitForTimeout(1500);
+    const draft = await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("iremeslo-job-draft:")));
+    expect(draft, "rozepsaná zakázka se neuložila do konceptu");
+    // Na telefonu je ukládání ve spodní liště („Uložit“), na počítači v souhrnu („Uložit zakázku“).
+    await Promise.all([page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}$/, { timeout: 60000 }), visible(page, "button", /^Uložit( zakázku)?$/).click()]);
+    jobUrl = page.url();
+    const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("iremeslo-job-draft:")).length);
+    expect(left === 0, "koncept zůstal i po uložení zakázky");
+  }, page);
+
+  let quoteUrl = "";
+  await step("nabídka ze zakázky + PDF", async () => {
+    expect(jobUrl, "chybí zakázka");
+    await page.goto(jobUrl, { waitUntil: "networkidle" });
+    // Na telefonu je „Vystavit nabídku“ v rozbalovacím souhrnu ve spodní liště.
+    if (!(await visible(page, "button", /^Vystavit nabídku$/).count())) await page.click("button[aria-controls=souhrn-detail]");
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}/, { timeout: 60000 }), visible(page, "button", /^Vystavit nabídku$/).click()]);
+    await pdfDownload(page);
+  }, page);
+  await step("odkaz na nabídku pro zákazníka", async () => {
+    await visible(page, "button", /^Poslat zákazníkovi$/).click();
+    await page.click("text=Jen vytvořit odkaz");
+    await page.waitForSelector("#quote-url", { timeout: 30000 });
+    quoteUrl = await page.inputValue("#quote-url");
+    expect(/\/nabidka\/[0-9a-f]+/.test(quoteUrl), `divný odkaz: ${quoteUrl}`);
+  }, page);
+  await step("zákazník nabídku přijme odkazem (bez přihlášení)", async () => {
+    expect(quoteUrl, "chybí odkaz");
+    const { page: z, errors: ze } = await newPage();
+    const path = new URL(quoteUrl).pathname;
+    await checkPage(z, path, ze);
+    await z.click("button:has-text('Přijmout nabídku')");
+    await z.fill("#q-name", "Jan Zákazník");
+    await z.click("button:has-text('Potvrdit přijetí')");
+    await z.waitForFunction(() => /přijat/i.test(document.body.innerText) && !document.querySelector("#q-name"), null, { timeout: 30000 });
+    await z.context().close();
+  }, page);
+  await step("zakázka se po přijetí přepne na odsouhlaseno", async () => {
+    await page.goto(jobUrl, { waitUntil: "networkidle" });
+    expect(/odsouhlasen|schválen/i.test(await page.locator("main").innerText()), "stav zakázky se nezměnil");
+  }, page);
+
+  await step("faktura ze zakázky + PDF + zaplaceno", async () => {
+    await page.goto(jobUrl, { waitUntil: "networkidle" });
+    await Promise.all([page.waitForURL(/doklady\/nova/), visible(page, "a", /^Vystavit fakturu$/).click()]);
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
+    await pdfDownload(page);
+    await visible(page, "button", /^Zaplaceno/).click();
+    await page.waitForFunction(() => !document.querySelector("#paid-on"), null, { timeout: 30000 });
+  }, page);
+  await step("faktura v seznamu, ziskovost a přehled", async () => {
+    await checkPage(page, "/app/faktury", errors);
+    expect((await page.locator("main").innerText()).includes("Jan Zákazník"), "faktura chybí v seznamu");
+    await checkPage(page, "/app/ziskovost", errors);
+    await checkPage(page, "/app", errors);
+  }, page);
+
+  await step("potvrzení poptávky odkazem z e-mailu", async () => {
+    const { page: z, errors: ze } = await newPage();
+    await checkPage(z, `/poptavky/sprava?t=${st.token}`, ze);
+    expect(/zveřejněn|potvrzen/i.test(await z.locator("main").innerText()), "stránka nepotvrdila zveřejnění");
+    await z.context().close();
+  }, page);
+
+  await step("předplatné: tarify a platba převodem", async () => {
+    await checkPage(page, "/app/predplatne", errors);
+    expect(/Profi/.test(await page.locator("main").innerText()), "chybí tarify");
+  }, page);
+
+  await step("odhlášení", async () => {
+    await page.goto(base + "/app", { waitUntil: "networkidle" });
+    if (!(await visible(page, "button", /Odhlásit/).count())) await page.click("button[aria-label='Otevřít menu']");
+    await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/app"), { timeout: 30000 }), visible(page, "button", /Odhlásit/).click()]);
+    await page.goto(base + "/app", { waitUntil: "networkidle" });
+    expect(/prihlaseni/.test(page.url()), "po odhlášení jde dál otevřít aplikace");
+  }, page);
+}
+
+/** Viditelný prvek s daným textem (na telefonu a počítači bývá totéž tlačítko dvakrát, jedno skryté). */
+function visible(page, selector, text) {
+  return page.locator(`${selector}:visible`).filter({ hasText: text }).first();
+}
+
+async function pdfDownload(page) {
+  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 90000 }), visible(page, "button, a", /Stáhnout PDF/).click()]);
+  const buf = readFileSync(await dl.path());
+  expect(buf.subarray(0, 5).toString() === "%PDF-" && buf.length > 5000, `PDF je vadné (${buf.length} B)`);
+}
+
+// ---------------------------------------------------------------------------------------------
+browser = await chromium.launch();
+try {
+  if (phase === "verejne") await verejne();
+  else if (phase === "priprava") await priprava();
+  else if (phase === "testy") await testy();
+  else { console.error("Použití: node e2e/celek.mjs verejne|priprava|testy [url]"); process.exit(2); }
+} finally {
+  await browser.close();
+}
+const bad = results.filter((r) => !r.ok);
+console.log(`\n${results.length - bad.length}/${results.length} kroků v pořádku${bad.length ? " – SELHALO:" : "."}`);
+for (const r of bad) console.log(`  ✗ ${r.name}: ${r.msg}`);
+process.exit(bad.length ? 1 : 0);
