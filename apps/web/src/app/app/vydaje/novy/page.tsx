@@ -16,7 +16,7 @@ export default async function NewExpensePage() {
         <Link href="/app/vydaje" className="text-[14px] text-muted hover:text-ink">← Výdaje</Link>
         <h1 className="font-display text-[24px] font-extrabold">Nový výdaj</h1>
       </div>
-      <ExpenseForm companyId={company.id} expenseId={null} initial={null} hasFile={false} jobs={ctx.jobs} ai={ctx.ai} today={todayInPrague()} vatPayer={company.vatPayer} />
+      <ExpenseForm companyId={company.id} expenseId={null} initial={null} hasFile={false} jobs={ctx.jobs} ai={ctx.ai} today={todayInPrague()} vatPayer={company.vatPayer} ownIco={company.ico ?? null} />
     </div>
   );
 }

@@ -30,7 +30,13 @@ export interface ExpenseFields {
   description: string;
   paidMethod: string;
   jobId: string;
+  /** odběratel na dokladu */
+  buyerName: string;
+  buyerIco: string;
+  /** rekapitulace DPH po sazbách (texty z formuláře, „1 000,00“) */
+  vatRows: VatRowField[];
 }
+export interface VatRowField { rate: string; base: string; vat: string }
 
 const isoDate = (s: string | null | undefined) => {
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return "";
@@ -70,6 +76,9 @@ export async function readReceipt(path: string): Promise<{ ok: true; fields: Par
         category: r.category,
         description: r.description.slice(0, 500),
         paidMethod: r.paid_method,
+        buyerName: (r.buyer_name ?? "").slice(0, 200),
+        buyerIco: (r.buyer_ico ?? "").replace(/\D/g, "").length === 8 ? (r.buyer_ico ?? "").replace(/\D/g, "") : "",
+        vatRows: rowsToFields(r.vat_rows.map((x) => ({ rate: x.rate, base: x.base, vat: x.vat }))),
       },
     };
   } catch (e) {
@@ -77,6 +86,13 @@ export async function readReceipt(path: string): Promise<{ ok: true; fields: Par
     console.error("readReceipt", e);
     return { ok: false, error: "AI doklad nepřečetla. Údaje zadejte ručně." };
   }
+}
+
+/** Rekapitulace DPH: jen platné sazby, každá jednou, kladné částky. */
+function rowsToFields(rows: { rate: number; base: number; vat: number }[]): VatRowField[] {
+  const seen = new Set<number>();
+  return rows.filter((r) => [21, 15, 12, 10, 0].includes(r.rate) && r.base >= 0 && r.vat >= 0 && !seen.has(r.rate) && seen.add(r.rate))
+    .slice(0, 5).map((r) => ({ rate: String(r.rate), base: money(r.base), vat: money(r.vat) }));
 }
 
 const num = (req: boolean) => z.string().trim().transform((s) => s.replace(/\s/g, "").replace(",", ".")).refine((s) => (req ? s !== "" : true) && (s === "" || /^\d{1,8}(\.\d{1,2})?$/.test(s)), "částka");
@@ -95,9 +111,16 @@ const Schema = z.object({
   description: z.string().trim().max(500),
   paidMethod: z.enum(PAID_METHODS.map(([k]) => k) as [string, ...string[]]),
   jobId: z.string().refine((s) => s === "" || UUID.test(s)),
+  buyerName: z.string().trim().max(200),
+  buyerIco: z.string().trim().refine((s) => s === "" || /^\d{8}$/.test(s), "IČO odběratele"),
+  vatRows: z.array(z.object({ rate: z.enum(["21", "15", "12", "10", "0"]), base: num(true), vat: num(true) })).max(5)
+    .refine((rows) => new Set(rows.map((r) => r.rate)).size === rows.length, "sazba"),
 });
 
-const LABELS: Record<string, string> = { dodavatel: "Vyplňte dodavatele.", "IČO": "IČO má 8 číslic.", datum: "Vyplňte datum dokladu.", "částka": "Zkontrolujte částky." };
+const LABELS: Record<string, string> = {
+  dodavatel: "Vyplňte dodavatele.", "IČO": "IČO má 8 číslic.", datum: "Vyplňte datum dokladu.", "částka": "Zkontrolujte částky.",
+  "IČO odběratele": "IČO odběratele má 8 číslic.", sazba: "Každá sazba DPH smí být v rozpisu jen jednou.",
+};
 
 export async function saveExpense(id: string | null, input: ExpenseFields, filePath: string | null, source: "manual" | "ai"): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const company = await requireStaff();
@@ -106,9 +129,16 @@ export async function saveExpense(id: string | null, input: ExpenseFields, fileP
   if (filePath && !new RegExp(`^${company.id}/expenses/[0-9a-f-]{36}\\.(jpg|png|webp|pdf)$`).test(filePath)) return { ok: false, error: "Neplatný soubor." };
   if (id && !UUID.test(id)) return { ok: false, error: "Neplatný výdaj." };
   const d = p.data;
+  // Rozpis po sazbách má přednost: základ a DPH jsou jeho součty
+  const vatRows = d.vatRows.filter((r) => Number(r.base) > 0 || Number(r.vat) > 0)
+    .map((r) => ({ rate: Number(r.rate), base: Number(r.base), vat: Number(r.vat) }));
+  const sum = (k: "base" | "vat") => (Math.round(vatRows.reduce((t, r) => t + r[k], 0) * 100) / 100).toFixed(2);
   const row = {
     company_id: company.id, kind: d.kind, supplier_name: d.supplierName, supplier_ico: d.supplierIco || null, doc_number: d.docNumber || null,
-    issue_date: d.issueDate, total: d.total, vat_base: d.vatBase || null, vat: d.vat || null, currency: d.currency, category: d.category,
+    issue_date: d.issueDate, total: d.total,
+    vat_base: vatRows.length ? sum("base") : d.vatBase || null, vat: vatRows.length ? sum("vat") : d.vat || null,
+    vat_rows: vatRows, buyer_name: d.buyerName || null, buyer_ico: d.buyerIco || null,
+    currency: d.currency, category: d.category,
     description: d.description || null, paid_method: d.paidMethod, job_id: d.jobId || null,
   };
   const supabase = await createClient();
@@ -164,6 +194,9 @@ function guessToFields(g: ReceiptGuess): Partial<ExpenseFields> {
   if (g.total !== null) f.total = money(g.total);
   if (g.vatBase !== null) f.vatBase = money(g.vatBase);
   if (g.vat !== null) f.vat = money(g.vat);
+  if (g.vatRows.length) f.vatRows = rowsToFields(g.vatRows);
+  if (g.buyerName) f.buyerName = g.buyerName.slice(0, 200);
+  if (g.buyerIco) f.buyerIco = g.buyerIco;
   if (g.paidMethod) f.paidMethod = g.paidMethod;
   if (g.category) f.category = g.category;
   return f;

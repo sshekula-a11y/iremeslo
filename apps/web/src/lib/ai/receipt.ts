@@ -17,6 +17,9 @@ const ReceiptSchema = z.object({
   total: z.number().nullable(),
   vat_base: z.number().nullable(),
   vat: z.number().nullable(),
+  vat_rows: z.array(z.object({ rate: z.number(), base: z.number(), vat: z.number() })),
+  buyer_name: z.string().nullable(),
+  buyer_ico: z.string().nullable(),
   currency: z.string(),
   category: z.enum(CATEGORY_KEYS),
   description: z.string(),
@@ -32,6 +35,8 @@ Rules:
 - supplier_ico: the seller's IČO (8 digits, pad with leading zeros if printed shorter). DIČ "CZ12345678" for a company contains the IČO after "CZ". null if not printed.
 - issue_date: date of the purchase/issue as YYYY-MM-DD. Czech dates are day.month.year. null if not printed.
 - total: the amount actually paid including VAT (Celkem / K úhradě / Součet), as a number. vat_base and vat: sums over all VAT rates if a VAT recap is printed, otherwise null.
+- vat_rows: the VAT recap per rate as printed (rate in %, e.g. 21 / 12 / 0; base without VAT; vat amount), one entry per rate; [] if no recap is printed.
+- buyer_name / buyer_ico: the buyer (odběratel / příjemce / kupující) the document is issued to, if printed; otherwise null.
 - currency: ISO code, CZK unless another currency is clearly printed.
 - kind: "invoice" for a faktura / daňový doklad with a buyer section, otherwise "receipt".
 - category: material (building material, paint, tiles, cables…), subdodavky (work or services bought from others), phm (fuel), naradi (tools, machines, work clothes, protective gear), auto (car service, tyres, motorway vignette, parking, car wash), telefon (phone, internet), najem (rent, energy), pojisteni (insurance), reklama (ads, website, printing), kancelar (office supplies, software, accounting), jine (anything else).

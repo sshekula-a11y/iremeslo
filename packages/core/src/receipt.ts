@@ -16,11 +16,18 @@ export interface ReceiptGuess {
   total: number | null;
   vatBase: number | null;
   vat: number | null;
+  /** rekapitulace DPH po sazbách (každá sazba jednou, seřazeno od nejvyšší) */
+  vatRows: VatRow[];
+  /** odběratel na dokladu (komu je vystaven) – u faktur a účtenek „na firmu“ */
+  buyerName: string | null;
+  buyerIco: string | null;
   paidMethod: "card" | "cash" | "bank" | null;
   category: string | null;
   /** které údaje se podařilo najít (pro hlášku uživateli) */
   found: string[];
 }
+
+export interface VatRow { rate: number; base: number; vat: number }
 
 /** Bez diakritiky a malými písmeny – OCR diakritiku často ztrácí. */
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -130,17 +137,40 @@ export function parseReceiptText(text: string, today: string, ownIco?: string | 
   if (total !== null) found.push("částka");
 
   // Rekapitulace DPH: řádky se sazbou 21 % / 12 % a dvěma částkami (základ, daň), které k sobě sedí
-  let vatBase = 0, vat = 0, vatRows = 0;
+  // (stejná sazba na víc řádcích – např. rekapitulace i souhrn – se počítá jen jednou)
+  const byRate = new Map<number, VatRow>();
   for (const l of lines) {
     const rate = l.match(/(?<!\d)(21|12|15|10)\s?%/);
     if (!rate) continue;
+    const r = Number(rate[1]);
     const a = amountsIn(l.replace(/(?<!\d)(21|12|15|10)\s?%/, " "));
     for (let k = 0; k + 1 < a.length; k++) {
       const b = a[k]!, v = a[k + 1]!;
-      if (b > 0 && Math.abs(b * Number(rate[1]) / 100 - v) <= Math.max(0.02 * v, 1)) { vatBase += b; vat += v; vatRows++; break; }
+      if (b > 0 && Math.abs(b * r / 100 - v) <= Math.max(0.02 * v, 1)) {
+        if (!byRate.has(r)) byRate.set(r, { rate: r, base: b, vat: v });
+        break;
+      }
     }
   }
-  if (vatRows) found.push("DPH");
+  const vatRows = [...byRate.values()].sort((x, y) => y.rate - x.rate);
+  const vatBase = vatRows.reduce((t, r) => t + r.base, 0), vat = vatRows.reduce((t, r) => t + r.vat, 0);
+  if (vatRows.length) found.push("DPH");
+  // Celkem chybí, ale rekapitulace je celá → dopočítáme
+  if (total === null && vatRows.length) { total = Math.round((vatBase + vat) * 100) / 100; found.push("částka"); }
+
+  // Odběratel: IČO za nadpisem odběratele (nebo vlastní IČO firmy kdekoli na dokladu) a název z téhož bloku
+  let buyerIco: string | null = null, buyerName: string | null = null;
+  if (ownIco && icos.some((x) => x.ico === ownIco)) buyerIco = ownIco;
+  // jen řádek, který odběratelem ZAČÍNÁ („Odběratel: …“), ne „zákaznická linka“ apod.
+  const buyerHead = low.findIndex((l) => /^(odberatel|prijemce|kupujici|zakaznik)\b/.test(l));
+  if (buyerHead >= 0) {
+    buyerIco ??= icos.find((x) => x.i >= buyerHead && x.i <= buyerHead + 4 && x.ico !== supplierIco)?.ico ?? null;
+    const head = lines[buyerHead]!.replace(/^.*?(odb[eě]ratel|p[rř][ií]jemce|z[aá]kazn[ií]k|kupuj[ií]c[ií])\s*:?\s*/i, "");
+    const cand = [head, lines[buyerHead + 1] ?? ""].map((t) => t.replace(/,?\s*(ičo?|ic|dič|dic)\b.*$/i, "").trim())
+      .find((t) => /[a-zá-ž]{3}/i.test(t) && !/^(ičo?|dič|datum|adresa)/i.test(plain(t)));
+    buyerName = cand ? cand.slice(0, 120) : null;
+  }
+  if (buyerIco || buyerName) found.push("odběratel");
 
   // Číslo dokladu
   let docNumber: string | null = null;
@@ -171,8 +201,9 @@ export function parseReceiptText(text: string, today: string, ownIco?: string | 
 
   return {
     kind, supplierName, supplierIco, docNumber, issueDate, total,
-    vatBase: vatRows ? Math.round(vatBase * 100) / 100 : null,
-    vat: vatRows ? Math.round(vat * 100) / 100 : null,
+    vatBase: vatRows.length ? Math.round(vatBase * 100) / 100 : null,
+    vat: vatRows.length ? Math.round(vat * 100) / 100 : null,
+    vatRows, buyerName, buyerIco,
     paidMethod, category, found,
   };
 }
@@ -189,4 +220,16 @@ export function parseSpaydText(raw: string): { amount: number | null; vs: string
     dueDate: dt,
     iban: typeof f.ACC === "string" ? f.ACC.split("+")[0]! : null,
   };
+}
+
+/**
+ * Rozpis účtenky: cena bez DPH, DPH a s DPH. Z rekapitulace po sazbách, jinak z jedné sazby a celkové částky.
+ * `consistent` = rekapitulace sedí na celkovou částku (± 1 Kč zaokrouhlení).
+ */
+export function receiptBreakdown(total: number | null, rows: VatRow[]): { base: number | null; vat: number | null; gross: number | null; consistent: boolean | null } {
+  if (!rows.length) return { base: total, vat: total === null ? null : 0, gross: total, consistent: null };
+  const base = Math.round(rows.reduce((t, r) => t + r.base, 0) * 100) / 100;
+  const vat = Math.round(rows.reduce((t, r) => t + r.vat, 0) * 100) / 100;
+  const gross = Math.round((base + vat) * 100) / 100;
+  return { base, vat, gross: total ?? gross, consistent: total === null ? null : Math.abs(gross - total) <= 1 };
 }

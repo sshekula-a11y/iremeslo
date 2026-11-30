@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { EXPENSE_CATEGORIES, PAID_METHODS } from "@/lib/expenses";
 import { deleteExpense, discardUpload, readReceipt, readReceiptLocal, saveExpense, type ExpenseFields } from "./actions";
 import { recognizeText, scanPaymentQr } from "@/lib/receipt-ocr";
+import { ReceiptBreakdown } from "./ReceiptBreakdown";
 
 export interface JobOption { id: string; label: string }
 
@@ -29,14 +30,23 @@ async function prepareFile(file: File): Promise<{ blob: Blob; ext: "jpg" | "pdf"
 const EMPTY: ExpenseFields = {
   kind: "receipt", supplierName: "", supplierIco: "", docNumber: "", issueDate: "", total: "", vatBase: "", vat: "",
   currency: "CZK", category: "material", description: "", paidMethod: "card", jobId: "",
+  buyerName: "", buyerIco: "", vatRows: [],
 };
 
-export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, today, vatPayer }: {
+/** Starší výdaje mají jen součet základu a DPH – ukážeme ho jako jednu sazbu (21 % nebo 12 % podle poměru). */
+function withRows(f: ExpenseFields): ExpenseFields {
+  if (f.vatRows.length || !f.vatBase || !f.vat) return f;
+  const ratio = Number(f.vat.replace(",", ".")) / Number(f.vatBase.replace(",", "."));
+  const rate = Math.abs(ratio - 0.12) < 0.005 ? "12" : Math.abs(ratio - 0.21) < 0.005 ? "21" : null;
+  return rate ? { ...f, vatRows: [{ rate, base: f.vatBase, vat: f.vat }] } : f;
+}
+
+export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, today, vatPayer, ownIco }: {
   companyId: string; expenseId: string | null; initial: ExpenseFields | null; hasFile: boolean; jobs: JobOption[];
-  ai: { enabled: boolean; used: number; limit: number }; today: string; vatPayer: boolean;
+  ai: { enabled: boolean; used: number; limit: number }; today: string; vatPayer: boolean; ownIco: string | null;
 }) {
   const router = useRouter();
-  const [f, setF] = useState<ExpenseFields>(initial ?? { ...EMPTY, issueDate: today });
+  const [f, setF] = useState<ExpenseFields>(initial ? withRows(initial) : { ...EMPTY, issueDate: today });
   const [path, setPath] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ url: string; pdf: boolean } | null>(null);
   const [phase, setPhase] = useState<"idle" | "upload" | "reading" | "ocr">("idle");
@@ -74,7 +84,9 @@ export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, 
       setPreview({ url: URL.createObjectURL(prepared.blob), pdf: prepared.ext === "pdf" });
       const fill = (fields: Partial<ExpenseFields>) => setF((prev) => {
         const next = { ...prev };
-        for (const [k, v] of Object.entries(fields)) if (v !== undefined && v !== "") (next as Record<string, string>)[k] = v as string;
+        for (const [k, v] of Object.entries(fields)) {
+          if (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== "") (next as Record<string, unknown>)[k] = v;
+        }
         return next;
       });
 
@@ -219,16 +231,6 @@ export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, 
             {PAID_METHODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </div>
-        {vatPayer && <>
-          <div>
-            <label className="label" htmlFor="e-base">Základ DPH</label>
-            <input id="e-base" className="field num" inputMode="decimal" value={f.vatBase} onChange={(e) => set("vatBase", e.target.value)} />
-          </div>
-          <div>
-            <label className="label" htmlFor="e-vat">DPH</label>
-            <input id="e-vat" className="field num" inputMode="decimal" value={f.vat} onChange={(e) => set("vat", e.target.value)} />
-          </div>
-        </>}
         <div>
           <label className="label" htmlFor="e-cat">Kategorie</label>
           <select id="e-cat" className="field" value={f.category} onChange={(e) => set("category", e.target.value)}>
@@ -247,6 +249,8 @@ export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, 
           <input id="e-desc" className="field" value={f.description} onChange={(e) => set("description", e.target.value)} maxLength={500} placeholder="Např. fasádní barva 2× 15 l" />
         </div>
       </section>
+
+      <ReceiptBreakdown f={f} set={set} vatPayer={vatPayer} ownIco={ownIco} />
 
       {error && <p role="alert" className="rounded-[10px] bg-warn-soft px-3 py-2 text-[14px] text-warn">{error}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">

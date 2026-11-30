@@ -902,6 +902,15 @@ insert into expenses (company_id, supplier_name, supplier_ico, issue_date, total
 values (:'company_a', 'Hornbach Praha', '27645312', '2026-11-20', 1210, 1000, 210, 'material', :'job_a', :'company_a' || '/expenses/abc.jpg', 'ai');
 select t_eq((select count(*)::int from expenses), 1, 'firma si uloží výdaj z účtenky');
 select t_fails(format($q$insert into expenses (company_id, supplier_name, issue_date, total, file_path) values (%L, 'X', '2026-11-20', 1, %L)$q$, :'company_a', :'company_b' || '/expenses/x.jpg'), 'účtenka jen ze složky vlastní firmy');
+-- rozpis účtenky: DPH po sazbách a odběratel
+insert into expenses (company_id, supplier_name, issue_date, total, vat_rows, buyer_name, buyer_ico)
+  values (:'company_a', 'DEK a.s.', '2026-11-24', 1434, '[{"rate":21,"base":1000,"vat":210},{"rate":12,"base":200,"vat":24}]', 'Malíř Novák', '12345679');
+select t_eq((select jsonb_array_length(vat_rows)::bigint from expenses where supplier_name = 'DEK a.s.'), 2, 'výdaj s rekapitulací DPH po sazbách a odběratelem');
+select t_fails(format($q$insert into expenses (company_id, supplier_name, issue_date, total, vat_rows) values (%L, 'X', '2026-11-24', 1, '[{"rate":21,"base":1,"vat":0.21},{"rate":21,"base":2,"vat":0.42}]')$q$, :'company_a'), 'stejná sazba DPH dvakrát neprojde');
+select t_fails(format($q$insert into expenses (company_id, supplier_name, issue_date, total, vat_rows) values (%L, 'X', '2026-11-24', 1, '[{"rate":"21","base":1,"vat":0.21}]')$q$, :'company_a'), 'sazba musí být číslo');
+select t_fails(format($q$insert into expenses (company_id, supplier_name, issue_date, total, vat_rows) values (%L, 'X', '2026-11-24', 1, '{"rate":21}')$q$, :'company_a'), 'rozpis DPH musí být pole');
+select t_fails(format($q$insert into expenses (company_id, supplier_name, issue_date, total, buyer_ico) values (%L, 'X', '2026-11-24', 1, '123')$q$, :'company_a'), 'IČO odběratele má 8 číslic');
+delete from expenses where supplier_name = 'DEK a.s.';
 select t_fails(format($q$insert into expenses (company_id, supplier_name, issue_date, total) values (%L, 'X', '2026-11-20', 1)$q$, :'company_b'), 'výdaj do cizí firmy nejde');
 select t_fails(format($q$insert into expenses (company_id, supplier_name, issue_date, total, category) values (%L, 'X', '2026-11-20', 1, 'luxus')$q$, :'company_a'), 'neznámá kategorie výdaje');
 select t_eq((ai_quota(:'company_a') ->> 'receipts_used')::int, 0, 'na začátku měsíce je limit AI nevyčerpaný');

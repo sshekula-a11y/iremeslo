@@ -398,8 +398,20 @@ async function moduly(page, errors, jobUrl, run) {
     await page.fill("#e-supplier", "Barvy Laky test");
     await page.fill("#e-total", "1250");
     await page.fill("#e-desc", "Barva a štětce");
+    // Rozpis: celková částka → základ a DPH 21 %; doklad na cizí IČO ukáže varování
+    await page.click("button:has-text('Rozpočítat 21 %')");
+    expect(await page.inputValue("#vr-base-0") === "1033,06" && await page.inputValue("#vr-vat-0") === "216,94",
+      `rozpočet 21 %: ${await page.inputValue("#vr-base-0")} + ${await page.inputValue("#vr-vat-0")}`);
+    await page.fill("#e-buyer-ico", "25020137");
+    await page.waitForSelector("[role=alert]:has-text('jiné IČO')", { timeout: 5000 });
+    await page.fill("#e-buyer-ico", "00000019");
+    expect(await page.locator("[role=alert]:has-text('jiné IČO')").count() === 0, "varování zůstalo i u vlastního IČO");
     await Promise.all([page.waitForURL(/\/app\/vydaje$/, { timeout: 30000 }), visible(page, "button", /^Uložit výdaj$/).click()]);
     expect((await page.locator("main").innerText()).includes("Barvy Laky test"), "výdaj chybí v seznamu");
+    // po otevření je rozpis uložený
+    await page.click("a:has-text('Barvy Laky test')");
+    await page.waitForSelector("#vr-base-0", { timeout: 15000 });
+    expect(await page.inputValue("#vr-base-0") === "1033,06" && await page.inputValue("#e-buyer-ico") === "00000019", "rozpis nebo odběratel se neuložil");
   }, page);
 
   await step("pokladna: příjmový pokladní doklad", async () => {
@@ -525,7 +537,9 @@ async function soubory(page, jobUrl, st, tag) {
     const date = daysAgo(3);
     const pdf = await pdfFile("uctenka.pdf", `<h2>ESTI INTERNATIONAL s.r.o.</h2><p>IČO 25020137</p>
       <p>Daňový doklad č. UC-${st.run}</p><p>Datum vystavení ${czDate(date)}</p>
-      <p>Barva malířská 2× 605,00</p><p>Celkem k úhradě 1 210,00 Kč</p><p>Zaplaceno kartou</p>`);
+      <p>Odběratel: TEST e2e (smazat)</p><p>IČO 00000019</p>
+      <p>Barva malířská 2× 484,00</p><p>Kniha 242,00</p>
+      <p>21 % 800,00 168,00</p><p>12 % 216,07 25,93</p><p>Celkem k úhradě 1 210,00 Kč</p><p>Zaplaceno kartou</p>`);
     await page.goto(base + "/app/vydaje/novy", { waitUntil: "networkidle" });
     await page.locator("input[type=file]").setInputFiles(pdf);
     await page.waitForSelector("text=📄 PDF nahráno", { timeout: 30000 });
@@ -534,6 +548,12 @@ async function soubory(page, jobUrl, st, tag) {
     expect(/^1\s?210[,.]00$/.test(await page.inputValue("#e-total")), `částka: ${await page.inputValue("#e-total")}`);
     expect(await page.inputValue("#e-date") === date.toISOString().slice(0, 10), `datum: ${await page.inputValue("#e-date")}`);
     expect((await page.inputValue("#e-supplier")).length > 2, "dodavatel se nedoplnil");
+    expect(await page.inputValue("#vr-rate-0") === "21" && await page.inputValue("#vr-base-0") === "800,00" && await page.inputValue("#vr-vat-0") === "168,00", "sazba 21 % se nepřečetla");
+    expect(await page.inputValue("#vr-rate-1") === "12" && await page.inputValue("#vr-base-1") === "216,07", "sazba 12 % se nepřečetla");
+    expect(await page.inputValue("#e-buyer-ico") === "00000019", `odběratel: ${await page.inputValue("#e-buyer-ico")}`);
+    const sum = await page.locator("[aria-label=Souhrn]").innerText();
+    expect(/1\s016,07/.test(sum) && /193,93/.test(sum) && /1\s210,00/.test(sum), `souhrn: ${sum.replace(/\s+/g, " ")}`);
+    expect(await page.locator("[role=alert]:has-text('Rozpis dává')").count() === 0, "rozpis hlásí nesoulad, i když sedí");
     await Promise.all([page.waitForURL(/\/app\/vydaje$/, { timeout: 30000 }), visible(page, "button", /^Uložit výdaj$/).click()]);
   }, page);
 

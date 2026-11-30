@@ -23,6 +23,8 @@ export default async function ExpensePage({ params }: PageProps<"/app/vydaje/[id
     kind: e.kind, supplierName: e.supplier_name, supplierIco: e.supplier_ico ?? "", docNumber: e.doc_number ?? "", issueDate: e.issue_date,
     total: t(e.total), vatBase: t(e.vat_base), vat: t(e.vat), currency: e.currency, category: e.category, description: e.description ?? "",
     paidMethod: e.paid_method, jobId: e.job_id ?? "",
+    buyerName: e.buyer_name ?? "", buyerIco: e.buyer_ico ?? "",
+    vatRows: ((e.vat_rows ?? []) as { rate: number; base: number; vat: number }[]).map((r) => ({ rate: String(r.rate), base: t(r.base), vat: t(r.vat) })),
   };
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -30,7 +32,7 @@ export default async function ExpensePage({ params }: PageProps<"/app/vydaje/[id
         <Link href="/app/vydaje" className="text-[14px] text-muted hover:text-ink">← Výdaje</Link>
         <h1 className="font-display text-[24px] font-extrabold">Výdaj – {e.supplier_name}</h1>
       </div>
-      <ExpenseForm companyId={company.id} expenseId={e.id} initial={initial} hasFile={!!e.file_path} jobs={ctx.jobs} ai={ctx.ai} today={todayInPrague()} vatPayer={company.vatPayer} />
+      <ExpenseForm companyId={company.id} expenseId={e.id} initial={initial} hasFile={!!e.file_path} jobs={ctx.jobs} ai={ctx.ai} today={todayInPrague()} vatPayer={company.vatPayer} ownIco={company.ico ?? null} />
     </div>
   );
 }

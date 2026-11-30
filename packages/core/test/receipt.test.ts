@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amountsIn, parseReceiptText, parseSpaydText } from "../src/index.ts";
+import { amountsIn, parseReceiptText, parseSpaydText, receiptBreakdown } from "../src/index.ts";
 
 const TODAY = "2026-11-26";
 
@@ -96,4 +96,48 @@ test("QR Platba", () => {
     amount: 1873.5, vs: "20260153", dueDate: "2026-12-02", iban: "CZ6508000000192000145399",
   });
   assert.equal(parseSpaydText("https://example.com"), null);
+});
+
+test("rekapitulace DPH po sazbách a odběratel na účtence", () => {
+  const text = `Stavebniny DEK a.s.
+IČO 27636801
+Daňový doklad č. 2026/77812
+Datum: 24.11.2026
+Odběratel: Malíř Novák
+IČO: 12345679
+Barva 1 210,00
+Kniha návodů 224,00
+Sazba Základ DPH Celkem
+21 % 1 000,00 210,00 1 210,00
+12 % 200,00 24,00 224,00
+21% 1000,00 210,00
+CELKEM K ÚHRADĚ 1 434,00 Kč`;
+  const r = parseReceiptText(text, TODAY, "12345679");
+  assert.equal(r.supplierIco, "27636801");
+  assert.deepEqual(r.vatRows, [{ rate: 21, base: 1000, vat: 210 }, { rate: 12, base: 200, vat: 24 }]); // 21 % jen jednou
+  assert.equal(r.vatBase, 1200);
+  assert.equal(r.vat, 234);
+  assert.equal(r.total, 1434);
+  assert.equal(r.buyerIco, "12345679");
+  assert.equal(r.buyerName, "Malíř Novák");
+  assert.deepEqual(receiptBreakdown(r.total, r.vatRows), { base: 1200, vat: 234, gross: 1434, consistent: true });
+});
+
+test("odběratel: jiná firma a dopočet celkové částky z rekapitulace", () => {
+  const text = `Hornbach s.r.o.
+IČO 27645312
+Kupující: Jiná Firma s.r.o.
+IČO 25020137
+21 % 500,00 105,00`;
+  const r = parseReceiptText(text, TODAY, "12345679");
+  assert.equal(r.buyerIco, "25020137");
+  assert.equal(r.buyerName, "Jiná Firma s.r.o.");
+  assert.equal(r.total, 605);
+  // „zákaznická linka“ není odběratel
+  assert.equal(parseReceiptText("Lidl\nZákaznická linka 800 123 456\nCelkem 99,90", TODAY).buyerName, null);
+});
+
+test("rozpis bez rekapitulace a nesedící rekapitulace", () => {
+  assert.deepEqual(receiptBreakdown(250, []), { base: 250, vat: 0, gross: 250, consistent: null });
+  assert.equal(receiptBreakdown(2000, [{ rate: 21, base: 1000, vat: 210 }]).consistent, false);
 });
