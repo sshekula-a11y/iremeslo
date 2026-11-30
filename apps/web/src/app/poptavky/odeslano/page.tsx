@@ -26,7 +26,10 @@ export default function InquirySentPage() {
               <p className="mt-2 text-[15px] text-muted">Otevřete e-mail a klikněte na <strong className="text-ink">Potvrdit a zveřejnit poptávku</strong>. Hned potom ji uvidí řemeslníci z vašeho oboru a kraje.</p>
             </div>
             <p className="text-[14px] text-muted">E-mail nevidíte? Podívejte se i do složky Spam nebo Hromadné. Odkaz platí 3 dny.</p>
-            <Link href="/poptavky" className="btn-ghost">Prohlédnout poptávky</Link>
+            <div className="border-t border-line pt-4">
+              <p className="text-[14px] text-muted">Vaše poptávka se v seznamu objeví až po potvrzení e-mailu.</p>
+              <Link href="/poptavky" className="btn-ghost mt-2">Prohlédnout ostatní poptávky</Link>
+            </div>
           </div>
         </section>
       </div>
