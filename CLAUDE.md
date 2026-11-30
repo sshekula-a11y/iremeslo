@@ -26,6 +26,12 @@ Výsledek hlásit poctivě: co prošlo, co selhalo, co se netestovalo a proč.
 - Předplatné v testu neobjednávat (spotřebuje variabilní symbol a pošle fakturu), jen zobrazit.
 - Skutečných uživatelů ani jejich dat se nedotýkat; po testu vše smazat (`e2e/sql/uklid.sql`).
 
+## Souhlas majitele
+
+Majitel dal trvalé „ANO“ pro běžné kroky: spouštění testů, přípravu a úklid zkušebních dat, nahrání a nasazení
+otestovaných oprav. Zvlášť se dál ptát jen u: změn nebo mazání skutečných dat uživatelů, cen a obchodních podmínek,
+akcí v administraci za uživatele a nevratných změn mimo projekt (účty, domény, DNS, klíče).
+
 ## Ostatní
 
 - Klíče a tajné údaje nikdy do kódu, proměnných ani chatu – jen přes administraci /ssh nebo nastavení poskytovatele.
