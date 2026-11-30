@@ -14,7 +14,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "prace", label: "Zakázky", icon: "briefcase", items: [
       { href: "/app/zakazky", label: "Zakázky" },
       { href: "/app/kalendar", label: "Kalendář" },
-      { href: "/poptavky", label: "Poptávky zákazníků" },
+      { href: "/poptavky", label: "Veřejné poptávky" },
       { href: "/app/nabidky", label: "Odeslané nabídky" },
       { href: "/app/hodnoceni", label: "Hodnocení zákazníků" },
       { href: "/app/cenik", label: "Ceník prací a materiálu" },

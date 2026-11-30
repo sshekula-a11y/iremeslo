@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SITE_LINKS, SITE_LINKS_MORE, type SiteSection } from "@/lib/site-links";
+import { useSignedIn } from "@/lib/use-signed-in";
 
 /** Tlačítko „Menu“ (telefon, tablet, menší počítač) a rozbalený seznam odkazů pod hlavičkou. */
 export function SiteMenu({ current }: { current?: SiteSection }) {
   const [open, setOpen] = useState(false);
+  const signedIn = useSignedIn();
 
   useEffect(() => {
     if (!open) return;
@@ -39,14 +41,22 @@ export function SiteMenu({ current }: { current?: SiteSection }) {
           <ul className="mx-auto max-w-6xl px-4 py-2 sm:px-5">
             {SITE_LINKS.map((l) => item(l))}
             {SITE_LINKS_MORE.map((l) => item(l, true))}
-            <li>
-              <Link href="/prihlaseni" onClick={() => setOpen(false)} className="flex min-h-12 items-center border-b border-line text-[17px] font-semibold text-ink">
-                Přihlášení
-              </Link>
-            </li>
-            <li className="py-3 md:hidden">
-              <Link href="/prihlaseni?rezim=registrace" onClick={() => setOpen(false)} className="btn-dark w-full">Vyzkoušet 30 dní zdarma</Link>
-            </li>
+            {signedIn ? (
+              <li className="py-3">
+                <Link href="/app" onClick={() => setOpen(false)} className="btn-dark w-full">← Zpět do aplikace</Link>
+              </li>
+            ) : (
+              <>
+                <li>
+                  <Link href="/prihlaseni" onClick={() => setOpen(false)} className="flex min-h-12 items-center border-b border-line text-[17px] font-semibold text-ink">
+                    Přihlášení
+                  </Link>
+                </li>
+                <li className="py-3 md:hidden">
+                  <Link href="/prihlaseni?rezim=registrace" onClick={() => setOpen(false)} className="btn-dark w-full">Vyzkoušet 30 dní zdarma</Link>
+                </li>
+              </>
+            )}
           </ul>
         </nav>
       )}

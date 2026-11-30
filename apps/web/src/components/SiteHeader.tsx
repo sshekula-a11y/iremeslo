@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { SiteMenu } from "@/components/SiteMenu";
+import { SiteAccountLinks } from "@/components/SiteAccountLinks";
 import { SITE_LINKS, type SiteSection } from "@/lib/site-links";
 
 /**
  * Horní lišta veřejného webu. Na širokém počítači odkazy v řádku, jinak tlačítko „Menu“.
- * „Zadat poptávku“ (cesta zákazníka) je vidět vždy, „Vyzkoušet zdarma“ (registrace firmy) od tabletu.
+ * „Zadat poptávku“ (cesta zákazníka) je vidět vždy, „Vyzkoušet zdarma“ (registrace firmy) od tabletu;
+ * přihlášený vidí místo toho „Do aplikace“ (SiteAccountLinks).
  */
 export function SiteHeader({ current }: { current?: SiteSection }) {
   return (
@@ -24,13 +26,7 @@ export function SiteHeader({ current }: { current?: SiteSection }) {
           ))}
         </nav>
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <Link href="/prihlaseni" className="hidden rounded-lg px-2.5 py-2 text-[15px] font-semibold text-ink hover:text-accent-ink xl:inline-flex">Přihlášení</Link>
-          <Link href="/poptavky/nova" className="btn-primary min-h-10 whitespace-nowrap px-2.5 text-[14px] min-[390px]:px-3 sm:px-4 sm:text-[15px]">
-            Zadat poptávku
-          </Link>
-          <Link href="/prihlaseni?rezim=registrace" className="btn-dark hidden min-h-10 whitespace-nowrap px-4 text-[15px] md:inline-flex">
-            Vyzkoušet zdarma
-          </Link>
+          <SiteAccountLinks />
           <SiteMenu current={current} />
         </div>
       </div>

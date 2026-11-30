@@ -89,6 +89,11 @@ async function verejne() {
     await checkPage(page, p, errors, { width: 1280 });
     await page.setViewportSize({ width: 390, height: 844 });
   }, page);
+  await step("nepřihlášený vidí v hlavičce Zadat poptávku, ne Do aplikace", async () => {
+    await page.goto(base + "/poptavky", { waitUntil: "networkidle" });
+    expect(await visible(page, "header a", /^Zadat poptávku$/).count() === 1, "chybí Zadat poptávku");
+    expect(await page.locator("header a[href='/app']").count() === 0, "nepřihlášenému se ukazuje Do aplikace");
+  }, page);
   await step("formulář poptávky: kroky bez předčasných chyb a s kontrolou při odeslání", () => inquiryFormChecks(page), page);
 }
 
@@ -198,6 +203,15 @@ async function testy() {
     "/app/vydaje/novy", "/app/pokladna", "/app/sklad", "/app/stroje", "/app/zamestnanci", "/app/ziskovost", "/app/ucetni", "/app/cenik",
     "/app/hledat?q=test", "/app/nastaveni", "/app/nastaveni/faktura", "/app/predplatne", "/app/listiny/nova?typ=prijmovy-doklad", "/app/moje-zakazky", "/app/hodnoceni"];
   for (const p of appPaths) await step(`stránka aplikace ${p}`, () => checkPage(page, p, errors), page);
+
+  await step("menu → Veřejné poptávky: zůstane přihlášený a vrátí se do aplikace", async () => {
+    await page.goto(base + "/app", { waitUntil: "networkidle" });
+    await page.click("button[aria-label='Otevřít menu']");
+    await Promise.all([page.waitForURL(/\/poptavky$/, { timeout: 30000 }), visible(page, "a", /^Veřejné poptávky$/).click()]);
+    await page.waitForSelector("header a[href='/app']:visible", { timeout: 15000 });
+    expect(!(await visible(page, "header a", /^Přihlášení$/).count()), "přihlášenému web ukazuje „Přihlášení“");
+    await Promise.all([page.waitForURL(/\/app$/, { timeout: 30000 }), page.click("header a[href='/app']:visible")]);
+  }, page);
 
   let jobUrl = "";
   await step("nová zakázka s automatickým ukládáním konceptu", async () => {
