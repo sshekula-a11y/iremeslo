@@ -29,10 +29,11 @@ export default async function CashBookPage() {
           <Link href="/app/listiny/nova?typ=prijmovy-doklad" className="btn-primary">+ Příjem (PPD)</Link>
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-3 sm:max-w-2xl">
-        <div className="card px-4 py-3"><p className="text-[13px] text-muted">Příjmy</p><p className="num font-display text-[20px] font-extrabold">{formatCzk(income)}</p></div>
-        <div className="card px-4 py-3"><p className="text-[13px] text-muted">Výdaje</p><p className="num font-display text-[20px] font-extrabold">{formatCzk(outflow)}</p></div>
-        <div className="card px-4 py-3"><p className="text-[13px] text-muted">Zůstatek</p><p className={`num font-display text-[20px] font-extrabold ${income - outflow < 0 ? "text-warn" : ""}`}>{formatCzk(income - outflow)}</p></div>
+      {/* Telefon: pod sebou (částky jako 12 500,00 Kč se do třetiny šířky nevejdou), od tabletu vedle sebe. */}
+      <div className="grid gap-2 sm:max-w-2xl sm:grid-cols-3 sm:gap-3">
+        <div className="card flex items-baseline justify-between gap-3 px-4 py-3 sm:block"><p className="text-[13px] text-muted">Příjmy</p><p className="num font-display text-[20px] font-extrabold">{formatCzk(income)}</p></div>
+        <div className="card flex items-baseline justify-between gap-3 px-4 py-3 sm:block"><p className="text-[13px] text-muted">Výdaje</p><p className="num font-display text-[20px] font-extrabold">{formatCzk(outflow)}</p></div>
+        <div className="card flex items-baseline justify-between gap-3 px-4 py-3 sm:block"><p className="text-[13px] text-muted">Zůstatek</p><p className={`num font-display text-[20px] font-extrabold ${income - outflow < 0 ? "text-warn" : ""}`}>{formatCzk(income - outflow)}</p></div>
       </div>
       <div className="card divide-y divide-line">
         {rows.length === 0 && <p className="px-4 py-10 text-center text-muted">Zatím žádné pokladní doklady. Příjmový doklad vystavíte i přímo u nezaplacené faktury.</p>}

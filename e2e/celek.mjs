@@ -279,6 +279,10 @@ async function testy() {
     await checkPage(page, "/app", errors);
   }, page);
 
+  await moduly(page, errors, jobUrl, st.run);
+  // Znovu všechny stránky, teď s daty (dlouhé částky, seznamy) – prázdné stránky chybu rozložení často skryjí.
+  for (const p of appPaths) await step(`stránka s daty ${p}`, () => checkPage(page, p, errors), page);
+
   await step("potvrzení poptávky odkazem z e-mailu", async () => {
     const { page: z, errors: ze } = await newPage();
     await checkPage(z, `/poptavky/sprava?t=${st.token}`, ze);
@@ -298,6 +302,147 @@ async function testy() {
     await page.goto(base + "/app", { waitUntil: "networkidle" });
     expect(/prihlaseni/.test(page.url()), "po odhlášení jde dál otevřít aplikace");
   }, page);
+}
+
+/** Práce v jednotlivých modulech – každý krok něco opravdu uloží a zkontroluje výsledek. */
+async function moduly(page, errors, jobUrl, run) {
+  const stock = `Malířská barva ${run}`, car = `Dodávka ${run}`;
+  const ok = async (text) => page.waitForSelector(`[role=status]:has-text("${text}")`, { timeout: 30000 });
+
+  await step("nastavení: bankovní účet (pro QR Platbu)", async () => {
+    await page.goto(base + "/app/nastaveni", { waitUntil: "networkidle" });
+    await page.fill("#bank_account", "2225294002/5500");
+    await page.locator("#bank_account").blur();
+    await page.waitForSelector("text=IBAN CZ", { timeout: 10000 });
+    await visible(page, "button", /^Uložit nastavení$/).click();
+    await ok("Uloženo");
+  }, page);
+
+  await step("zákazníci: nový zákazník", async () => {
+    await page.goto(base + "/app/zakaznici", { waitUntil: "networkidle" });
+    await page.fill("#c-name", "Petra Testová");
+    await page.fill("#c-email", "delivered+e2e-zakaznik@resend.dev");
+    await page.fill("#c-street", "Lipová 12");
+    await visible(page, "button", /^Uložit zákazníka$/).click();
+    await ok("Uloženo: Petra Testová");
+    await page.reload({ waitUntil: "networkidle" });
+    expect((await page.locator("main").innerText()).includes("Petra Testová"), "zákazník chybí v seznamu");
+  }, page);
+
+  await step("zaměstnanci: nový zaměstnanec se sazbou", async () => {
+    await page.goto(base + "/app/zamestnanci", { waitUntil: "networkidle" });
+    await page.fill("#e-name", "Karel Pomocník");
+    await page.fill("#e-hour", "320");
+    await page.fill("#e-day", "2600");
+    await page.getByRole("button", { name: "Přidat zaměstnance" }).click();
+    await ok("Přidáno: Karel Pomocník");
+  }, page);
+
+  await step("sklad: položka, příjem a výdej", async () => {
+    await page.goto(base + "/app/sklad", { waitUntil: "networkidle" });
+    await page.fill("#new-name", stock);
+    await page.fill("#new-price", "520");
+    await page.fill("#new-qty", "10");
+    await visible(page, "button", /^Přidat na sklad$/).click();
+    await ok(`Přidáno: ${stock}`);
+    await page.reload({ waitUntil: "networkidle" });
+    const item = page.locator("details", { hasText: stock }).first();
+    await item.locator("summary").click();
+    await item.locator("label", { hasText: /^Příjem$/ }).click();
+    await item.locator("input[name=qty]").fill("5");
+    await item.locator("button", { hasText: /^Přijmout$/ }).click();
+    await item.locator(`[role=status]:has-text("Nový stav: 15")`).waitFor({ timeout: 30000 });
+    await item.locator("label", { hasText: /^Výdej$/ }).click();
+    await item.locator("input[name=qty]").fill("3");
+    await item.locator("button", { hasText: /^Vydat$/ }).click();
+    await item.locator(`[role=status]:has-text("Nový stav: 12")`).waitFor({ timeout: 30000 });
+  }, page);
+
+  await step("stroje: auto na naftu – cena za km z aktuální ceny paliva", async () => {
+    await page.goto(base + "/app/stroje", { waitUntil: "networkidle" });
+    await page.fill("#new-name", car);
+    await page.fill("#new-purchase", "300000");
+    await page.fill("#new-life", "300000");
+    await page.fill("#new-fuelUse", "8,5");
+    await page.locator("[role=status]:visible", { hasText: "Palivo na 1 km" }).first().waitFor({ timeout: 10000 });
+    await page.locator("[role=status]:visible", { hasText: "za km" }).first().waitFor({ timeout: 10000 });
+    await page.getByRole("button", { name: "Přidat", exact: true }).click();
+    await ok(`Přidáno: ${car}`);
+  }, page);
+
+  await step("výdaje: ruční výdaj", async () => {
+    await page.goto(base + "/app/vydaje/novy", { waitUntil: "networkidle" });
+    await page.fill("#e-supplier", "Barvy Laky test");
+    await page.fill("#e-total", "1250");
+    await page.fill("#e-desc", "Barva a štětce");
+    await Promise.all([page.waitForURL(/\/app\/vydaje$/, { timeout: 30000 }), visible(page, "button", /^Uložit výdaj$/).click()]);
+    expect((await page.locator("main").innerText()).includes("Barvy Laky test"), "výdaj chybí v seznamu");
+  }, page);
+
+  await step("pokladna: příjmový pokladní doklad", async () => {
+    await page.goto(base + "/app/listiny/nova?typ=prijmovy-doklad", { waitUntil: "networkidle" });
+    await page.fill("#cpName", "Jan Zákazník");
+    await page.fill("#amount", "2000");
+    await page.fill("#purpose", "Záloha na výmalbu");
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}$/, { timeout: 30000 }), visible(page, "button", /^Vystavit$/).click()]);
+    await checkPage(page, "/app/pokladna", errors);
+    expect((await page.locator("main").innerText()).includes("Záloha na výmalbu"), "doklad chybí v pokladně");
+  }, page);
+
+  let contractUrl = "";
+  await step("smlouva o dílo ze zakázky + podpis prstem (zhotovitel)", async () => {
+    const jobId = jobUrl.split("/").pop();
+    await page.goto(`${base}/app/doklady/nova?zakazka=${jobId}&typ=smlouva`, { waitUntil: "networkidle" });
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}$/, { timeout: 60000 }), visible(page, "button", /^Vystavit smlouvu a předávací protokol$/).click()]);
+    contractUrl = page.url();
+    await page.locator("li", { hasText: "Za zhotovitele" }).locator("button", { hasText: /^Podepsat zde$/ }).click();
+    await signInDialog(page, "Tomáš Řemeslník");
+    await page.waitForSelector("text=✓ Tomáš Řemeslník", { timeout: 30000 });
+  }, page);
+
+  await step("smlouva: zákazník podepíše odkazem na svém telefonu", async () => {
+    expect(contractUrl, "chybí smlouva");
+    await page.locator("li", { hasText: "Za objednatele" }).locator("button", { hasText: /^Poslat odkaz$/ }).click();
+    await page.click("text=Jen vytvořit odkaz");
+    await page.waitForSelector("#sign-url", { timeout: 30000 });
+    const path = new URL(await page.inputValue("#sign-url")).pathname;
+    const { page: z, errors: ze } = await newPage();
+    await checkPage(z, path, ze);
+    await z.locator("button", { hasText: /^Podepsat prstem$/ }).first().click();
+    await signInDialog(z, "Jan Zákazník");
+    await z.waitForSelector("h1:has-text('Podepsáno')", { timeout: 30000 });
+    await z.context().close();
+    await page.goto(contractUrl, { waitUntil: "networkidle" });
+    expect(/podepsaný oběma stranami/.test(await page.locator("main").innerText()), "smlouva není podepsaná oběma stranami");
+    await pdfDownload(page);
+  }, page);
+
+  await step("rychlá faktura bez zakázky", async () => {
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    if (await page.locator("#q-client").count()) await page.selectOption("#q-client", "");
+    await page.click("button:has-text('Soukromá osoba')");
+    await page.fill("#q-name", "Eva Rychlá");
+    await page.fill("input[aria-label='Popis položky 1']", "Oprava omítky");
+    await page.getByLabel(/^Cena\/j/).first().fill("1500");
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
+    await page.waitForSelector("[aria-label='Faktura vystavena']", { timeout: 15000 });
+    await pdfDownload(page);
+  }, page);
+}
+
+/** Podpis v dialogu: tah prstem po ploše, jméno, souhlas, potvrzení. */
+async function signInDialog(page, name) {
+  const canvas = page.locator("canvas[aria-label='Plocha pro podpis prstem']");
+  await canvas.waitFor({ timeout: 15000 });
+  const b = await canvas.boundingBox();
+  await page.mouse.move(b.x + 30, b.y + 60);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(b.x + 30 + i * 20, b.y + 60 + (i % 2 ? 50 : 0), { steps: 3 });
+  await page.mouse.up();
+  await page.fill("#sign-name", name);
+  await page.locator("[role=dialog] input[type=checkbox]").check();
+  await page.click("[role=dialog] button:has-text('Potvrdit podpis')");
+  await page.waitForSelector("canvas[aria-label='Plocha pro podpis prstem']", { state: "detached", timeout: 30000 });
 }
 
 /** Viditelný prvek s daným textem (na telefonu a počítači bývá totéž tlačítko dvakrát, jedno skryté). */
