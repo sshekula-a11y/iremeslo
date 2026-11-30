@@ -40,7 +40,7 @@ test("pásma paušální daně podle výdajového paušálu", () => {
 
 test("porovnání režimů pro řemeslníka s příjmy 1 mil. Kč", () => {
   const r = compareRegimes({ year: 2026, income: 1_000_000, actualExpenses: 300_000, flatRate: 80, vatPayer: false })!;
-  const [actual, flat, flatTax] = r;
+  const [actual, flat, flatTax] = r as [NonNullable<(typeof r)[0]>, NonNullable<(typeof r)[0]>, NonNullable<(typeof r)[0]>];
   assert.equal(actual.profit, 700_000);
   assert.equal(flat.expenses, 800_000);
   assert.equal(flat.profit, 200_000);
@@ -50,7 +50,7 @@ test("porovnání režimů pro řemeslníka s příjmy 1 mil. Kč", () => {
   assert.ok(flat.total < actual.total);
   // limit výdajového paušálu 80 %: 1,6 mil. Kč
   const big = compareRegimes({ year: 2026, income: 2_500_000, actualExpenses: 0, flatRate: 80, vatPayer: true })!;
-  assert.equal(big[1].expenses, 1_600_000);
+  assert.equal(big[1]!.expenses, 1_600_000);
   assert.equal(big.length, 2);
   assert.equal(compareRegimes({ year: 2019, income: 1, actualExpenses: 0, flatRate: 80, vatPayer: false }), null);
 });

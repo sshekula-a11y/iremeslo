@@ -118,7 +118,7 @@ export function compareRegimes(input: { year: number; income: number; actualExpe
   ];
   const band = flatTaxBand(income, input.flatRate, input.vatPayer);
   if (band) {
-    const total = p.flatTaxYear[band - 1];
+    const total = p.flatTaxYear[band - 1]!;
     out.push({ regime: "flat_tax", expenses: 0, profit: 0, taxBase: 0, tax: total, social: 0, health: 0, total, band });
   }
   return out;

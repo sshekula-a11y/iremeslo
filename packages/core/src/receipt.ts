@@ -30,7 +30,7 @@ export function amountsIn(line: string): number[] {
   const out: number[] = [];
   const re = /(?<![\d.,])(-?\d{1,3}(?:[  .]\d{3})+|-?\d+)(?:([.,])(\d{2})(?!\d)|,-)(?![\d%])/g;
   for (const m of line.matchAll(re)) {
-    const whole = m[1].replace(/[  .]/g, "");
+    const whole = m[1]!.replace(/[  .]/g, "");
     const n = Number(`${whole}.${m[3] ?? "00"}`);
     if (Number.isFinite(n)) out.push(n);
   }
@@ -92,11 +92,11 @@ export function parseReceiptText(text: string, today: string, ownIco?: string | 
   const icos: { ico: string; i: number }[] = [];
   low.forEach((l, i) => {
     for (const m of l.matchAll(/\bi\s?c\s?o?\b\s*[:.]?\s*((?:\d\s?){6,8})(?!\d)/g)) {
-      const ico = m[1].replace(/\s/g, "").padStart(8, "0");
+      const ico = m[1]!.replace(/\s/g, "").padStart(8, "0");
       if (isValidIco(ico)) icos.push({ ico, i });
     }
     for (const m of l.matchAll(/\bdic\b\s*[:.]?\s*cz\s?(\d{8})(?!\d)/g)) {
-      if (isValidIco(m[1])) icos.push({ ico: m[1], i });
+      if (isValidIco(m[1]!)) icos.push({ ico: m[1]!, i });
     }
   });
   const buyerAt = low.findIndex((l) => /odberatel|prijemce|zakaznik/.test(l));
@@ -109,7 +109,7 @@ export function parseReceiptText(text: string, today: string, ownIco?: string | 
   const dateKeys = [/datum\s*(vystaveni|uskutecneni|prodeje|nakupu)|duzp|vystaveno/, /datum|dne|cas\b/];
   for (const key of dateKeys) {
     for (let i = 0; i < low.length && !issueDate; i++) {
-      if (key.test(low[i])) issueDate = datesIn(lines[i], today)[0] ?? (lines[i + 1] ? datesIn(lines[i + 1], today)[0] ?? null : null);
+      if (key.test(low[i]!)) issueDate = datesIn(lines[i]!, today)[0] ?? (lines[i + 1] ? datesIn(lines[i + 1]!, today)[0] ?? null : null);
     }
     if (issueDate) break;
   }
@@ -120,10 +120,10 @@ export function parseReceiptText(text: string, today: string, ownIco?: string | 
   let total: number | null = null;
   for (const key of TOTAL_KEYS) {
     for (let i = low.length - 1; i >= 0; i--) {
-      if (!key.test(low[i]) || /bez\s*dph|zaklad|vraceno|vratit/.test(low[i])) continue;
-      const a = amountsIn(lines[i]).filter((n) => n > 0);
-      const next = a.length ? a : lines[i + 1] ? amountsIn(lines[i + 1]).filter((n) => n > 0) : [];
-      if (next.length) { total = next[next.length - 1]; break; }
+      if (!key.test(low[i]!) || /bez\s*dph|zaklad|vraceno|vratit/.test(low[i]!)) continue;
+      const a = amountsIn(lines[i]!).filter((n) => n > 0);
+      const next = a.length ? a : lines[i + 1] ? amountsIn(lines[i + 1]!).filter((n) => n > 0) : [];
+      if (next.length) { total = next[next.length - 1]!; break; }
     }
     if (total !== null) break;
   }
@@ -136,7 +136,7 @@ export function parseReceiptText(text: string, today: string, ownIco?: string | 
     if (!rate) continue;
     const a = amountsIn(l.replace(/(?<!\d)(21|12|15|10)\s?%/, " "));
     for (let k = 0; k + 1 < a.length; k++) {
-      const [b, v] = [a[k], a[k + 1]];
+      const b = a[k]!, v = a[k + 1]!;
       if (b > 0 && Math.abs(b * Number(rate[1]) / 100 - v) <= Math.max(0.02 * v, 1)) { vatBase += b; vat += v; vatRows++; break; }
     }
   }
@@ -145,8 +145,8 @@ export function parseReceiptText(text: string, today: string, ownIco?: string | 
   // Číslo dokladu
   let docNumber: string | null = null;
   for (let i = 0; i < low.length && !docNumber; i++) {
-    const m = lines[i].match(/(?:faktura|doklad|uctenka|účtenka|účet|uctu|paragon|c\.\s*dokladu|cislo\s*dokladu|číslo\s*dokladu|var(?:iabilni|iabilní)?\.?\s*symbol|vs)\s*(?:c\.|č\.|cislo|číslo|:)?\s*[:#]?\s*([A-Z0-9][A-Z0-9/\-]{2,24})/i);
-    if (m && /\d/.test(m[1])) docNumber = m[1];
+    const m = lines[i]!.match(/(?:faktura|doklad|uctenka|účtenka|účet|uctu|paragon|c\.\s*dokladu|cislo\s*dokladu|číslo\s*dokladu|var(?:iabilni|iabilní)?\.?\s*symbol|vs)\s*(?:c\.|č\.|cislo|číslo|:)?\s*[:#]?\s*([A-Z0-9][A-Z0-9/\-]{2,24})/i);
+    if (m && /\d/.test(m[1]!)) docNumber = m[1]!;
   }
   if (docNumber) found.push("číslo dokladu");
 
@@ -187,6 +187,6 @@ export function parseSpaydText(raw: string): { amount: number | null; vs: string
     amount: Number.isFinite(am) && am > 0 ? am : null,
     vs: typeof f["X-VS"] === "string" && /^\d{1,10}$/.test(f["X-VS"]) ? f["X-VS"] : null,
     dueDate: dt,
-    iban: typeof f.ACC === "string" ? f.ACC.split("+")[0] : null,
+    iban: typeof f.ACC === "string" ? f.ACC.split("+")[0]! : null,
   };
 }
