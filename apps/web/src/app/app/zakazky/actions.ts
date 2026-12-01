@@ -50,7 +50,9 @@ export async function saveJob(draft: JobDraft): Promise<SaveResult> {
   const payload = {
     id: d.id ?? "",
     title: d.title,
-    status: d.status,
+    // Stav uložené zakázky formulář nemění (mění se sám: nabídka, přijetí, faktura, platba, tlačítko Hotovo) –
+    // jinak by uložení se starým stavem z formuláře přepsalo novější stav v databázi.
+    ...(d.id ? {} : { status: d.status }),
     client_id: d.clientId,
     new_client_name: d.clientId ? "" : d.newClientName,
     new_client_phone: d.newClientPhone,
@@ -83,4 +85,21 @@ export async function saveJob(draft: JobDraft): Promise<SaveResult> {
   revalidatePath("/app/zakazky");
   revalidatePath("/app");
   return { ok: true, id: String(data) };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Tlačítko Hotovo: zakázka dokončena (nebo zpět mezi rozpracované). Vyfakturovanou ani zaplacenou nemění. */
+export async function setJobDone(jobId: string, done: boolean): Promise<{ ok: boolean; error?: string }> {
+  const company = await requireStaff();
+  if (!UUID_RE.test(jobId)) return { ok: false, error: "Neplatná zakázka." };
+  const supabase = await createClient();
+  const q = supabase.from("jobs").update({ status: done ? "done" : "approved" }).eq("company_id", company.id).eq("id", jobId);
+  const { data, error } = await (done ? q.in("status", ["inquiry", "quote_sent", "approved", "in_progress", "rejected"]) : q.eq("status", "done")).select("id");
+  if (error) return { ok: false, error: error.message.includes("jen pro čtení") ? "Účet je v režimu jen pro čtení." : "Stav se nepodařilo změnit." };
+  if (!data?.length) return { ok: false, error: "Zakázka je už vyfakturovaná nebo zaplacená." };
+  revalidatePath("/app/zakazky");
+  revalidatePath(`/app/zakazky/${jobId}`);
+  revalidatePath("/app");
+  return { ok: true };
 }

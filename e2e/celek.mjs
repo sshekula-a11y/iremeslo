@@ -272,6 +272,28 @@ async function testy() {
     expect(/schválen|odsouhlasen/i.test(await row.innerText()), `stav zakázky se nezměnil: ${(await row.innerText()).replace(/\s+/g, " ")}`);
   }, page);
 
+  await step("tlačítko Hotovo: dokončí zakázku, uložení formuláře stav nepřepíše, jde vrátit", async () => {
+    const path = new URL(jobUrl).pathname;
+    const badge = async () => (await page.locator(`a[href="${path}"]`).first().innerText()).replace(/\s+/g, " ");
+    await page.goto(jobUrl, { waitUntil: "networkidle" });
+    await page.click("button:has-text('✓ Hotovo')");
+    await page.waitForSelector("[role=status]:has-text('Dokončeno')", { timeout: 30000 });
+    // uložení zakázky (formulář má načtený starší stav) nesmí stav vrátit zpět
+    await page.fill("#title", "Výmalba bytu – test e2e");
+    await visible(page, "button", /^Uložit( zakázku)?$/).click();
+    await page.waitForSelector("[role=status]:visible:has-text('Uloženo')", { timeout: 30000 });
+    await page.goto(base + "/app/zakazky", { waitUntil: "networkidle" });
+    expect(/Dokončeno/.test(await badge()), `po uložení formuláře není zakázka dokončená: ${await badge()}`);
+    await page.goto(jobUrl, { waitUntil: "networkidle" });
+    await page.click("button:has-text('Vrátit mezi rozpracované')");
+    await page.waitForSelector("button:has-text('✓ Hotovo')", { timeout: 30000 });
+    await page.goto(base + "/app/zakazky", { waitUntil: "networkidle" });
+    expect(/Schváleno/.test(await badge()), `po vrácení: ${await badge()}`);
+    await page.goto(jobUrl, { waitUntil: "networkidle" });
+    await page.click("button:has-text('✓ Hotovo')");
+    await page.waitForSelector("[role=status]:has-text('Dokončeno')", { timeout: 30000 });
+  }, page);
+
   await step("faktura ze zakázky + PDF + zaplaceno", async () => {
     await page.goto(jobUrl, { waitUntil: "networkidle" });
     await Promise.all([page.waitForURL(/doklady\/nova/), visible(page, "a", /^Vystavit fakturu$/).click()]);
@@ -279,6 +301,8 @@ async function testy() {
     await pdfDownload(page);
     await visible(page, "button", /^Zaplaceno/).click();
     await page.waitForFunction(() => !document.querySelector("#paid-on"), null, { timeout: 30000 });
+    await page.goto(jobUrl, { waitUntil: "networkidle" });
+    expect(await page.locator("button:has-text('✓ Hotovo'), button:has-text('Vrátit mezi rozpracované')").count() === 0, "u zaplacené zakázky má Hotovo zmizet");
   }, page);
   await step("faktura v seznamu, ziskovost a přehled", async () => {
     await checkPage(page, "/app/faktury", errors);

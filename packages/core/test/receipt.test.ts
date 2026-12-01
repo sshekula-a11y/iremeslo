@@ -141,3 +141,16 @@ test("rozpis bez rekapitulace a nesedící rekapitulace", () => {
   assert.deepEqual(receiptBreakdown(250, []), { base: 250, vat: 0, gross: 250, consistent: null });
   assert.equal(receiptBreakdown(2000, [{ rate: 21, base: 1000, vat: 210 }]).consistent, false);
 });
+
+test("rozpoznaný text: šum z QR kódu se zahodí, text účtenky zůstane", async () => {
+  const { cleanOcrLines } = await import("../src/index.ts");
+  const noise = [
+    { text: "=\" E [m]", confidence: 77 }, { text: "[=] E: [=]", confidence: 65 }, { text: "[s] šet [m]", confidence: 60 },
+    { text: "„l | [B]", confidence: 44 }, { text: "BE ožení", confidence: 15 }, { text: "z M a", confidence: 25 },
+  ];
+  const real = [
+    { text: "HORNBACH Baumarkt CS spol. s r.o.", confidence: 94 }, { text: "21% 1 548,35 325,15", confidence: 95 },
+    { text: "CELKEM K ÚHRADĚ 1 873,50 Kč", confidence: 94 }, { text: "Platba kartou VISA ****1234", confidence: 94 }, { text: "20.11.2026 14:32", confidence: 95 },
+  ];
+  assert.deepEqual(cleanOcrLines([...noise, ...real]), real.map((r) => r.text));
+});

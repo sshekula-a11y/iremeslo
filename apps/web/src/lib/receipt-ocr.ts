@@ -4,7 +4,7 @@
  *  2) rozpoznání textu (Tesseract, čeština): text pak rozebere parseReceiptText na serveru.
  * Knihovny se načtou až při prvním použití (poprvé se stáhne asi 6 MB z našeho webu, pak je to v mezipaměti prohlížeče).
  */
-import { parseSpaydText } from "@iremeslo/core";
+import { cleanOcrLines, parseSpaydText } from "@iremeslo/core";
 
 async function toCanvas(blob: Blob, maxSide: number): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(blob);
@@ -73,8 +73,7 @@ export async function recognizeText(blob: Blob, onProgress?: (pct: number) => vo
     // Jen řádky, které rozpoznávání považuje za spolehlivé: čitelný text účtenky má kolem 90 %,
     // „text“ vyčtený ze šumu (QR kód, vzor, stín) pod 30 % – ten by vymyslel třeba falešného dodavatele.
     if (!data.blocks) return data.text ?? "";
-    return data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines))
-      .filter((l) => l.confidence >= MIN_LINE_CONFIDENCE).map((l) => l.text.trim()).filter(Boolean).join("\n");
+    return cleanOcrLines(data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines)), MIN_LINE_CONFIDENCE).join("\n");
   } finally {
     await worker.terminate();
   }

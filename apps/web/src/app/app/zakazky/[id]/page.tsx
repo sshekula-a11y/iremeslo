@@ -8,6 +8,7 @@ import { czk, formatDate } from "@/lib/format";
 import { todayInPrague } from "@/lib/calendar";
 import { DocStatusBadge, docState } from "@/components/DocStatusBadge";
 import { JobHistory } from "./JobHistory";
+import { DoneButton } from "./DoneButton";
 import { JobPhotos } from "@/components/JobPhotos";
 import { loadJobPhotos } from "@/lib/job-photos";
 
@@ -28,7 +29,10 @@ export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">
     <>
       <div className="mb-4">
         <Link href="/app/zakazky" className="inline-flex min-h-11 items-center text-[14px] text-muted hover:text-ink sm:min-h-0">← Zakázky</Link>
-        <h1 className="break-words font-display text-[24px] font-extrabold leading-tight">{draft.title}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h1 className="min-w-0 break-words font-display text-[24px] font-extrabold leading-tight">{draft.title}</h1>
+          <DoneButton jobId={id} status={draft.status} />
+        </div>
       </div>
 
       <section className="card mb-5" aria-label="Doklady a fakturace">

@@ -233,3 +233,18 @@ export function receiptBreakdown(total: number | null, rows: VatRow[]): { base: 
   const gross = Math.round((base + vat) * 100) / 100;
   return { base, vat, gross: total ?? gross, consistent: total === null ? null : Math.abs(gross - total) <= 1 };
 }
+
+/**
+ * Řádky rozpoznaného textu z fotky, které bereme: dost spolehlivé a opravdu text (ne šum z QR kódu, vzoru nebo stínu).
+ * Šum mívá i vysokou „spolehlivost“, ale skládá se ze závorek, znaků a jednotlivých písmen.
+ */
+export function cleanOcrLines(lines: { text: string; confidence: number }[], minConfidence = 45): string[] {
+  return lines.map((l) => ({ t: l.text.replace(/\s+/g, " ").trim(), c: l.confidence })).filter(({ t, c }) => {
+    if (!t || c < minConfidence) return false;
+    const chars = t.replace(/\s/g, "");
+    const alnum = (chars.match(/[\p{L}\p{N}]/gu) ?? []).length;
+    if (alnum / chars.length < 0.6) return false;
+    // aspoň jedno slovo ze 3 písmen nebo číslo ze 2 číslic
+    return /[\p{L}]{3,}|\d{2,}/u.test(t);
+  }).map(({ t }) => t);
+}
