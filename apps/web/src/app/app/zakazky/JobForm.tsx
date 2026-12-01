@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DEFAULT_UNITS, formatCzk, formatPercent, lineTotal, salePriceFromMarkup, type JobSummary } from "@iremeslo/core";
-import { JOB_STATUSES, VAT_MODE_LABELS, type JobStatus } from "@/lib/labels";
+import { VAT_MODE_LABELS, type JobStatus } from "@/lib/labels";
 import { parseInput, toInput } from "@/lib/money";
 import { saveJob } from "./actions";
 import { createQuote } from "../doklady/actions";
@@ -223,12 +223,8 @@ export function JobForm({
         )}
         {/* Hlavička */}
         <section className="card space-y-4 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="num text-[13px] font-semibold text-muted">{d.number ?? "Nová zakázka"}</p>
-            <select className="field min-h-11 w-auto py-1.5 text-[14px] sm:min-h-0" aria-label="Stav zakázky" value={d.status} onChange={(e) => set("status", e.target.value as JobStatus)}>
-              {Object.entries(JOB_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </div>
+          {/* Stav zakázky se nevybírá ručně – mění se sám (odeslaná nabídka, přijetí zákazníkem, faktura, platba). */}
+          <p className="num text-[13px] font-semibold text-muted">{d.number ?? "Nová zakázka"}</p>
           <div>
             <label className="label" htmlFor="title">Název zakázky</label>
             <input className="field text-[17px] font-semibold" id="title" value={d.title} onChange={(e) => set("title", e.target.value)} placeholder="např. Nátěr střechy – Novák" />

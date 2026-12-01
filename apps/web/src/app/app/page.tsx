@@ -190,7 +190,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
             </p>
           </>
         ) : (
-          <p className="px-4 py-3 text-[14px] text-muted">Tento měsíc zatím nemáte odsouhlasenou zakázku. Jakmile zákazník nabídku přijme (nebo zakázku označíte jako Schváleno), uvidíte tu obrat a zisk.</p>
+          <p className="px-4 py-3 text-[14px] text-muted">Tento měsíc zatím nemáte odsouhlasenou zakázku. Jakmile zákazník nabídku přijme, uvidíte tu obrat a zisk.</p>
         )}
       </section>
 

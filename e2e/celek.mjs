@@ -233,6 +233,7 @@ async function testy() {
     // Na telefonu je ukládání ve spodní liště („Uložit“), na počítači v souhrnu („Uložit zakázku“).
     await Promise.all([page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}$/, { timeout: 60000 }), visible(page, "button", /^Uložit( zakázku)?$/).click()]);
     jobUrl = page.url();
+    expect(await page.locator("select[aria-label='Stav zakázky']").count() === 0, "ve formuláři zakázky je zase ruční výběr stavu");
     const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("iremeslo-job-draft:")).length);
     expect(left === 0, "koncept zůstal i po uložení zakázky");
   }, page);
@@ -265,8 +266,10 @@ async function testy() {
     await z.context().close();
   }, page);
   await step("zakázka se po přijetí přepne na odsouhlaseno", async () => {
-    await page.goto(jobUrl, { waitUntil: "networkidle" });
-    expect(/odsouhlasen|schválen/i.test(await page.locator("main").innerText()), "stav zakázky se nezměnil");
+    // stav se mění sám a je vidět v seznamu zakázek (ruční výběr stavu ve formuláři není)
+    await page.goto(base + "/app/zakazky", { waitUntil: "networkidle" });
+    const row = page.locator(`a[href="${new URL(jobUrl).pathname}"]`).first();
+    expect(/schválen|odsouhlasen/i.test(await row.innerText()), `stav zakázky se nezměnil: ${(await row.innerText()).replace(/\s+/g, " ")}`);
   }, page);
 
   await step("faktura ze zakázky + PDF + zaplaceno", async () => {
