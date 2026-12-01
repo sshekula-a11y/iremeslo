@@ -106,3 +106,15 @@ test("sleva v % se počítá ze skutečné ceny včetně víceprací", () => {
   assert.equal(a.revenue.discount, kc(1_300));
   assert.equal(buildInvoice({ job: j, title: "x", supplier, customer, vatPayer: true }).total, a.gross);
 });
+
+test("účtenky přiřazené k zakázce: náklad jen ve skutečnosti, cena ani faktura se nemění", () => {
+  const j = base();
+  j.receipts = kc(1_200);
+  const p = planVsActual(j);
+  assert.equal(p.plan.costs.receipts, 0);
+  assert.equal(p.actual.costs.receipts, kc(1_200));
+  assert.equal(p.actual.costs.total, p.plan.costs.total + kc(1_200));
+  assert.equal(p.diff.profit, -kc(1_200));
+  assert.equal(p.actual.revenue.net, p.plan.revenue.net, "účtenky nejsou cena pro zákazníka");
+  assert.equal(buildInvoice({ job: j, title: "x", supplier, customer, vatPayer: true }).total, p.actual.gross);
+});

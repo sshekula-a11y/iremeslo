@@ -30,8 +30,10 @@ const STATUS_TEXT: Partial<Record<Status, string>> = {
  * Hromadné nahrání: každý vybraný soubor = jedna účtenka. Postupně se nahrají a přečtou (AI, je-li v limitu,
  * jinak bez AI), uživatel v přehledu zkontroluje hlavní údaje, může vše přiřadit k zakázce a uloží jedním tlačítkem.
  */
-export function BatchUpload({ companyId, jobs, ai, today, ownIco }: {
+export function BatchUpload({ companyId, jobs, ai, today, ownIco, jobId = "" }: {
   companyId: string; jobs: JobOption[]; ai: { enabled: boolean; used: number; limit: number }; today: string; ownIco: string | null;
+  /** účtenky rovnou k této zakázce (odkaz ze zakázky) */
+  jobId?: string;
 }) {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
@@ -93,7 +95,7 @@ export function BatchUpload({ companyId, jobs, ai, today, ownIco }: {
     setMessage(null);
     const fresh = files.slice(0, 50).map((file): Item => ({
       key: crypto.randomUUID(), file, status: "waiting", path: null, preview: null, ai: false, note: null, progress: 0,
-      f: { ...EMPTY_EXPENSE, issueDate: today },
+      f: { ...EMPTY_EXPENSE, issueDate: today, jobId },
     }));
     commit((list) => [...list, ...fresh]);
     void work();
@@ -119,7 +121,7 @@ export function BatchUpload({ companyId, jobs, ai, today, ownIco }: {
       if (r.ok) { ok++; update(i.key, { status: "saved", note: null }); }
       else { bad++; update(i.key, { status: "error", note: r.error }); }
     }
-    if (!bad) { router.push("/app/vydaje"); router.refresh(); return; }
+    if (!bad) { router.push(jobId ? `/app/zakazky/${jobId}` : "/app/vydaje"); router.refresh(); return; }
     setMessage(`Uloženo ${ok}, ${bad} ${bad === 1 ? "účtenku" : "účtenek"} je potřeba opravit (označené červeně).`);
   }
 
@@ -144,7 +146,7 @@ export function BatchUpload({ companyId, jobs, ai, today, ownIco }: {
             <div className="card flex flex-wrap items-end gap-3 p-4">
               <div className="min-w-0 flex-1">
                 <label className="label" htmlFor="b-job-all">Přiřadit všechny k zakázce</label>
-                <select id="b-job-all" className="field" defaultValue="" onChange={(e) => { const v = e.target.value; commit((l) => l.map((i) => ({ ...i, f: { ...i.f, jobId: v } }))); }}>
+                <select id="b-job-all" className="field" defaultValue={jobId} onChange={(e) => { const v = e.target.value; commit((l) => l.map((i) => ({ ...i, f: { ...i.f, jobId: v } }))); }}>
                   <option value="">— bez zakázky —</option>
                   {jobs.map((j) => <option key={j.id} value={j.id}>{j.label}</option>)}
                 </select>

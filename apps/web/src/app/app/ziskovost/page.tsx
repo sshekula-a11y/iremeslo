@@ -113,8 +113,8 @@ export default async function ProfitPage({ searchParams }: PageProps<"/app/zisko
 
           <section className="card p-4" aria-labelledby="naklady">
             <h2 id="naklady" className="font-display text-[17px] font-bold">Kam jdou náklady</h2>
-            <dl className="mt-3 grid gap-3 sm:grid-cols-3">
-              {([["Materiál", all.materials], ["Lidé", all.labor], ["Ostatní výdaje", all.expenses]] as const).map(([l, v]) => (
+            <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {([["Materiál", all.materials], ["Lidé", all.labor], ["Ostatní výdaje", all.expenses], ["Účtenky k zakázkám", all.receipts]] as const).map(([l, v]) => (
                 <div key={l} className="flex items-baseline justify-between gap-3 rounded-xl bg-paper px-3 py-2.5 sm:block">
                   <dt className="text-[13px] text-muted">{l}</dt>
                   <dd className="num font-display text-[18px] font-extrabold sm:text-[20px]">{formatCzk(v)}</dd>

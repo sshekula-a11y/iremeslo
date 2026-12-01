@@ -293,6 +293,25 @@ async function testy() {
   await soubory(page, jobUrl, st, tag, errors);
   // Znovu všechny stránky, teď s daty (dlouhé částky, seznamy) – prázdné stránky chybu rozložení často skryjí.
   for (const p of appPaths) await step(`stránka s daty ${p}`, () => checkPage(page, p, errors), page);
+  // detail zakázky s daty (doklady, fotky, účtenky) – na telefonu nesmí přetékat
+  await step("stránka s daty: detail zakázky", () => checkPage(page, new URL(jobUrl).pathname, errors), page);
+
+  await step("účtenka přidaná ze zakázky se započte do nákladů zakázky a ziskovosti", async () => {
+    const jobId = new URL(jobUrl).pathname.split("/").pop();
+    await page.goto(jobUrl, { waitUntil: "networkidle" });
+    const sec = page.locator("section[aria-labelledby=uctenky-zakazky]");
+    await sec.waitFor({ timeout: 15000 });
+    await Promise.all([page.waitForURL(/\/app\/vydaje\/novy\?zakazka=/, { timeout: 30000 }), sec.locator("a:has-text('+ Účtenka k zakázce')").click()]);
+    expect(await page.inputValue("#e-job") === jobId, "zakázka se u účtenky nepředvyplnila");
+    await page.fill("#e-supplier", `Účtenka zakázky ${tag}`);
+    await page.fill("#e-total", "1210");
+    await Promise.all([page.waitForURL((u) => u.pathname === new URL(jobUrl).pathname, { timeout: 30000 }), visible(page, "button", /^Uložit výdaj$/).click()]);
+    const text = (await sec.innerText()).replace(/\s+/g, " ");
+    expect(text.includes(`Účtenka zakázky ${tag}`) && /1\s?210,00 Kč/.test(text), `sekce účtenek: ${text.slice(0, 200)}`);
+    await checkPage(page, "/app/ziskovost", errors);
+    const row = (await page.locator("section[aria-labelledby=naklady] dl > div", { hasText: "Účtenky k zakázkám" }).innerText()).replace(/\s+/g, " ");
+    expect(/Účtenky k zakázkám/.test(row) && !/Účtenky k zakázkám 0,00/.test(row), `ziskovost bez účtenek: ${row.slice(0, 120)}`);
+  }, page);
 
   await step("potvrzení poptávky odkazem z e-mailu", async () => {
     const { page: z, errors: ze } = await newPage();

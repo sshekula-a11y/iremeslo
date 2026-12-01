@@ -9,6 +9,7 @@ import { parseInput, toInput } from "@/lib/money";
 import { saveJob } from "./actions";
 import { createQuote } from "../doklady/actions";
 import { safeSummary } from "./summary";
+import type { JobReceipt } from "./load";
 import type { AssetOption, CatalogOption, ClientOption, EmployeeOption, ExpenseRow, JobDraft, LaborRow, MaterialRow, WorkRow } from "./types";
 import { pushEvent } from "@/lib/consent";
 import { JOB_DRAFT_PREFIX } from "@/lib/job-draft";
@@ -38,6 +39,8 @@ export function JobForm({
   assets = [],
   markupPct,
   minMarginPct,
+  receipts,
+  vatPayer = true,
 }: {
   initial: JobDraft;
   clients: ClientOption[];
@@ -46,6 +49,9 @@ export function JobForm({
   assets?: AssetOption[];
   markupPct: string;
   minMarginPct: string;
+  /** účtenky přiřazené k uložené zakázce (náklad ve skutečnosti) */
+  receipts?: { list: JobReceipt[]; total: number };
+  vatPayer?: boolean;
 }) {
   const router = useRouter();
   const [d, setD] = useState<JobDraft>(initial);
@@ -61,7 +67,7 @@ export function JobForm({
     extras: Boolean(initial.discountKind || initial.note),
   });
   const reveal = (k: keyof typeof open) => setOpen((o) => ({ ...o, [k]: true }));
-  const { summary: plan, actual, error: calcError } = useMemo(() => safeSummary(d, minMarginPct), [d, minMarginPct]);
+  const { summary: plan, actual, error: calcError } = useMemo(() => safeSummary(d, minMarginPct, receipts?.total ?? 0), [d, minMarginPct, receipts?.total]);
   // Plán = původní kalkulace (a nabídka). Skutečnost = zapsaná množství + vícepráce (a faktura).
   const [actualMode, setActualMode] = useState(() => ACTUAL_STATUSES.includes(initial.status) || hasActuals(initial));
   const summary = actualMode ? actual : plan;
@@ -207,7 +213,7 @@ export function JobForm({
   );
 
   return (
-    <div className={`grid gap-5 ${actualMode ? "lg:grid-cols-[1fr_24rem]" : "lg:grid-cols-[1fr_20rem]"}`}>
+    <div className={`grid grid-cols-[minmax(0,1fr)] gap-5 ${actualMode ? "lg:grid-cols-[minmax(0,1fr)_24rem]" : "lg:grid-cols-[minmax(0,1fr)_20rem]"}`}>
       <div className="space-y-5">
         {restore && (
           <div className="card flex flex-wrap items-center justify-between gap-3 border-accent bg-accent-soft p-4" role="alert">
@@ -404,6 +410,38 @@ export function JobForm({
           ))}
         </Section>}
 
+        {/* Účtenky přiřazené k zakázce – náklad ve skutečnosti */}
+        {d.id && receipts && (
+          <section className="card space-y-3 p-4" aria-labelledby="uctenky-zakazky">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 id="uctenky-zakazky" className="font-display text-[17px] font-bold">Účtenky k zakázce</h2>
+                <p className="text-[13px] text-muted">
+                  Započítají se do skutečných nákladů{vatPayer ? " (bez DPH)" : ""}. Co je na účtence, už nezapisujte jako skutečnou spotřebu materiálu – započetlo by se to dvakrát.
+                </p>
+              </div>
+              <span className="num shrink-0 font-semibold">{formatCzk(receipts.total)}</span>
+            </div>
+            {receipts.list.length > 0 && (
+              <ul className="divide-y divide-line rounded-[10px] ring-1 ring-line">
+                {receipts.list.map((r) => (
+                  <li key={r.id}>
+                    <a href={`/app/vydaje/${r.id}`} className="flex items-center justify-between gap-3 px-3 py-2 text-[14px] hover:bg-paper">
+                      <span className="min-w-0 truncate">{r.supplier} <span className="text-muted">· {r.date.split("-").reverse().map(Number).join(". ")}</span></span>
+                      <span className="num shrink-0">{formatCzk(r.cost)}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <a href={`/app/vydaje/novy?zakazka=${d.id}`} className="btn-ghost min-h-10 px-3 text-[14px]">+ Účtenka k zakázce</a>
+              <a href={`/app/vydaje/hromadne?zakazka=${d.id}`} className="btn-ghost min-h-10 px-3 text-[14px]">Nahrát víc účtenek</a>
+              {!actualMode && receipts.total > 0 && <button type="button" className="min-h-10 px-1 text-[14px] font-semibold text-accent-ink hover:underline" onClick={() => setActualMode(true)}>Ukázat skutečnost s účtenkami</button>}
+            </div>
+          </section>
+        )}
+
         {open.extras && <section className="card space-y-3 p-4">
           <h2 className="font-display text-[17px] font-bold">Sleva a poznámka</h2>
           <div className="grid grid-cols-[1fr_8rem] gap-2">
@@ -452,7 +490,7 @@ export function JobForm({
               {summary.lowMargin && <p className="mt-1 text-[13px] font-medium text-warn">Marže je pod vaší hranicí {minMarginPct.replace(".", ",")} %.</p>}
               <details className="mt-2 hidden text-[13px] text-muted lg:block">
                 <summary className="cursor-pointer">Rozpad nákladů</summary>
-                <p className="num mt-1">Materiál {formatCzk(summary.costs.materials)} · Zaměstnanci {formatCzk(summary.costs.labor)} · Výdaje {formatCzk(summary.costs.expenses)}</p>
+                <p className="num mt-1">Materiál {formatCzk(summary.costs.materials)} · Zaměstnanci {formatCzk(summary.costs.labor)} · Výdaje {formatCzk(summary.costs.expenses)}{summary.costs.receipts > 0 ? ` · Účtenky ${formatCzk(summary.costs.receipts)}` : ""}</p>
                 <p className="num">Přirážka {summary.markupBp === null ? "—" : formatPercent(summary.markupBp)} <span className="font-sans">(výdělek ÷ náklady; marže je výdělek ÷ cena)</span></p>
                 {summary.revenue.discount > 0 && <p className="num">Sleva −{formatCzk(summary.revenue.discount)}</p>}
               </details>

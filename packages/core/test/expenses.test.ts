@@ -34,3 +34,11 @@ test("období: měsíc, čtvrtletí, rok, neplatné = aktuální měsíc", () =>
   assert.equal(expensePeriod("blbost", T).key, "2026-11");
   assert.equal(expensePeriod("1999-01", T).key, "2026-11");
 });
+
+test("náklad účtenky pro zakázku: plátce bez DPH, neplátce s DPH, cizí měna 0", async () => {
+  const { expenseJobCost } = await import("../src/index.ts");
+  const r = { total: "1210.00", category: "material", vat_rows: [{ rate: 21, base: 1000, vat: 210 }] };
+  assert.equal(expenseJobCost(r, true), 100000);
+  assert.equal(expenseJobCost(r, false), 121000);
+  assert.equal(expenseJobCost({ total: "50", category: "x", currency: "EUR" }, false), 0);
+});

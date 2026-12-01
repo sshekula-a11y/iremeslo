@@ -88,3 +88,10 @@ export function expensePeriod(param: string | null | undefined, today: string): 
   if (m && ok(Number(m[1]))) return { key: m[1]!, from: `${m[1]}-01-01`, to: `${m[1]}-12-31`, label: `rok ${m[1]}`, kind: "year" };
   return expensePeriod(today.slice(0, 7), today);
 }
+
+/** Náklad výdaje pro zakázku: plátce DPH bez DPH (DPH si odečte), neplátce celá zaplacená částka. Cizí měna se nepočítá. */
+export function expenseJobCost(r: ExpenseRowInput, vatPayer: boolean): Money {
+  if ((r.currency ?? "CZK") !== "CZK") return 0;
+  const n = expenseNet(r);
+  return vatPayer ? n.base : n.gross;
+}

@@ -1,5 +1,5 @@
 import "server-only";
-import { summarizeJob, type Job, type Scenario } from "@iremeslo/core";
+import { expenseJobCost, summarizeJob, type Job, type Scenario } from "@iremeslo/core";
 import { createClient } from "@/lib/supabase/server";
 import { toHundredths } from "@/lib/money";
 import type { ActiveCompany } from "@/lib/data";
@@ -16,14 +16,14 @@ const ACTUAL: JobStatus[] = ["done", "invoiced", "paid"];
 export interface JobProfit {
   id: string; number: string | null; title: string; client: string | null; status: JobStatus;
   date: string; month: string; scenario: Scenario;
-  net: number; materials: number; labor: number; expenses: number; costs: number;
+  net: number; materials: number; labor: number; expenses: number; receipts: number; costs: number;
   profit: number; marginBp: number | null; lowMargin: boolean; missingActuals: number;
   /** původní kalkulace a skutečnost (zapsaná množství + vícepráce; kde skutečnost chybí, plán) */
   planNet: number; planProfit: number; actualNet: number; actualProfit: number;
 }
 
 export interface ProfitTotals {
-  count: number; net: number; materials: number; labor: number; expenses: number; costs: number; profit: number; marginBp: number | null;
+  count: number; net: number; materials: number; labor: number; expenses: number; receipts: number; costs: number; profit: number; marginBp: number | null;
   planNet: number; planProfit: number; actualNet: number; actualProfit: number;
 }
 
@@ -45,6 +45,15 @@ export async function loadJobProfits(company: ActiveCompany, from: string, to: s
     .in("status", COUNTED)
     .limit(5000);
   const minMarginBp = h(company.minMarginPct);
+  // Účtenky přiřazené k zakázkám (náklad ve skutečnosti): plátce bez DPH, neplátce s DPH
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ids = ((data ?? []) as any[]).map((j) => j.id as string);
+  const receiptsByJob = new Map<string, number>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data: ex } = await supabase.from("expenses").select("job_id, total, vat_base, vat, vat_rows, category, currency")
+      .eq("company_id", company.id).in("job_id", ids.slice(i, i + 200)).limit(10000);
+    for (const e of ex ?? []) if (e.job_id) receiptsByJob.set(e.job_id, (receiptsByJob.get(e.job_id) ?? 0) + expenseJobCost(e, company.vatPayer));
+  }
   const out: JobProfit[] = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const j of (data ?? []) as any[]) {
@@ -63,7 +72,7 @@ export async function loadJobProfits(company: ActiveCompany, from: string, to: s
       expenses: j.job_expenses.map((e: any) => ({ description: "", qtyPlanned: h(e.qty_planned), qtyActual: opt(e.qty_actual), unitPrice: h(e.unit_price), extra: !!e.extra })),
       discount: j.discount_kind === "percent" ? { kind: "percent", bp: Math.min(10_000, Math.max(0, h(j.discount_value))) }
         : j.discount_kind === "amount" ? { kind: "amount", amount: Math.max(0, h(j.discount_value)) } : null,
-      vatMode: j.vat_mode, vatRate: j.vat_rate, minMarginBp,
+      vatMode: j.vat_mode, vatRate: j.vat_rate, minMarginBp, receipts: receiptsByJob.get(j.id) ?? 0,
     };
     const scenario: Scenario = ACTUAL.includes(j.status) ? "actual" : "plan";
     let s, plan, actual;
@@ -71,7 +80,7 @@ export async function loadJobProfits(company: ActiveCompany, from: string, to: s
     catch { continue; } // např. sleva vyšší než cena – zakázka se v přehledu vynechá
     out.push({
       id: j.id, number: j.number, title: j.title, client: j.clients?.name ?? null, status: j.status, date, month: date.slice(0, 7), scenario,
-      net: s.revenue.net, materials: s.costs.materials, labor: s.costs.labor, expenses: s.costs.expenses, costs: s.costs.total,
+      net: s.revenue.net, materials: s.costs.materials, labor: s.costs.labor, expenses: s.costs.expenses, receipts: s.costs.receipts, costs: s.costs.total,
       profit: s.profit, marginBp: s.marginBp, lowMargin: s.lowMargin, missingActuals: s.missingActuals,
       planNet: plan.revenue.net, planProfit: plan.profit, actualNet: actual.revenue.net, actualProfit: actual.profit,
     });
@@ -81,8 +90,8 @@ export async function loadJobProfits(company: ActiveCompany, from: string, to: s
 
 export function totals(list: JobProfit[]): ProfitTotals {
   const t = list.reduce((a, j) => ({ count: a.count + 1, net: a.net + j.net, materials: a.materials + j.materials, labor: a.labor + j.labor,
-    expenses: a.expenses + j.expenses, costs: a.costs + j.costs, profit: a.profit + j.profit,
+    expenses: a.expenses + j.expenses, receipts: a.receipts + j.receipts, costs: a.costs + j.costs, profit: a.profit + j.profit,
     planNet: a.planNet + j.planNet, planProfit: a.planProfit + j.planProfit, actualNet: a.actualNet + j.actualNet, actualProfit: a.actualProfit + j.actualProfit }),
-    { count: 0, net: 0, materials: 0, labor: 0, expenses: 0, costs: 0, profit: 0, planNet: 0, planProfit: 0, actualNet: 0, actualProfit: 0 });
+    { count: 0, net: 0, materials: 0, labor: 0, expenses: 0, receipts: 0, costs: 0, profit: 0, planNet: 0, planProfit: 0, actualNet: 0, actualProfit: 0 });
   return { ...t, marginBp: t.net === 0 ? null : Math.round((t.profit * 10_000) / t.net) };
 }

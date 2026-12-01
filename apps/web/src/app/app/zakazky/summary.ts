@@ -3,7 +3,7 @@ import { parseInput } from "@/lib/money";
 import type { JobDraft } from "./types";
 
 /** Formulář → vstup pro výpočetní jádro (stejné vzorce jako v testech a kontrolním příkladu). */
-export function draftToJob(d: JobDraft, minMarginPct: string): Job {
+export function draftToJob(d: JobDraft, minMarginPct: string, receipts = 0): Job {
   const opt = (s: string) => (s.trim() === "" ? null : parseInput(s));
   return {
     work: d.work.map((w) => ({ description: w.description, qty: parseInput(w.qty), qtyActual: opt(w.qtyActual ?? ""), unit: w.unit, unitPrice: parseInput(w.unitPrice), extra: !!w.extra })),
@@ -42,13 +42,14 @@ export function draftToJob(d: JobDraft, minMarginPct: string): Job {
     vatMode: d.vatMode,
     vatRate: d.vatRate,
     minMarginBp: parseInput(minMarginPct),
+    receipts,
   };
 }
 
 /** Plán (původní kalkulace) i skutečnost (zapsaná množství + vícepráce = faktura). */
-export function safeSummary(d: JobDraft, minMarginPct: string): { summary: JobSummary | null; actual: JobSummary | null; error: string | null } {
+export function safeSummary(d: JobDraft, minMarginPct: string, receipts = 0): { summary: JobSummary | null; actual: JobSummary | null; error: string | null } {
   try {
-    const job = draftToJob(d, minMarginPct);
+    const job = draftToJob(d, minMarginPct, receipts);
     return { summary: summarizeJob(job, "plan"), actual: summarizeJob(job, "actual"), error: null };
   } catch (e) {
     return { summary: null, actual: null, error: e instanceof Error ? e.message : "Chyba výpočtu" };

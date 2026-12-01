@@ -68,13 +68,16 @@ export interface Job {
   vatRate: VatRate;
   /** hranice marže pro varování, výchozí 15 % */
   minMarginBp?: BasisPoints;
+  /** účtenky (výdaje) přiřazené k zakázce – náklad ve skutečnosti (plátce bez DPH, neplátce s DPH) */
+  receipts?: Money;
 }
 
 export type Scenario = "plan" | "actual";
 
 export interface JobSummary {
   scenario: Scenario;
-  costs: { materials: Money; labor: Money; expenses: Money; total: Money };
+  /** receipts = účtenky přiřazené k zakázce (jen ve skutečnosti) */
+  costs: { materials: Money; labor: Money; expenses: Money; receipts: Money; total: Money };
   revenue: { work: Money; materials: Money; subtotal: Money; discount: Money; net: Money };
   /** výdělek = cena bez DPH − náklady */
   profit: Money;
@@ -157,7 +160,8 @@ export function summarizeJob(job: Job, scenario: Scenario = "plan"): JobSummary 
   const subtotal = work + materialSale;
   const discount = discountAmount(subtotal, job.discount);
   const net = subtotal - discount;
-  const costsTotal = materialCost + labor + expenses;
+  const receipts = scenario === "actual" ? Math.max(0, job.receipts ?? 0) : 0;
+  const costsTotal = materialCost + labor + expenses + receipts;
   const profit = net - costsTotal;
   const marginBp = net === 0 ? null : mulDivRound(profit, 10_000, net);
   const rate = effectiveRate(job.vatMode, job.vatRate);
@@ -166,7 +170,7 @@ export function summarizeJob(job: Job, scenario: Scenario = "plan"): JobSummary 
 
   return {
     scenario,
-    costs: { materials: materialCost, labor, expenses, total: costsTotal },
+    costs: { materials: materialCost, labor, expenses, receipts, total: costsTotal },
     revenue: { work, materials: materialSale, subtotal, discount, net },
     profit,
     marginBp,
@@ -191,6 +195,7 @@ export function planVsActual(job: Job) {
       materials: actual.costs.materials - plan.costs.materials,
       labor: actual.costs.labor - plan.costs.labor,
       expenses: actual.costs.expenses - plan.costs.expenses,
+      receipts: actual.costs.receipts,
       net: actual.revenue.net - plan.revenue.net,
       work: actual.revenue.work - plan.revenue.work,
       profit: actual.profit - plan.profit,

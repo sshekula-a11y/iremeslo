@@ -23,12 +23,14 @@ function withRows(f: ExpenseFields): ExpenseFields {
   return rate ? { ...f, vatRows: [{ rate, base: f.vatBase, vat: f.vat }] } : f;
 }
 
-export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, today, vatPayer, ownIco }: {
+export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, today, vatPayer, ownIco, jobId = "" }: {
   companyId: string; expenseId: string | null; initial: ExpenseFields | null; hasFile: boolean; jobs: JobOption[];
   ai: { enabled: boolean; used: number; limit: number }; today: string; vatPayer: boolean; ownIco: string | null;
+  /** nový výdaj rovnou k této zakázce (odkaz ze zakázky) */
+  jobId?: string;
 }) {
   const router = useRouter();
-  const [f, setF] = useState<ExpenseFields>(initial ? withRows(initial) : { ...EMPTY_EXPENSE, issueDate: today });
+  const [f, setF] = useState<ExpenseFields>(initial ? withRows(initial) : { ...EMPTY_EXPENSE, issueDate: today, jobId });
   const [path, setPath] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ url: string; pdf: boolean } | null>(null);
   /** fotky aktuální účtenky (dlouhá účtenka = víc fotek pod sebou) */
@@ -93,7 +95,7 @@ export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, 
       const r = await saveExpense(expenseId, f, path, aiFilled ? "ai" : "manual");
       if (!r.ok) { setError(r.error); return; }
       saved.current = true;
-      router.push("/app/vydaje");
+      router.push(!expenseId && jobId ? `/app/zakazky/${jobId}` : "/app/vydaje");
       router.refresh();
     });
   };

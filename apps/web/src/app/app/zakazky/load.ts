@@ -6,6 +6,7 @@ import type { ActiveCompany } from "@/lib/data";
 import type { AssetOption, CatalogOption, ClientOption, EmployeeOption, JobDraft } from "./types";
 import { rateOf, type AssetRow } from "@/lib/assets";
 import type { JobStatus } from "@/lib/labels";
+import { expenseJobCost } from "@iremeslo/core";
 
 const t = (v: string | number | null | undefined) => toInput(toHundredths(v));
 const tOpt = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : toInput(toHundredths(v)) || "0");
@@ -105,4 +106,16 @@ export async function loadDraft(companyId: string, jobId: string): Promise<JobDr
       key: e.id, description: e.description, qty: t(e.qty_planned), qtyActual: tOpt(e.qty_actual), unitPrice: t(e.unit_price), extra: !!e.extra,
     })),
   };
+}
+
+export interface JobReceipt { id: string; supplier: string; date: string; total: string; cost: number }
+
+/** Účtenky (výdaje) přiřazené k zakázce a jejich náklad pro zakázku (plátce bez DPH, neplátce s DPH). */
+export async function loadJobReceipts(companyId: string, jobId: string, vatPayer: boolean): Promise<{ list: JobReceipt[]; total: number }> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("expenses")
+    .select("id, supplier_name, issue_date, total, vat_base, vat, vat_rows, category, currency")
+    .eq("company_id", companyId).eq("job_id", jobId).order("issue_date").limit(500);
+  const list = (data ?? []).map((e) => ({ id: e.id, supplier: e.supplier_name, date: e.issue_date, total: String(e.total), cost: expenseJobCost(e, vatPayer) }));
+  return { list, total: list.reduce((t, r) => t + r.cost, 0) };
 }

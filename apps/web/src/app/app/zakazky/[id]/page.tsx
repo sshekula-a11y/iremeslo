@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireStaff } from "@/lib/data";
 import { JobForm } from "../JobForm";
-import { loadDraft, loadOptions } from "../load";
+import { loadDraft, loadJobReceipts, loadOptions } from "../load";
 import { DOC_TYPE_LABELS, listJobDocuments } from "@/lib/documents/load";
 import { czk, formatDate } from "@/lib/format";
 import { todayInPrague } from "@/lib/calendar";
@@ -16,8 +16,9 @@ export const metadata: Metadata = { title: "Zakázka" };
 export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">) {
   const { id } = await params;
   const company = await requireStaff();
-  const [draft, { clients, employees, catalog, assets }, documents, photoMap] = await Promise.all([
+  const [draft, { clients, employees, catalog, assets }, documents, photoMap, receipts] = await Promise.all([
     loadDraft(company.id, id), loadOptions(company.id), listJobDocuments(company.id, id), loadJobPhotos(company.id, [id]),
+    loadJobReceipts(company.id, id, company.vatPayer),
   ]);
   const photos = photoMap.get(id) ?? [];
   const today = todayInPrague();
@@ -72,7 +73,8 @@ export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">
         </div>
       </details>
 
-      <JobForm key={draft.id} initial={draft} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct} />
+      <JobForm key={draft.id} initial={draft} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct}
+        receipts={receipts} vatPayer={company.vatPayer} />
       <JobHistory companyId={company.id} jobId={id} />
     </>
   );
