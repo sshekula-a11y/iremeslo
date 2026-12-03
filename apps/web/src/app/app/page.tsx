@@ -30,7 +30,7 @@ const shiftMonth = (ym: string, n: number) => {
   return d.toISOString().slice(0, 7);
 };
 
-interface Upcoming { date: string; kind: "job" | "due" | "quote"; title: string; detail: string; href: string; bad?: boolean }
+interface Upcoming { date: string; kind: "job" | "due" | "quote" | "event"; title: string; detail: string; href: string; bad?: boolean }
 
 /**
  * Přehled podnikání: rychlé akce, co je potřeba udělat, stav zakázek a peněz, plán × skutečnost tohoto měsíce,
@@ -49,7 +49,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
   const [
     { count: activeCount }, { count: doneCount }, { count: inquiryCount }, { data: quoteJobs }, { count: staleQuotes },
     { data: open }, { data: upcomingJobs }, { data: expiringQuotes }, { data: pays }, { data: exps }, { data: stockMin }, { count: professionCount },
-    monthJobs,
+    monthJobs, { data: upcomingEvents },
   ] = await Promise.all([
     supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", cid).in("status", ["approved", "in_progress"]),
     supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", cid).eq("status", "done"),
@@ -59,7 +59,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
     supabase.from("documents").select("id, number, total_due, due_date, clients(name)").eq("company_id", cid)
       .in("type", ["invoice", "invoice_non_payer", "advance"]).in("status", ["issued", "sent"]),
     supabase.from("jobs").select("id, title, status, date_from, date_to, clients(name)").eq("company_id", cid)
-      .not("date_from", "is", null).lte("date_from", in14).gte("date_to", today).not("status", "in", "(rejected,paid,invoiced)").order("date_from").limit(20),
+      .not("date_from", "is", null).lte("date_from", in14).or(`date_to.gte.${today},and(date_to.is.null,date_from.gte.${today})`)
+      .not("status", "in", "(rejected,paid,invoiced)").order("date_from").limit(20),
     supabase.from("documents").select("id, number, valid_until, clients(name)").eq("company_id", cid).eq("type", "quote")
       .eq("status", "sent").gte("valid_until", today).lte("valid_until", in14).limit(20),
     supabase.from("payments").select("paid_on, amount").eq("company_id", cid).gte("paid_on", `${firstMonth}-01`).lte("paid_on", lastDay(month)),
@@ -67,6 +68,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
     supabase.from("stock_items").select("qty, min_qty").eq("company_id", cid).not("min_qty", "is", null),
     supabase.from("company_professions").select("profession_slug", { count: "exact", head: true }).eq("company_id", cid),
     loadJobProfits(company, `${month}-01`, lastDay(month)),
+    supabase.from("calendar_events").select("id, day, time_from, time_to, title, note, jobs(title)").eq("company_id", cid)
+      .gte("day", today).lte("day", in14).order("day").order("time_from", { nullsFirst: true }).limit(20),
   ]);
 
   const m = totals(monthJobs);
@@ -103,6 +106,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
     ...((expiringQuotes ?? []) as unknown as { id: string; number: string; valid_until: string; clients: { name: string } | null }[]).map((q) => ({
       date: q.valid_until, kind: "quote" as const, title: `Končí platnost nabídky ${q.number}`,
       detail: `${q.clients?.name ?? "Bez zákazníka"} · zákazník zatím nerozhodl`, href: `/app/doklady/${q.id}`,
+    })),
+    ...((upcomingEvents ?? []) as unknown as { id: string; day: string; time_from: string | null; time_to: string | null; title: string; note: string | null; jobs: { title: string } | null }[]).map((e) => ({
+      date: e.day, kind: "event" as const, title: e.title,
+      detail: [e.time_from ? `${e.time_from.slice(0, 5).replace(/^0/, "")}${e.time_to ? `–${e.time_to.slice(0, 5).replace(/^0/, "")}` : ""}` : null, e.jobs?.title ?? null, e.note].filter(Boolean).join(" · ") || "Termín v kalendáři",
+      href: `/app/kalendar?den=${e.day}`,
     })),
   ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10);
 
@@ -239,7 +247,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
                     <span className={`mt-0.5 w-14 shrink-0 text-center text-[12px] font-bold leading-tight ${u.date === today ? "text-accent-ink" : "text-muted"}`}>
                       {u.date === today ? "dnes" : u.date === addDays(today, 1) ? "zítra" : formatDate(u.date).replace(/\s?\d{4}$/, "")}
                     </span>
-                    <Icon name={u.kind === "due" ? "wallet" : u.kind === "quote" ? "send" : "briefcase"} className="mt-0.5 size-4 shrink-0 text-muted" />
+                    <Icon name={u.kind === "due" ? "wallet" : u.kind === "quote" ? "send" : u.kind === "event" ? "calendar" : "briefcase"} className="mt-0.5 size-4 shrink-0 text-muted" />
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{u.title}</span>
                       <span className="block truncate text-[13px] text-muted">{u.detail}</span>

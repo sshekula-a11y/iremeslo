@@ -50,6 +50,8 @@ export default async function NewJobPage({ searchParams }: PageProps<"/app/zakaz
   // Rychlé akce z přehledu: kalkulace i cenová nabídka vznikají ze zakázky – jen jiný nadpis a nápověda.
   const goal = sp.cil === "kalkulace" ? "kalkulace" : sp.cil === "nabidka" ? "nabidka" : null;
   const fromOffer = typeof offer === "string" ? await draftFromOffer(company, offer) : null;
+  // Z kalendáře: „Nová zakázka od tohoto dne“ (?od=2026-12-10)
+  const fromDay = typeof sp.od === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.od) ? sp.od : "";
   return (
     <>
       <h1 className="mb-4 font-display text-[26px] font-extrabold">{goal === "kalkulace" ? "Nová kalkulace" : goal === "nabidka" ? "Nová cenová nabídka" : "Nová zakázka"}</h1>
@@ -65,7 +67,7 @@ export default async function NewJobPage({ searchParams }: PageProps<"/app/zakaz
           Předvyplněno z vybrané nabídky: zákazník, místo, termín a cena. Doplňte materiál a lidi – uvidíte náklady a zisk.
         </p>
       )}
-      <JobForm initial={fromOffer ?? emptyDraft(company)} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct} />
+      <JobForm initial={fromOffer ?? { ...emptyDraft(company), dateFrom: fromDay }} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct} />
     </>
   );
 }

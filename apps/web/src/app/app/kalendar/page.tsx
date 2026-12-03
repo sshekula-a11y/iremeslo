@@ -1,23 +1,27 @@
 import type { Metadata } from "next";
 import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
-import { monthGrid, parseMonth, todayInPrague } from "@/lib/calendar";
+import { monthGrid, monthKey, parseMonth, todayInPrague } from "@/lib/calendar";
 import type { JobStatus } from "@/lib/labels";
-import { CalendarView, type CalendarJob } from "./CalendarView";
+import { CalendarView, type CalendarEvent, type CalendarJob, type JobOption } from "./CalendarView";
 
 export const metadata: Metadata = { title: "Kalendář" };
 
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export default async function CalendarPage({ searchParams }: PageProps<"/app/kalendar">) {
   const company = await requireStaff();
-  const { m } = await searchParams;
+  const sp = await searchParams;
   const today = todayInPrague();
-  const { year, month } = parseMonth(typeof m === "string" ? m : undefined, today);
-  const { days } = monthGrid(year, month);
+  const den = typeof sp.den === "string" && DAY_RE.test(sp.den) ? sp.den : null;
+  // ?den=2026-12-10 bez ?m= otevře rovnou měsíc toho dne
+  const { year, month } = parseMonth(typeof sp.m === "string" ? sp.m : den?.slice(0, 7), today);
+  const { first, last, days } = monthGrid(year, month);
   const start = days[0]!;
   const end = days[days.length - 1]!;
 
   const supabase = await createClient();
-  const [{ data }, { count: undated }] = await Promise.all([
+  const [{ data }, { data: undatedRows, count: undated }, { data: events }, { data: openJobs }] = await Promise.all([
     supabase
       .from("jobs")
       .select("id, title, status, date_from, date_to, clients(name), job_labor(employees(name))")
@@ -30,10 +34,27 @@ export default async function CalendarPage({ searchParams }: PageProps<"/app/kal
       .order("date_from"),
     supabase
       .from("jobs")
-      .select("id", { count: "exact", head: true })
+      .select("id, title, clients(name)", { count: "exact" })
       .eq("company_id", company.id)
       .is("date_from", null)
-      .not("status", "in", "(rejected,paid,invoiced,done)"),
+      .not("status", "in", "(rejected,paid,invoiced,done)")
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("calendar_events")
+      .select("id, day, time_from, time_to, title, note, job_id, jobs(title)")
+      .eq("company_id", company.id)
+      .gte("day", start)
+      .lte("day", end)
+      .order("day")
+      .order("time_from", { nullsFirst: true }),
+    supabase
+      .from("jobs")
+      .select("id, title, clients(name)")
+      .eq("company_id", company.id)
+      .neq("status", "rejected")
+      .order("updated_at", { ascending: false })
+      .limit(150),
   ]);
 
   type Row = {
@@ -50,5 +71,26 @@ export default async function CalendarPage({ searchParams }: PageProps<"/app/kal
     people: [...new Set(j.job_labor.map((l) => l.employees?.name).filter((n): n is string => !!n))],
   }));
 
-  return <CalendarView year={year} month={month} today={today} jobs={jobs} undated={undated ?? 0} />;
+  type EventRow = { id: string; day: string; time_from: string | null; time_to: string | null; title: string; note: string | null; job_id: string | null; jobs: { title: string } | null };
+  const hm = (t: string | null) => (t ? t.slice(0, 5) : "");
+  const calendarEvents: CalendarEvent[] = ((events ?? []) as unknown as EventRow[]).map((e) => ({
+    id: e.id, day: e.day, timeFrom: hm(e.time_from), timeTo: hm(e.time_to), title: e.title, note: e.note ?? "",
+    jobId: e.job_id ?? "", jobTitle: e.jobs?.title ?? null,
+  }));
+
+  type OptRow = { id: string; title: string; clients: { name: string } | null };
+  const option = (j: OptRow): JobOption => ({ id: j.id, label: j.clients?.name ? `${j.title} · ${j.clients.name}` : j.title });
+
+  // Vybraný den: z odkazu (?den=), jinak dnešek v aktuálním měsíci, jinak první den měsíce.
+  const initialDay = den && den >= first && den <= last ? den : monthKey(year, month) === today.slice(0, 7) ? today : first;
+
+  return (
+    <CalendarView
+      key={`${monthKey(year, month)}-${initialDay}`}
+      year={year} month={month} today={today} initialDay={initialDay}
+      jobs={jobs} events={calendarEvents}
+      undated={undated ?? 0} undatedJobs={((undatedRows ?? []) as unknown as OptRow[]).map(option)}
+      jobOptions={((openJobs ?? []) as unknown as OptRow[]).map(option)}
+    />
+  );
 }

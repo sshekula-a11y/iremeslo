@@ -1627,6 +1627,32 @@ delete from app.billing_orders where company_id = :'company_b' and status = 'pen
 select app.process_billing_reminders();
 select t_eq((select count(*)::int from app.billing_orders where company_id = :'company_b' and status = 'pending'), 0, 'zrušené prodlužování → žádná výzva');
 
+-- ---------- vlastní termíny v kalendáři (057) ----------
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+insert into calendar_events (company_id, day, time_from, time_to, title, note, job_id)
+  values (:'company_a', '2026-12-10', '09:00', '10:30', '  Obhlídka střechy  ', ' ', :'job_a') returning id as ev_a \gset
+select t_text((select title || '|' || coalesce(note, '-') from calendar_events where id = :'ev_a'), 'Obhlídka střechy|-', 'firma si zapíše termín (název očištěný, prázdná poznámka nic)');
+select t_fails(format($q$insert into calendar_events (company_id, day, title, job_id) values (%L, '2026-12-10', 'X', %L)$q$, :'company_a', :'job_b'), 'termín s cizí zakázkou nejde');
+select t_fails(format($q$insert into calendar_events (company_id, day, title) values (%L, '2026-12-10', 'X')$q$, :'company_b'), 'termín do cizí firmy nejde');
+select t_fails(format($q$insert into calendar_events (company_id, day, time_from, time_to, title) values (%L, '2026-12-10', '10:00', '09:00', 'X')$q$, :'company_a'), 'konec termínu nesmí být před začátkem');
+select t_fails(format($q$insert into calendar_events (company_id, day, title) values (%L, '2026-12-10', '   ')$q$, :'company_a'), 'termín musí mít název');
+select t_fails(format($q$update calendar_events set company_id = %L where id = %L$q$, :'company_b', :'ev_a'), 'termín nejde přesunout do jiné firmy');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_eq((select count(*) from calendar_events), 0, 'B nevidí termíny A');
+select t_eq(t_affected(format('update calendar_events set title = %L where id = %L', 'B', :'ev_a')), 0, 'B nezmění termín A');
+select t_eq(t_affected(format('delete from calendar_events where id = %L', :'ev_a')), 0, 'B nesmaže termín A');
+select t_login('00000000-0000-0000-0000-0000000000a2');
+select t_eq((select count(*) from calendar_events), 0, 'pracovník termíny kanceláře nevidí');
+reset role;
+set role anon;
+select t_fails('select count(*) from calendar_events', 'nepřihlášený k termínům nesmí');
+reset role;
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq(t_affected(format('delete from calendar_events where id = %L', :'ev_a')), 1, 'firma svůj termín smaže');
+reset role;
+
 -- ---------- telefon u poptávky povinný (054) ----------
 set role anon;
 select t_fails($q$select submit_inquiry(jsonb_build_object('category','malovani','title','Výmalba bez telefonu','description','Výmalba dvou pokojů a kuchyně, bílá barva.','city','Brno','region','jihomoravsky','term','flexible','contact_name','Jan Bez','contact_email','bez@example.cz'))$q$,

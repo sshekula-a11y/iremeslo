@@ -546,6 +546,100 @@ async function moduly(page, errors, jobUrl, run) {
     await page.waitForSelector("[aria-label='Faktura vystavena']", { timeout: 15000 });
     await pdfDownload(page);
   }, page);
+
+  await kalendar(page, errors, jobUrl, run);
+}
+
+/** Kalendář: celý měsíc i na telefonu, termín na den (přidat, upravit, smazat), přehled, zakázka od dne, zakázka bez termínu. */
+async function kalendar(page, errors, jobUrl, run) {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" }).format(new Date());
+  const t = new Date(today + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + 1);
+  const next = t.toISOString().slice(0, 10);
+  const day = next.slice(0, 7) === today.slice(0, 7) ? next : today; // den v zobrazeném měsíci
+  const title = `Obhlídka ${run}`, undatedTitle = `Bez termínu ${run}`;
+  const panel = page.locator("section[data-testid=den]");
+  const openDay = async () => {
+    await page.goto(base + "/app/kalendar", { waitUntil: "networkidle" });
+    await page.locator(`[data-day="${day}"] button`).click();
+    await page.waitForFunction((d) => document.querySelector(`[data-day="${d}"] button`)?.getAttribute("aria-pressed") === "true", day);
+  };
+
+  await step("kalendář: celý měsíc na telefonu i na počítači", async () => {
+    await checkPage(page, "/app/kalendar", errors);
+    const cells = await page.locator("[data-day] button:visible").count();
+    expect(cells >= 28, `na telefonu chybí měsíční mřížka (${cells} dní)`);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    try { await checkPage(page, "/app/kalendar", errors, { width: 1280 }); } finally { await page.setViewportSize({ width: 390, height: 844 }); }
+  }, page);
+
+  await step("kalendář: zakázka bez termínu (příprava)", async () => {
+    await page.goto(base + "/app/zakazky/nova", { waitUntil: "networkidle" });
+    await page.fill("#title", undatedTitle);
+    await Promise.all([page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}$/, { timeout: 60000 }), visible(page, "button", /^Uložit( zakázku)?$/).click()]);
+  }, page);
+
+  await step("kalendář: termín na vybraný den (s časem a zakázkou)", async () => {
+    await openDay();
+    await panel.locator("button", { hasText: /^\+ Termín$/ }).click();
+    await page.fill("#ev-title", title);
+    expect((await page.inputValue("#ev-day")) === day, "formulář nemá předvyplněný vybraný den");
+    await page.fill("#ev-from", "09:30");
+    await page.fill("#ev-to", "10:30");
+    await page.selectOption("#ev-job", new URL(jobUrl).pathname.split("/").pop());
+    await page.fill("#ev-note", "Vzít metr a vzorník");
+    await page.click("button:has-text('Uložit termín')");
+    await page.waitForSelector("#ev-title", { state: "detached", timeout: 30000 });
+    await page.waitForFunction((t) => document.querySelector("section[data-testid=den]")?.innerText.includes(t), title, { timeout: 30000 });
+    const text = await panel.innerText();
+    expect(text.includes("9:30–10:30") && text.includes("Vzít metr") && /Zakázka: Výmalba bytu/.test(text), `termín v detailu dne neúplný: ${text.replace(/\s+/g, " ").slice(0, 200)}`);
+    // po načtení znovu: termín zůstal a den má v mřížce tečku
+    await openDay();
+    expect((await panel.innerText()).includes(title), "termín po načtení zmizel");
+    expect(await page.locator(`[data-day="${day}"] [data-kind=event]:visible`).count() > 0, "den s termínem nemá v mřížce tečku");
+  }, page);
+
+  await step("kalendář: termín je v přehledu mezi nadcházejícími", async () => {
+    await page.goto(base + "/app", { waitUntil: "networkidle" });
+    const link = page.locator(`a[href="/app/kalendar?den=${day}"]`, { hasText: title });
+    expect(await link.count() === 1, "termín chybí v přehledu „Nadcházející termíny“");
+    await Promise.all([page.waitForURL(/\/app\/kalendar\?den=/), link.click()]);
+    await page.waitForFunction((d) => document.querySelector(`[data-day="${d}"] button`)?.getAttribute("aria-pressed") === "true", day, { timeout: 15000 });
+  }, page);
+
+  await step("kalendář: úprava a smazání termínu", async () => {
+    await openDay();
+    await panel.locator("button", { hasText: /^Upravit$/ }).first().click();
+    await page.fill("#ev-title", `${title} – posunuto`);
+    await page.fill("#ev-from", "11:00");
+    await page.fill("#ev-to", "");
+    await page.click("button:has-text('Uložit termín')");
+    await page.waitForFunction((t) => { const x = document.querySelector("section[data-testid=den]")?.innerText ?? ""; return x.includes(t) && x.includes("11:00") && !x.includes("10:30"); }, `${title} – posunuto`, { timeout: 30000 })
+      .catch(async () => { throw new Error(`úprava se neprojevila: ${(await panel.innerText()).replace(/\s+/g, " ").slice(0, 200)}`); });
+    await panel.locator("button", { hasText: /^Upravit$/ }).first().click();
+    page.once("dialog", (d) => d.accept());
+    await panel.locator("button", { hasText: /^Smazat$/ }).click();
+    await page.waitForFunction((t) => !document.querySelector("section[data-testid=den]")?.innerText.includes(t), title, { timeout: 30000 });
+    await openDay();
+    expect(!(await panel.innerText()).includes(title), "smazaný termín se vrátil");
+  }, page);
+
+  await step("kalendář: zakázku bez termínu naplánovat na den", async () => {
+    await openDay();
+    const opt = page.locator("#naplanovat option", { hasText: undatedTitle });
+    expect(await opt.count() === 1, "zakázka bez termínu chybí v nabídce");
+    await page.selectOption("#naplanovat", await opt.getAttribute("value"));
+    await panel.locator("button", { hasText: /^Na tento den$/ }).click();
+    await page.waitForSelector("section[data-testid=den] [role=status]:has-text('Zakázka začíná')", { timeout: 30000 });
+    await page.waitForFunction((t) => document.querySelector("section[data-testid=den] ul")?.innerText.includes(t), undatedTitle, { timeout: 30000 });
+    expect(await page.locator("#naplanovat option", { hasText: undatedTitle }).count() === 0, "naplánovaná zakázka je pořád mezi zakázkami bez termínu");
+  }, page);
+
+  await step("kalendář: nová zakázka od vybraného dne má předvyplněné datum", async () => {
+    await openDay();
+    await Promise.all([page.waitForURL(/\/app\/zakazky\/nova\?od=/), panel.locator("a", { hasText: "Nová zakázka od tohoto dne" }).click()]);
+    await page.waitForSelector("#from");
+    expect((await page.inputValue("#from")) === day, `datum zahájení není ${day}`);
+  }, page);
 }
 
 // ---------------------------------------------------------------------------------------------
