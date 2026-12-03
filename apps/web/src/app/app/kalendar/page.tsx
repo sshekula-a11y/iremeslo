@@ -3,6 +3,7 @@ import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { monthGrid, monthKey, parseMonth, todayInPrague } from "@/lib/calendar";
 import type { JobStatus } from "@/lib/labels";
+import { isEventKind } from "@/lib/calendar-events";
 import { CalendarView, type CalendarEvent, type CalendarJob, type JobOption } from "./CalendarView";
 
 export const metadata: Metadata = { title: "Kalendář" };
@@ -42,10 +43,11 @@ export default async function CalendarPage({ searchParams }: PageProps<"/app/kal
       .limit(100),
     supabase
       .from("calendar_events")
-      .select("id, day, time_from, time_to, title, note, job_id, jobs(title)")
+      .select("id, day, day_to, kind, time_from, time_to, title, note, job_id, jobs(title)")
       .eq("company_id", company.id)
-      .gte("day", start)
       .lte("day", end)
+      // termín zasahuje do zobrazeného období (vícedenní realizace může začít dřív)
+      .or(`day_to.gte.${start},and(day_to.is.null,day.gte.${start})`)
       .order("day")
       .order("time_from", { nullsFirst: true }),
     supabase
@@ -71,10 +73,10 @@ export default async function CalendarPage({ searchParams }: PageProps<"/app/kal
     people: [...new Set(j.job_labor.map((l) => l.employees?.name).filter((n): n is string => !!n))],
   }));
 
-  type EventRow = { id: string; day: string; time_from: string | null; time_to: string | null; title: string; note: string | null; job_id: string | null; jobs: { title: string } | null };
+  type EventRow = { id: string; day: string; day_to: string | null; kind: string; time_from: string | null; time_to: string | null; title: string | null; note: string | null; job_id: string | null; jobs: { title: string } | null };
   const hm = (t: string | null) => (t ? t.slice(0, 5) : "");
   const calendarEvents: CalendarEvent[] = ((events ?? []) as unknown as EventRow[]).map((e) => ({
-    id: e.id, day: e.day, timeFrom: hm(e.time_from), timeTo: hm(e.time_to), title: e.title, note: e.note ?? "",
+    id: e.id, day: e.day, dayTo: e.day_to ?? "", kind: isEventKind(e.kind) ? e.kind : "jine", timeFrom: hm(e.time_from), timeTo: hm(e.time_to), title: e.title ?? "", note: e.note ?? "",
     jobId: e.job_id ?? "", jobTitle: e.jobs?.title ?? null,
   }));
 

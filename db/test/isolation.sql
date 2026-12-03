@@ -1636,7 +1636,17 @@ select t_text((select title || '|' || coalesce(note, '-') from calendar_events w
 select t_fails(format($q$insert into calendar_events (company_id, day, title, job_id) values (%L, '2026-12-10', 'X', %L)$q$, :'company_a', :'job_b'), 'termín s cizí zakázkou nejde');
 select t_fails(format($q$insert into calendar_events (company_id, day, title) values (%L, '2026-12-10', 'X')$q$, :'company_b'), 'termín do cizí firmy nejde');
 select t_fails(format($q$insert into calendar_events (company_id, day, time_from, time_to, title) values (%L, '2026-12-10', '10:00', '09:00', 'X')$q$, :'company_a'), 'konec termínu nesmí být před začátkem');
-select t_fails(format($q$insert into calendar_events (company_id, day, title) values (%L, '2026-12-10', '   ')$q$, :'company_a'), 'termín musí mít název');
+-- druh termínu a vícedenní termín (058)
+insert into calendar_events (company_id, day, title, kind) values (:'company_a', '2026-12-11', '   ', 'prohlidka') returning id as ev_k \gset
+select t_text((select kind || '|' || coalesce(title, '-') from calendar_events where id = :'ev_k'), 'prohlidka|-', 'termín jen s druhem (bez názvu) se uloží');
+select t_text((select kind from calendar_events where id = :'ev_a'), 'jine', 'termín bez druhu je „jiné“');
+select t_fails(format($q$insert into calendar_events (company_id, day, kind) values (%L, '2026-12-10', 'vecirek')$q$, :'company_a'), 'neznámý druh termínu neprojde');
+select t_fails(format($q$insert into calendar_events (company_id, day, day_to, kind) values (%L, '2026-12-10', '2026-12-09', 'realizace')$q$, :'company_a'), 'konec vícedenního termínu nesmí být před začátkem');
+insert into calendar_events (company_id, day, day_to, kind) values (:'company_a', '2026-12-14', '2026-12-18', 'realizace') returning id as ev_r \gset
+select t_text((select (day_to - day)::text from calendar_events where id = :'ev_r'), '4', 'realizace na víc dní');
+update calendar_events set day_to = day where id = :'ev_r';
+select t_text((select coalesce(day_to::text, '-') from calendar_events where id = :'ev_r'), '-', 'termín „do“ stejného dne je jednodenní');
+delete from calendar_events where id in (:'ev_k', :'ev_r');
 select t_fails(format($q$update calendar_events set company_id = %L where id = %L$q$, :'company_b', :'ev_a'), 'termín nejde přesunout do jiné firmy');
 select t_login('00000000-0000-0000-0000-00000000000b');
 select t_eq((select count(*) from calendar_events), 0, 'B nevidí termíny A');

@@ -581,6 +581,7 @@ async function kalendar(page, errors, jobUrl, run) {
   await step("kalendář: termín na vybraný den (s časem a zakázkou)", async () => {
     await openDay();
     await panel.locator("button", { hasText: /^\+ Termín$/ }).click();
+    await page.locator("label:has(input[name=ev-kind][value=prohlidka])").click();
     await page.fill("#ev-title", title);
     expect((await page.inputValue("#ev-day")) === day, "formulář nemá předvyplněný vybraný den");
     await page.fill("#ev-from", "09:30");
@@ -591,11 +592,11 @@ async function kalendar(page, errors, jobUrl, run) {
     await page.waitForSelector("#ev-title", { state: "detached", timeout: 30000 });
     await page.waitForFunction((t) => document.querySelector("section[data-testid=den]")?.innerText.includes(t), title, { timeout: 30000 });
     const text = await panel.innerText();
-    expect(text.includes("9:30–10:30") && text.includes("Vzít metr") && /Zakázka: Výmalba bytu/.test(text), `termín v detailu dne neúplný: ${text.replace(/\s+/g, " ").slice(0, 200)}`);
+    expect(text.includes("9:30–10:30") && text.includes("Prohlídka") && text.includes("Vzít metr") && /Zakázka: Výmalba bytu/.test(text), `termín v detailu dne neúplný: ${text.replace(/\s+/g, " ").slice(0, 200)}`);
     // po načtení znovu: termín zůstal a den má v mřížce tečku
     await openDay();
     expect((await panel.innerText()).includes(title), "termín po načtení zmizel");
-    expect(await page.locator(`[data-day="${day}"] [data-kind=event]:visible`).count() > 0, "den s termínem nemá v mřížce tečku");
+    expect(await page.locator(`[data-day="${day}"] [data-kind=event][data-type=prohlidka]:visible`).count() > 0, "den s prohlídkou nemá v mřížce tečku v barvě prohlídky");
   }, page);
 
   await step("kalendář: termín je v přehledu mezi nadcházejícími", async () => {
@@ -612,9 +613,16 @@ async function kalendar(page, errors, jobUrl, run) {
     await page.fill("#ev-title", `${title} – posunuto`);
     await page.fill("#ev-from", "11:00");
     await page.fill("#ev-to", "");
+    // realizace na dva dny (druhý den jen pokud je ve stejném měsíci)
+    await page.locator("label:has(input[name=ev-kind][value=realizace])").click();
+    const t2 = new Date(day + "T12:00:00Z"); t2.setUTCDate(t2.getUTCDate() + 1);
+    const day2 = t2.toISOString().slice(0, 10).slice(0, 7) === day.slice(0, 7) ? t2.toISOString().slice(0, 10) : day;
+    await page.fill("#ev-day-to", day2);
     await page.click("button:has-text('Uložit termín')");
     await page.waitForFunction((t) => { const x = document.querySelector("section[data-testid=den]")?.innerText ?? ""; return x.includes(t) && x.includes("11:00") && !x.includes("10:30"); }, `${title} – posunuto`, { timeout: 30000 })
       .catch(async () => { throw new Error(`úprava se neprojevila: ${(await panel.innerText()).replace(/\s+/g, " ").slice(0, 200)}`); });
+    expect((await panel.innerText()).includes("Realizace"), "druh se nezměnil na realizaci");
+    expect(await page.locator(`[data-day="${day2}"] [data-type=realizace]:visible`).count() > 0, "vícedenní realizace chybí v dalším dni");
     await panel.locator("button", { hasText: /^Upravit$/ }).first().click();
     page.once("dialog", (d) => d.accept());
     await panel.locator("button", { hasText: /^Smazat$/ }).click();

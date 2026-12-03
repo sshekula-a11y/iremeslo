@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/data";
 import type { JobStatus } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/server";
+import { EVENT_KINDS, eventName, isEventKind } from "@/lib/calendar-events";
 import { Icon, type IconName } from "@/components/Icon";
 import { formatDate } from "@/lib/format";
 import { formatPercent } from "@iremeslo/core";
@@ -68,8 +69,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
     supabase.from("stock_items").select("qty, min_qty").eq("company_id", cid).not("min_qty", "is", null),
     supabase.from("company_professions").select("profession_slug", { count: "exact", head: true }).eq("company_id", cid),
     loadJobProfits(company, `${month}-01`, lastDay(month)),
-    supabase.from("calendar_events").select("id, day, time_from, time_to, title, note, jobs(title)").eq("company_id", cid)
-      .gte("day", today).lte("day", in14).order("day").order("time_from", { nullsFirst: true }).limit(20),
+    supabase.from("calendar_events").select("id, day, day_to, kind, time_from, time_to, title, note, jobs(title)").eq("company_id", cid)
+      .lte("day", in14).or(`day_to.gte.${today},and(day_to.is.null,day.gte.${today})`).order("day").order("time_from", { nullsFirst: true }).limit(20),
   ]);
 
   const m = totals(monthJobs);
@@ -107,10 +108,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
       date: q.valid_until, kind: "quote" as const, title: `Končí platnost nabídky ${q.number}`,
       detail: `${q.clients?.name ?? "Bez zákazníka"} · zákazník zatím nerozhodl`, href: `/app/doklady/${q.id}`,
     })),
-    ...((upcomingEvents ?? []) as unknown as { id: string; day: string; time_from: string | null; time_to: string | null; title: string; note: string | null; jobs: { title: string } | null }[]).map((e) => ({
-      date: e.day, kind: "event" as const, title: e.title,
-      detail: [e.time_from ? `${e.time_from.slice(0, 5).replace(/^0/, "")}${e.time_to ? `–${e.time_to.slice(0, 5).replace(/^0/, "")}` : ""}` : null, e.jobs?.title ?? null, e.note].filter(Boolean).join(" · ") || "Termín v kalendáři",
-      href: `/app/kalendar?den=${e.day}`,
+    ...((upcomingEvents ?? []) as unknown as { id: string; day: string; day_to: string | null; kind: string; time_from: string | null; time_to: string | null; title: string | null; note: string | null; jobs: { title: string } | null }[]).map((e) => ({
+      date: e.day < today ? today : e.day, kind: "event" as const, title: eventName(e),
+      detail: [e.title && isEventKind(e.kind) ? EVENT_KINDS[e.kind].label : null,
+        e.day_to ? `${formatDate(e.day)} – ${formatDate(e.day_to)}${e.day < today ? " · probíhá" : ""}` : null,
+        e.time_from ? `${e.time_from.slice(0, 5).replace(/^0/, "")}${e.time_to ? `–${e.time_to.slice(0, 5).replace(/^0/, "")}` : ""}` : null, e.jobs?.title ?? null, e.note].filter(Boolean).join(" · ") || "Termín v kalendáři",
+      href: `/app/kalendar?den=${e.day < today ? today : e.day}`,
     })),
   ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10);
 

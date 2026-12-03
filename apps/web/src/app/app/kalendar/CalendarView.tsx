@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { STATUS_COLORS, STATUS_DOTS } from "@/components/StatusBadge";
 import { JOB_STATUSES, type JobStatus } from "@/lib/labels";
 import { MONTHS, WEEKDAYS, addDays, coversDay, dayLabel, monthGrid, monthKey, shiftMonth, weekday } from "@/lib/calendar";
+import { EVENT_KINDS, EVENT_KIND_KEYS, eventName, type EventKind } from "@/lib/calendar-events";
 import { deleteEvent, saveEvent, scheduleJob, type EventInput } from "./actions";
 
 export interface CalendarJob {
@@ -21,6 +22,9 @@ export interface CalendarJob {
 export interface CalendarEvent {
   id: string;
   day: string;
+  /** poslední den vícedenního termínu, prázdné = jeden den */
+  dayTo: string;
+  kind: EventKind;
   timeFrom: string;
   timeTo: string;
   title: string;
@@ -33,8 +37,12 @@ export interface JobOption { id: string; label: string }
 
 const MAX_IN_CELL = 3;
 const MAX_DOTS = 4;
-const EVENT_DOT = "bg-[#c2255c]";
-const QUICK_TITLES = ["Obhlídka", "Schůzka se zákazníkem", "Předání díla", "Dovoz materiálu"];
+const PLACEHOLDER: Record<EventKind, string> = {
+  schuzka: "např. Novák – cenová nabídka",
+  prohlidka: "např. koupelna, Lipová 12",
+  realizace: "např. obklady v koupelně",
+  jine: "např. dovoz materiálu",
+};
 
 /** "09:30" → "9:30" */
 const time = (t: string) => t.replace(/^0(\d)/, "$1");
@@ -53,7 +61,7 @@ export function CalendarView(props: {
   const panelRef = useRef<HTMLElement>(null);
 
   const jobsOn = (day: string) => jobs.filter((j) => coversDay(j.dateFrom, j.dateTo, day));
-  const eventsOn = (day: string) => events.filter((e) => e.day === day);
+  const eventsOn = (day: string) => events.filter((e) => coversDay(e.day, e.dayTo || null, day));
   const thisMonth = monthKey(year, month) === today.slice(0, 7);
 
   // Na telefonu je detail dne pod mřížkou – posuneme ho do zorného pole (jen nejnutnější kus).
@@ -67,7 +75,7 @@ export function CalendarView(props: {
     setEditing(null);
     showPanel();
   };
-  const newEvent = () => setEditing({ day: selected, title: "", timeFrom: "", timeTo: "", note: "", jobId: "" });
+  const newEvent = () => setEditing({ day: selected, dayTo: "", kind: "schuzka", title: "", timeFrom: "", timeTo: "", note: "", jobId: "" });
 
   return (
     <div className="space-y-4">
@@ -115,7 +123,7 @@ export function CalendarView(props: {
                     {count > 0 && (
                       <span className="mt-1 flex flex-wrap justify-center gap-0.5 md:hidden" aria-hidden="true">
                         {chips.slice(0, MAX_DOTS).map((c) => (
-                          <span key={c.key} data-kind={c.kind} className={`size-1.5 rounded-full ${c.kind === "event" ? EVENT_DOT : STATUS_DOTS[c.j.status]}`} />
+                          <span key={c.key} data-kind={c.kind} data-type={c.kind === "event" ? c.e.kind : undefined} className={`size-1.5 rounded-full ${c.kind === "event" ? EVENT_KINDS[c.e.kind].dot : STATUS_DOTS[c.j.status]}`} />
                         ))}
                         {count > MAX_DOTS && <span className="text-[9px] font-bold leading-[6px] text-muted">+</span>}
                       </span>
@@ -130,8 +138,9 @@ export function CalendarView(props: {
                               {c.j.title}
                             </Link>
                           ) : (
-                            <span title={c.e.title} className="block truncate rounded-md bg-white px-1.5 py-0.5 text-[12px] font-semibold ring-1 ring-line">
-                              {c.e.timeFrom && <span className="num mr-1 text-accent-ink">{time(c.e.timeFrom)}</span>}{c.e.title}
+                            <span title={`${EVENT_KINDS[c.e.kind].label}${c.e.title ? ": " + c.e.title : ""}`}
+                              className={`block truncate rounded-md border-l-[3px] bg-white px-1.5 py-0.5 text-[12px] font-semibold ring-1 ring-line ${EVENT_KINDS[c.e.kind].border}`}>
+                              {c.e.timeFrom && c.e.day === day && <span className={`num mr-1 ${EVENT_KINDS[c.e.kind].text}`}>{time(c.e.timeFrom)}</span>}{eventName(c.e)}
                             </span>
                           )}
                         </li>
@@ -156,12 +165,20 @@ export function CalendarView(props: {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted">
-        <ul className="flex flex-wrap gap-x-3 gap-y-1">
-          <li className="flex items-center gap-1.5"><span className={`size-2.5 rounded-full ${EVENT_DOT}`} />Termín</li>
-          {(["inquiry", "quote_sent", "approved", "in_progress", "done"] as const).map((s) => (
-            <li key={s} className="flex items-center gap-1.5"><span className={`size-2.5 rounded-full ${STATUS_DOTS[s]}`} />{JOB_STATUSES[s]}</li>
-          ))}
-        </ul>
+        <div className="space-y-1">
+          <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Termíny">
+            <li className="font-semibold text-ink">Termíny:</li>
+            {EVENT_KIND_KEYS.map((k) => (
+              <li key={k} className="flex items-center gap-1.5"><span className={`size-2.5 rounded-full ${EVENT_KINDS[k].dot}`} />{EVENT_KINDS[k].label}</li>
+            ))}
+          </ul>
+          <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Zakázky">
+            <li className="font-semibold text-ink">Zakázky:</li>
+            {(["inquiry", "quote_sent", "approved", "in_progress", "done"] as const).map((s) => (
+              <li key={s} className="flex items-center gap-1.5"><span className={`size-2.5 rounded-full ${STATUS_DOTS[s]}`} />{JOB_STATUSES[s]}</li>
+            ))}
+          </ul>
+        </div>
         {undated > 0 && (
           <Link className="inline-flex min-h-11 items-center text-accent-ink underline sm:min-h-0" href="/app/zakazky">Bez termínu: {undated} {undated === 1 ? "zakázka" : undated < 5 ? "zakázky" : "zakázek"}</Link>
         )}
@@ -196,17 +213,24 @@ function DayPanel({ ref, day, today, jobs, events, editing, setEditing, newEvent
         <ul className="divide-y divide-line">
           {events.map((e) => (
             <li key={e.id} className="flex items-start gap-3 px-4 py-3">
-              <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${EVENT_DOT}`} aria-hidden="true" />
+              <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${EVENT_KINDS[e.kind].dot}`} aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">
-                  {timeRange(e) && <span className="num mr-1.5 text-accent-ink">{timeRange(e)}</span>}{e.title}
+                  {timeRange(e) && <span className={`num mr-1.5 ${EVENT_KINDS[e.kind].text}`}>{timeRange(e)}</span>}{eventName(e)}
                 </p>
+                {(e.title || e.dayTo) && (
+                  <p className="text-[13px] font-semibold">
+                    {e.title && <span className={EVENT_KINDS[e.kind].text}>{EVENT_KINDS[e.kind].label}</span>}
+                    {e.title && e.dayTo && <span className="text-muted"> · </span>}
+                    {e.dayTo && <span className="num text-muted">{short(e.day)}&nbsp;–&nbsp;{short(e.dayTo)}</span>}
+                  </p>
+                )}
                 {e.note && <p className="whitespace-pre-line text-[13px] text-muted">{e.note}</p>}
                 {e.jobId && e.jobTitle && <Link href={`/app/zakazky/${e.jobId}`} className="text-[13px] font-semibold text-accent-ink hover:underline">Zakázka: {e.jobTitle}</Link>}
               </div>
               <button type="button" className="shrink-0 text-[14px] font-semibold text-muted hover:text-ink hover:underline"
-                onClick={() => setEditing({ id: e.id, day: e.day, title: e.title, timeFrom: e.timeFrom, timeTo: e.timeTo, note: e.note, jobId: e.jobId })}
-                aria-label={`Upravit termín ${e.title}`}>
+                onClick={() => setEditing({ id: e.id, day: e.day, dayTo: e.dayTo, kind: e.kind, title: e.title, timeFrom: e.timeFrom, timeTo: e.timeTo, note: e.note, jobId: e.jobId })}
+                aria-label={`Upravit termín ${eventName(e)}`}>
                 Upravit
               </button>
             </li>
@@ -230,13 +254,16 @@ function EventForm({ initial, jobOptions, onDone }: { initial: EventInput; jobOp
   const [v, setV] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // „Do dne“: hned u realizace a u vícedenního termínu, jinak po klepnutí na „+ Na víc dní“
+  const [multiOpen, setMulti] = useState(!!initial.dayTo);
+  const multi = multiOpen || v.kind === "realizace";
   const set = (k: keyof EventInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setV({ ...v, [k]: e.target.value });
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     start(async () => {
-      const r = await saveEvent(v);
+      const r = await saveEvent(multi ? v : { ...v, dayTo: "" });
       if (!r.ok) { setError(r.error); return; }
       // Termín přesunutý do jiného měsíce: otevřeme ten měsíc s vybraným dnem.
       if (v.day.slice(0, 7) !== initial.day.slice(0, 7)) router.push(`/app/kalendar?m=${v.day.slice(0, 7)}&den=${v.day}`);
@@ -245,7 +272,7 @@ function EventForm({ initial, jobOptions, onDone }: { initial: EventInput; jobOp
     });
   };
   const remove = () => {
-    if (!v.id || !confirm(`Smazat termín „${v.title}“?`)) return;
+    if (!v.id || !confirm(`Smazat termín „${eventName(v)}“?`)) return;
     setError(null);
     start(async () => {
       const r = await deleteEvent(v.id!);
@@ -257,29 +284,42 @@ function EventForm({ initial, jobOptions, onDone }: { initial: EventInput; jobOp
 
   return (
     <form onSubmit={submit} className="space-y-3 border-b border-line bg-paper/60 px-4 py-3" aria-label={v.id ? "Upravit termín" : "Nový termín"}>
+      <fieldset>
+        <legend className="label">Druh termínu</legend>
+        <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Druh termínu">
+          {EVENT_KIND_KEYS.map((k) => (
+            <label key={k} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-white px-3 text-[14px] font-semibold ring-1 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent-ink ${v.kind === k ? "ring-2 ring-ink" : "ring-line"}`}>
+              <input type="radio" name="ev-kind" value={k} className="sr-only" checked={v.kind === k} onChange={() => setV({ ...v, kind: k })} />
+              <span className={`size-3 shrink-0 rounded-full ${EVENT_KINDS[k].dot}`} aria-hidden="true" />{EVENT_KINDS[k].label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div>
-        <label className="label" htmlFor="ev-title">Co se děje</label>
-        <input id="ev-title" className="field" value={v.title} onChange={set("title")} maxLength={200} required autoFocus placeholder="např. Obhlídka u zákazníka" />
-        {!v.id && !v.title && (
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {QUICK_TITLES.map((t) => (
-              <button key={t} type="button" onClick={() => setV({ ...v, title: t })}
-                className="min-h-8 rounded-full bg-white px-2.5 text-[13px] font-semibold ring-1 ring-line hover:ring-ink">{t}</button>
-            ))}
-          </div>
-        )}
+        <label className="label" htmlFor="ev-title">Název (nepovinné)</label>
+        <input id="ev-title" className="field" value={v.title} onChange={set("title")} maxLength={200} placeholder={PLACEHOLDER[v.kind]} />
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="col-span-2">
-          <label className="label" htmlFor="ev-day">Den</label>
+          <label className="label" htmlFor="ev-day">{multi ? "Od dne" : "Den"}</label>
           <input id="ev-day" type="date" className="field" value={v.day} onChange={set("day")} required />
         </div>
+        {multi ? (
+          <div className="col-span-2">
+            <label className="label" htmlFor="ev-day-to">Do dne</label>
+            <input id="ev-day-to" type="date" className="field" min={v.day} value={v.dayTo} onChange={set("dayTo")} />
+          </div>
+        ) : (
+          <button type="button" className="col-span-2 justify-self-start text-[14px] font-semibold text-accent-ink hover:underline" onClick={() => setMulti(true)}>
+            + Na víc dní
+          </button>
+        )}
         <div>
-          <label className="label" htmlFor="ev-from">Od</label>
+          <label className="label" htmlFor="ev-from">Čas od</label>
           <input id="ev-from" type="time" className="field px-2" value={v.timeFrom} onChange={set("timeFrom")} />
         </div>
         <div>
-          <label className="label" htmlFor="ev-to">Do</label>
+          <label className="label" htmlFor="ev-to">Čas do</label>
           <input id="ev-to" type="time" className="field px-2" value={v.timeTo} onChange={set("timeTo")} />
         </div>
       </div>
