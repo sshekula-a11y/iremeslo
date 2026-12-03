@@ -96,13 +96,31 @@ async function verejne() {
   }, page);
   await step("poptávky mají čitelné adresy (seznam i sitemap)", async () => {
     await page.goto(base + "/poptavky", { waitUntil: "networkidle" });
-    const hrefs = await page.locator("a[href^='/poptavky/']").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+    // karty poptávek (odkazy na obory a kraje v navigaci nejsou detail)
+    const hrefs = await page.locator("main a[href^='/poptavky/']:not(nav a)").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
     const detail = hrefs.filter((h) => !/^\/poptavky\/(nova|odeslano|sprava)/.test(h) && h !== "/poptavky/");
     expect(detail.length > 0, "v seznamu nejsou poptávky");
     const bad = detail.filter((h) => !/^\/poptavky\/[a-z0-9-]+-[0-9a-f]{8,16}$/.test(h) || /[0-9a-f]{8}-[0-9a-f]{4}-/.test(h));
     expect(bad.length === 0, `odkazy bez čitelné adresy: ${bad.slice(0, 3).join(", ")}`);
     const xml = await (await fetch(base + "/sitemap.xml")).text();
     expect(!/\/poptavky\/[0-9a-f]{8}-[0-9a-f]{4}-/.test(xml), "sitemap obsahuje staré adresy s ID");
+  }, page);
+  await step("seznam podle oboru a kraje: čitelné adresy, přesměrování filtrů, nadpis, sitemap", async () => {
+    const r = await fetch(`${base}/poptavky?kategorie=zednicke&kraj=stredocesky`, { redirect: "manual" });
+    expect([301, 308].includes(r.status) && new URL(r.headers.get("location"), base).pathname === "/poptavky/zednicke-prace-a-rekonstrukce/stredocesky-kraj",
+      `filtr → ${r.status} ${r.headers.get("location")}`);
+    const r2 = await fetch(`${base}/poptavky?kraj=praha&strana=2`, { redirect: "manual" });
+    expect(new URL(r2.headers.get("location") ?? "/", base).href.endsWith("/poptavky/kraj/praha?strana=2"), `kraj + strana → ${r2.headers.get("location")}`);
+    for (const [path, h1] of [["/poptavky/zednicke-prace-a-rekonstrukce/stredocesky-kraj", "Zednické práce a rekonstrukce – Středočeský kraj"],
+      ["/poptavky/kraj/jihomoravsky-kraj", "Jihomoravský kraj"], ["/poptavky/malovani-a-nateracstvi", "Malování a natěračství"]]) {
+      await checkPage(page, path, errors);
+      expect((await page.locator("h1").innerText()).includes(h1), `${path}: nadpis ${await page.locator("h1").innerText()}`);
+      expect(await page.locator("link[rel=canonical]").getAttribute("href") === `https://www.iremeslo.cz${path}`, `${path}: canonical`);
+    }
+    expect((await fetch(`${base}/poptavky/nesmysl/stredocesky-kraj`)).status === 404, "neznámý obor má být 404");
+    expect((await fetch(`${base}/poptavky/malovani-a-nateracstvi/nesmysl`)).status === 404, "neznámý kraj má být 404");
+    const xml = await (await fetch(base + "/sitemap.xml")).text();
+    expect(/\/poptavky\/[a-z-]+\/[a-z-]+-kraj</.test(xml) || /\/poptavky\/kraj\/[a-z-]+</.test(xml), "v sitemapě nejsou stránky oborů a krajů");
   }, page);
   await step("formulář poptávky: kroky bez předčasných chyb a s kontrolou při odeslání", () => inquiryFormChecks(page), page);
 }

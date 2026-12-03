@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import { SITE_URL } from "@/lib/site";
 import { LANDINGS } from "@/lib/landings";
-import { inquiryHref, type InquiryList } from "@/lib/inquiries";
+import { inquiryHref, inquiryListHref, type InquiryList } from "@/lib/inquiries";
 import { listProfessions } from "@/lib/professions";
 
 // Mapa webu se obnovuje každou hodinu (nové poptávky), ne při každém dotazu robota.
@@ -33,17 +33,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const db = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
     const items: MetadataRoute.Sitemap = [];
+    const lists = new Map<string, string>();
     for (let offset = 0; offset < 1000; offset += 50) {
       const { data, error } = await db.rpc("list_inquiries", { p_limit: 50, p_offset: offset });
       if (error || !data) break;
       const list = data as InquiryList;
-      for (const q of list.items) items.push({ url: `${SITE_URL}${inquiryHref(q)}`, lastModified: q.created_at, changeFrequency: "weekly", priority: 0.6 });
+      for (const q of list.items) {
+        items.push({ url: `${SITE_URL}${inquiryHref(q)}`, lastModified: q.created_at, changeFrequency: "weekly", priority: 0.6 });
+        // čitelné stránky oboru / kraje / oboru v kraji – jen ty, kde je aspoň jedna skutečná poptávka
+        for (const h of [inquiryListHref(q.category, null), ...(q.region ? [inquiryListHref(null, q.region), inquiryListHref(q.category, q.region)] : [])]) {
+          const prev = lists.get(h);
+          if (!prev || q.created_at > prev) lists.set(h, q.created_at);
+        }
+      }
       if (list.items.length < 50) break;
     }
     const professions = (await listProfessions()).map((p) => ({
       url: `${SITE_URL}/remeslnici/${p.slug}`, lastModified: p.updated_at, changeFrequency: "weekly" as const, priority: 0.7,
     }));
-    return [...pages, { url: `${SITE_URL}/remeslnici`, changeFrequency: "weekly", priority: 0.7 }, ...professions, ...items];
+    const listPages = [...lists].map(([h, at]) => ({ url: `${SITE_URL}${h}`, lastModified: at, changeFrequency: "daily" as const, priority: 0.7 }));
+    return [...pages, { url: `${SITE_URL}/remeslnici`, changeFrequency: "weekly", priority: 0.7 }, ...professions, ...listPages, ...items];
   } catch {
     return pages;
   }

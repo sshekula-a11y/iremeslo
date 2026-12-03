@@ -10,7 +10,8 @@ import { photoUrl } from "@/lib/inquiry-photos";
 import { requireCompany } from "@/lib/data";
 import { todayInPrague } from "@/lib/calendar";
 import { OfferPanel, type MyOffer } from "./OfferPanel";
-import { CATEGORY_LABEL, REGION_LABEL, formatQuantity, formatTerm, inquiryHref, timeAgo, type InquiryContact, type PublicInquiry } from "@/lib/inquiries";
+import { InquiryListView, listHeading, listMetadata } from "../list-view";
+import { CATEGORY_LABEL, REGION_LABEL, categoryFromSlug, formatQuantity, formatTerm, inquiryHref, inquiryListHref, timeAgo, type InquiryContact, type PublicInquiry } from "@/lib/inquiries";
 
 type ContactAccess = { email_verified: boolean; has_company: boolean; verified: boolean; pending: boolean; not_found: boolean };
 
@@ -28,8 +29,12 @@ async function load(param: string): Promise<PublicInquiry | null> {
   return (data as PublicInquiry | null) ?? null;
 }
 
-export async function generateMetadata({ params }: PageProps<"/poptavky/[id]">): Promise<Metadata> {
-  const q = await load((await params).id);
+export async function generateMetadata({ params, searchParams }: PageProps<"/poptavky/[id]">): Promise<Metadata> {
+  const param = (await params).id;
+  // /poptavky/<obor> – čitelná stránka oboru
+  const cat = categoryFromSlug(param);
+  if (cat) return listMetadata(cat, null, await searchParams);
+  const q = await load(param);
   if (!q) return { title: "Poptávka nenalezena" };
   return {
     title: `${q.title} – ${q.city}`,
@@ -44,6 +49,9 @@ export async function generateMetadata({ params }: PageProps<"/poptavky/[id]">):
 export default async function InquiryPage({ params, searchParams }: PageProps<"/poptavky/[id]">) {
   const { id } = await params;
   const sp = await searchParams;
+  const cat = categoryFromSlug(id);
+  if (cat) return <InquiryListView sp={sp} fixed={{ category: cat, region: null }} />;
+  if (id === "kraj") permanentRedirect("/poptavky");
   let q = await load(id);
   if (!q) notFound();
   // Stará adresa s ID (odkazy z e-mailů a vyhledávačů) → trvale na čitelnou adresu, i s parametry
@@ -93,7 +101,7 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
     <main>
       <SiteHeader current="poptavky" />
       <div className="mx-auto max-w-3xl space-y-5 px-5 py-8">
-        <Link href="/poptavky" className="text-[14px] text-muted hover:text-ink">← Všechny poptávky</Link>
+        <Link href={inquiryListHref(q.category, q.region ?? null)} className="text-[14px] text-muted hover:text-ink">← {listHeading(q.category, q.region ?? null)}</Link>
 
         <article className="card p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">

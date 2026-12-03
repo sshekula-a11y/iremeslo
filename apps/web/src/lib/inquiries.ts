@@ -165,3 +165,32 @@ export function timeAgo(iso: string, now = Date.now()): string {
 export function inquiryHref(q: { id: string; slug?: string | null }): string {
   return `/poptavky/${q.slug || q.id}`;
 }
+
+// ---------------------------------------------------------------------------
+// Čitelné adresy seznamu poptávek: /poptavky/<obor>, /poptavky/<obor>/<kraj>, /poptavky/kraj/<kraj>
+// ---------------------------------------------------------------------------
+
+/** Text → kousek adresy (bez diakritiky, slova pomlčkou) – stejně jako app.slugify v databázi. */
+export function slugify(t: string): string {
+  return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+/** Obor → adresa (z názvu oboru): malovani → „malovani-a-naterarstvi“. */
+export const CATEGORY_SLUG: Record<string, string> = Object.fromEntries(INQUIRY_CATEGORIES.map(([k, l]) => [k, slugify(l)]));
+/** Kraj → adresa: „jihomoravsky-kraj“, „praha“, „kraj-vysocina“. */
+export const REGION_SLUG: Record<string, string> = Object.fromEntries(REGIONS.map(([k]) =>
+  [k, k === "praha" ? "praha" : k === "vysocina" ? "kraj-vysocina" : `${k}-kraj`]));
+const CATEGORY_BY_SLUG = Object.fromEntries(Object.entries(CATEGORY_SLUG).map(([k, s]) => [s, k]));
+const REGION_BY_SLUG = Object.fromEntries(Object.entries(REGION_SLUG).map(([k, s]) => [s, k]));
+export const categoryFromSlug = (s: string): string | null => CATEGORY_BY_SLUG[s] ?? null;
+export const regionFromSlug = (s: string): string | null => REGION_BY_SLUG[s] ?? null;
+
+/** Název kraje do nadpisu: „Jihomoravský kraj“, „Praha“, „Kraj Vysočina“. */
+export const regionTitle = (k: string) => (k === "praha" ? "Praha" : k === "vysocina" ? "Kraj Vysočina" : `${REGION_LABEL[k]} kraj`);
+
+/** Adresa seznamu poptávek pro obor a/nebo kraj (bez dalších filtrů). */
+export function inquiryListHref(category?: string | null, region?: string | null): string {
+  if (category && CATEGORY_SLUG[category]) return `/poptavky/${CATEGORY_SLUG[category]}${region && REGION_SLUG[region] ? `/${REGION_SLUG[region]}` : ""}`;
+  if (region && REGION_SLUG[region]) return `/poptavky/kraj/${REGION_SLUG[region]}`;
+  return "/poptavky";
+}
