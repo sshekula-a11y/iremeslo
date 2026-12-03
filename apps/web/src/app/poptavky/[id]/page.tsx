@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { createClient } from "@/lib/supabase/server";
@@ -10,16 +10,21 @@ import { photoUrl } from "@/lib/inquiry-photos";
 import { requireCompany } from "@/lib/data";
 import { todayInPrague } from "@/lib/calendar";
 import { OfferPanel, type MyOffer } from "./OfferPanel";
-import { CATEGORY_LABEL, REGION_LABEL, formatQuantity, formatTerm, timeAgo, type InquiryContact, type PublicInquiry } from "@/lib/inquiries";
+import { CATEGORY_LABEL, REGION_LABEL, formatQuantity, formatTerm, inquiryHref, timeAgo, type InquiryContact, type PublicInquiry } from "@/lib/inquiries";
 
 type ContactAccess = { email_verified: boolean; has_company: boolean; verified: boolean; pending: boolean; not_found: boolean };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function load(id: string): Promise<PublicInquiry | null> {
-  if (!UUID.test(id)) return null;
+/** Poptávka podle čitelné adresy (poptavam-nahozeni-omitky-nymburk-60fefcc9), nebo podle staré adresy s ID. */
+async function load(param: string): Promise<PublicInquiry | null> {
   const supabase = await createClient();
-  const { data } = await supabase.rpc("get_inquiry", { p_id: id });
+  if (UUID.test(param)) {
+    const { data } = await supabase.rpc("get_inquiry", { p_id: param });
+    return (data as PublicInquiry | null) ?? null;
+  }
+  if (!/^[a-z0-9-]{1,100}$/.test(param)) return null;
+  const { data } = await supabase.rpc("get_inquiry_by_slug", { p_slug: param });
   return (data as PublicInquiry | null) ?? null;
 }
 
@@ -29,7 +34,7 @@ export async function generateMetadata({ params }: PageProps<"/poptavky/[id]">):
   return {
     title: `${q.title} – ${q.city}`,
     description: q.description.slice(0, 160),
-    alternates: { canonical: `/poptavky/${q.id}` },
+    alternates: { canonical: inquiryHref(q) },
     // Ukázky ani uzavřené poptávky nemají být ve vyhledávačích.
     ...(q.is_demo || q.status !== "open" ? { robots: { index: false, follow: true } } : {}),
   };
@@ -41,6 +46,11 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
   const sp = await searchParams;
   let q = await load(id);
   if (!q) notFound();
+  // Stará adresa s ID (odkazy z e-mailů a vyhledávačů) → trvale na čitelnou adresu, i s parametry
+  if (UUID.test(id) && q.slug) {
+    const qs = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])) as [string, string][]).toString();
+    permanentRedirect(`${inquiryHref(q)}${qs ? `?${qs}` : ""}`);
+  }
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
@@ -56,7 +66,7 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
   if (active && verified && !q.is_demo) {
     firm = await requireCompany();
     if (firm.role !== "worker") {
-      const { data } = await supabase.rpc("my_offer_for", { p_company: firm.id, p_inquiry: id });
+      const { data } = await supabase.rpc("my_offer_for", { p_company: firm.id, p_inquiry: q.id });
       offerData = (data as { offer: MyOffer | null; count: number } | null) ?? { offer: null, count: 0 };
     }
   }
@@ -64,7 +74,7 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
   let contact: InquiryContact | null = null;
   let contactError: string | null = null;
   if (active && loggedIn && verified && sp.kontakt === "1") {
-    const { data, error } = await supabase.rpc("inquiry_contact", { p_id: id });
+    const { data, error } = await supabase.rpc("inquiry_contact", { p_id: q.id });
     if (error) contactError = error.message.includes("50 kontaktů")
       ? "Dnes jste zobrazili už 50 kontaktů. Další uvidíte zítra."
       : error.message.includes("tento měsíc")
@@ -72,12 +82,12 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
         : "Kontakt se nepodařilo načíst. Zkuste to prosím znovu.";
     else {
       contact = data as InquiryContact;
-      q = (await load(id)) ?? q; // počítadlo zobrazení už zahrnuje i toto
+      q = (await load(q.id)) ?? q; // počítadlo zobrazení už zahrnuje i toto
     }
   }
 
   const qty = formatQuantity(q.quantity, q.unit);
-  const back = `/poptavky/${id}`;
+  const back = inquiryHref(q);
 
   return (
     <main>
@@ -165,7 +175,7 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
         )}
 
         {offerData && firm && (
-          <OfferPanel inquiryId={id} offer={offerData.offer} count={Number(offerData.count)} vatPayer={firm.vatPayer} today={todayInPrague()} />
+          <OfferPanel inquiryId={q.id} offer={offerData.offer} count={Number(offerData.count)} vatPayer={firm.vatPayer} today={todayInPrague()} />
         )}
 
         <aside className="card flex flex-wrap items-center justify-between gap-3 border-dashed p-5">

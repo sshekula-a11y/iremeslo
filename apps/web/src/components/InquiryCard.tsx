@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CATEGORY_LABEL, REGION_LABEL, formatQuantity, formatTerm, timeAgo, type PublicInquiry } from "@/lib/inquiries";
+import { CATEGORY_LABEL, REGION_LABEL, formatQuantity, formatTerm, inquiryHref, timeAgo, type PublicInquiry } from "@/lib/inquiries";
 
 /** Oranžový štítek ukázkové poptávky – ukázky se nikdy nesmí plést se skutečnými zakázkami. */
 export function DemoBadge({ long = false }: { long?: boolean }) {
@@ -16,7 +16,7 @@ const place = (q: PublicInquiry) => q.region && q.region !== "praha" && REGION_L
 export function InquiryCard({ q }: { q: PublicInquiry }) {
   const qty = formatQuantity(q.quantity, q.unit);
   return (
-    <Link href={`/poptavky/${q.id}`} className="card group flex flex-col gap-2 p-4 transition hover:border-ink/30 sm:p-5">
+    <Link href={inquiryHref(q)} className="card group flex flex-col gap-2 p-4 transition hover:border-ink/30 sm:p-5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
         <span className="rounded-full bg-paper px-2 py-0.5 font-semibold text-ink">{CATEGORY_LABEL[q.category] ?? q.category}</span>
         {q.is_demo ? <DemoBadge /> : <span>{timeAgo(q.created_at)}</span>}
@@ -39,7 +39,7 @@ export function InquiryRow({ q }: { q: PublicInquiry }) {
   const ago = q.is_demo ? <DemoBadge /> : timeAgo(q.created_at);
   return (
     <li>
-      <Link href={`/poptavky/${q.id}`} className="group flex items-start justify-between gap-3 px-4 py-2.5 hover:bg-paper sm:px-5">
+      <Link href={inquiryHref(q)} className="group flex items-start justify-between gap-3 px-4 py-2.5 hover:bg-paper sm:px-5">
         <span className="min-w-0">
           <span className="line-clamp-2 font-semibold leading-snug group-hover:text-accent-ink sm:line-clamp-1">{q.title}</span>
           <span className="mt-0.5 block text-[13px] leading-snug text-muted">

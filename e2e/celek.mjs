@@ -94,6 +94,16 @@ async function verejne() {
     expect(await visible(page, "header a", /^Zadat poptávku$/).count() === 1, "chybí Zadat poptávku");
     expect(await page.locator("header a[href='/app']").count() === 0, "nepřihlášenému se ukazuje Do aplikace");
   }, page);
+  await step("poptávky mají čitelné adresy (seznam i sitemap)", async () => {
+    await page.goto(base + "/poptavky", { waitUntil: "networkidle" });
+    const hrefs = await page.locator("a[href^='/poptavky/']").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+    const detail = hrefs.filter((h) => !/^\/poptavky\/(nova|odeslano|sprava)/.test(h) && h !== "/poptavky/");
+    expect(detail.length > 0, "v seznamu nejsou poptávky");
+    const bad = detail.filter((h) => !/^\/poptavky\/[a-z0-9-]+-[0-9a-f]{8,16}$/.test(h) || /[0-9a-f]{8}-[0-9a-f]{4}-/.test(h));
+    expect(bad.length === 0, `odkazy bez čitelné adresy: ${bad.slice(0, 3).join(", ")}`);
+    const xml = await (await fetch(base + "/sitemap.xml")).text();
+    expect(!/\/poptavky\/[0-9a-f]{8}-[0-9a-f]{4}-/.test(xml), "sitemap obsahuje staré adresy s ID");
+  }, page);
   await step("formulář poptávky: kroky bez předčasných chyb a s kontrolou při odeslání", () => inquiryFormChecks(page), page);
 }
 
@@ -341,7 +351,16 @@ async function testy() {
     const { page: z, errors: ze } = await newPage();
     await checkPage(z, `/poptavky/sprava?t=${st.token}`, ze);
     expect(/zveřejněn|potvrzen/i.test(await z.locator("main").innerText()), "stránka nepotvrdila zveřejnění");
-    await Promise.all([z.waitForURL(/\/poptavky\/[0-9a-f-]{36}$/, { timeout: 30000 }), z.click("a:has-text('Zobrazit poptávku')")]);
+    await Promise.all([z.waitForURL(/\/poptavky\/[a-z0-9-]+-[0-9a-f]{8}$/, { timeout: 30000 }), z.click("a:has-text('Zobrazit poptávku')")]);
+    const slug = new URL(z.url()).pathname.split("/").pop();
+    expect(slug.startsWith(`test-e2e-${st.run}-vymalovani-bytu-brno-`), `adresa poptávky není z textu: ${slug}`);
+    // stará adresa s ID (odkazy z e-mailů) trvale přesměruje na čitelnou, i s parametry
+    const sb = await supabaseAs(st.email);
+    const { data: inq } = await sb.rpc("get_inquiry_by_slug", { p_slug: slug });
+    expect(inq?.id, "poptávka se podle čitelné adresy nenašla");
+    const r = await fetch(`${base}/poptavky/${inq.id}?kontakt=1`, { redirect: "manual" });
+    expect([301, 308].includes(r.status) && new URL(r.headers.get("location"), base).pathname === `/poptavky/${slug}`
+      && new URL(r.headers.get("location"), base).search === "?kontakt=1", `stará adresa: HTTP ${r.status} → ${r.headers.get("location")}`);
     const img = z.locator("img[alt^='Fotka 1 k poptávce']");
     await img.waitFor({ timeout: 15000 });
     await img.scrollIntoViewIfNeeded(); // fotky se načítají až při posunutí k nim (loading=lazy)

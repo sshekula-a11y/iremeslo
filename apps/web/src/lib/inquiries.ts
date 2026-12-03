@@ -101,6 +101,8 @@ export interface InquiryList {
 
 export interface PublicInquiry {
   id: string;
+  /** čitelná adresa (poptavam-nahozeni-omitky-nymburk-60fefcc9); u starších dat může chybět */
+  slug?: string;
   created_at: string;
   status: "open" | "closed" | "expired" | "pending" | "hidden";
   category: string;
@@ -157,4 +159,9 @@ export function timeAgo(iso: string, now = Date.now()): string {
   const d = Math.round(h / 24);
   if (d === 1) return "včera";
   return `před ${d} dny`;
+}
+
+/** Adresa detailu poptávky: čitelná (z textu poptávky a obce), jinak podle ID. */
+export function inquiryHref(q: { id: string; slug?: string | null }): string {
+  return `/poptavky/${q.slug || q.id}`;
 }

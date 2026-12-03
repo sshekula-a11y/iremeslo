@@ -507,6 +507,16 @@ set role anon;
 select t_text((select confirm_inquiry(case when left(:'inq_token', 2) = '00' then 'ff' else '00' end || right(:'inq_token', 62)) ->> 'ok'), 'false', 'cizí token poptávku nepotvrdí');
 select t_text((select confirm_inquiry(:'inq_token') ->> 'just_confirmed'), 'true', 'odkaz z e-mailu poptávku zveřejní');
 select t_text((select confirm_inquiry(:'inq_token') ->> 'just_confirmed'), 'false', 'druhé otevření jen zobrazí správu');
+-- čitelná adresa poptávky (056)
+reset role;
+select t_text(app.slugify('Poptávám nahození omítky Nymburk'), 'poptavam-nahozeni-omitky-nymburk', 'adresa bez diakritiky');
+select t_text(app.slugify('Malování   2+kk / Žďár n. S.!!'), 'malovani-2-kk-zdar-n-s', 'zvláštní znaky → pomlčky');
+select t_text(app.slugify('aaaa bbbb cccc', 10), 'aaaa-bbbb', 'dlouhý text se zkrátí na celá slova');
+set role anon;
+select t_text((select get_inquiry_by_slug((select get_inquiry(:'inq') ->> 'slug')) ->> 'id'), :'inq', 'poptávka se najde podle čitelné adresy');
+select t_text(((select get_inquiry(:'inq') ->> 'slug') ~ ('-' || left(replace(:'inq', '-', ''), 8) || '$'))::text, 'true', 'adresa končí kódem z ID');
+select t_text((get_inquiry_by_slug('neexistuje-12345678') is null)::text, 'true', 'neznámá adresa nic nevrátí');
+select t_text((get_inquiry_by_slug('Zlá adresa; drop table') is null)::text, 'true', 'nesmyslná adresa nic nevrátí');
 select t_eq((select (list_inquiries() ->> 'total')::int), 1, 'potvrzená poptávka je v seznamu');
 select t_eq((select (list_inquiries('fasady', 'brn') ->> 'total')::int), 1, 'filtr kategorie a obce');
 select t_eq((select (list_inquiries('strechy') ->> 'total')::int), 0, 'jiná kategorie poptávku nenajde');

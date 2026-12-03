@@ -4,7 +4,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
-import type { PublicInquiry } from "@/lib/inquiries";
+import { inquiryHref, type PublicInquiry } from "@/lib/inquiries";
 import { closeInquiry } from "./actions";
 import { OfferCompare, type CustomerOffer } from "./OfferCompare";
 
@@ -53,7 +53,7 @@ export default async function ManageInquiryPage({ searchParams }: PageProps<"/po
             </ul>
             {q.status === "open" && (
               <>
-                <Link href={`/poptavky/${q.id}`} className="btn-ghost mt-5 w-full">Zobrazit poptávku</Link>
+                <Link href={inquiryHref(q)} className="btn-ghost mt-5 w-full">Zobrazit poptávku</Link>
                 <form action={closeInquiry} className="mt-3">
                   <input type="hidden" name="t" value={token} />
                   <button className="btn-dark w-full">Uzavřít poptávku – už mám dodavatele</button>

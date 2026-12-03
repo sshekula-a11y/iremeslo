@@ -35,7 +35,7 @@ export async function sendOffer(inquiryId: string, f: { price: string; start: st
     p_duration: f.duration.trim().slice(0, 80) || null, p_message: message, p_valid_days: validDays,
   });
   if (error) return { ok: false, error: MESSAGES.find(([k]) => error.message.includes(k))?.[1] ?? "Nabídku se nepodařilo odeslat." };
-  revalidatePath(`/poptavky/${inquiryId}`);
+  revalidatePath("/poptavky/[id]", "page");
   revalidatePath("/app/nabidky");
   return { ok: true, isNew: !!(data as { new?: boolean } | null)?.new };
 }
@@ -45,7 +45,7 @@ export async function withdrawOffer(inquiryId: string, offerId: string): Promise
   if (!UUID.test(offerId)) return { ok: false };
   const supabase = await createClient();
   const { data } = await supabase.rpc("withdraw_offer", { p_company: company.id, p_offer: offerId });
-  revalidatePath(`/poptavky/${inquiryId}`);
+  revalidatePath("/poptavky/[id]", "page");
   revalidatePath("/app/nabidky");
   return { ok: !!data };
 }

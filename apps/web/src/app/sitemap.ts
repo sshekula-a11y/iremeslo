@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import { SITE_URL } from "@/lib/site";
 import { LANDINGS } from "@/lib/landings";
-import type { InquiryList } from "@/lib/inquiries";
+import { inquiryHref, type InquiryList } from "@/lib/inquiries";
 import { listProfessions } from "@/lib/professions";
 
 // Mapa webu se obnovuje každou hodinu (nové poptávky), ne při každém dotazu robota.
@@ -37,7 +37,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const { data, error } = await db.rpc("list_inquiries", { p_limit: 50, p_offset: offset });
       if (error || !data) break;
       const list = data as InquiryList;
-      for (const q of list.items) items.push({ url: `${SITE_URL}/poptavky/${q.id}`, lastModified: q.created_at, changeFrequency: "weekly", priority: 0.6 });
+      for (const q of list.items) items.push({ url: `${SITE_URL}${inquiryHref(q)}`, lastModified: q.created_at, changeFrequency: "weekly", priority: 0.6 });
       if (list.items.length < 50) break;
     }
     const professions = (await listProfessions()).map((p) => ({
