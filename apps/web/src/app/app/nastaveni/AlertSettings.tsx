@@ -7,14 +7,12 @@ import { saveAlertSettings } from "./alert-actions";
 export interface AlertState { enabled: boolean; frequency: "instant" | "daily"; regions: string[] }
 
 /**
- * Upozornění na nové poptávky: zapnout/vypnout a z jakých krajů. Jak často, určuje tarif
- * (Profi a Firma ihned, Start ranní souhrn) – volba se nenabízí, ukládá se vždy „instant“.
+ * Upozornění na nové poptávky: zapnout/vypnout a z jakých krajů. Chodí všem ihned po zveřejnění
+ * poptávky (bez volby frekvence a bez rozdílu tarifu) – ukládá se vždy „instant“.
  * Obory se berou z profesí firmy (sekce nad tím), aby se nic nezadávalo dvakrát.
  */
-export function AlertSettings({ initial, professions, verified, canEdit, received30d, instantAllowed = true }: {
+export function AlertSettings({ initial, professions, verified, canEdit, received30d }: {
   initial: AlertState; professions: string[]; verified: boolean; canEdit: boolean; received30d: number;
-  /** Tarif Start: upozornění jen denním souhrnem (okamžitá od tarifu Profi). */
-  instantAllowed?: boolean;
 }) {
   const [s, setS] = useState<AlertState>({ ...initial, frequency: "instant" });
   const [saved, setSaved] = useState<string | null>(null);
@@ -59,9 +57,7 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
       {s.enabled && (
         <>
           <p className="text-[14px]" data-testid="upozorneni-kdy">
-            {instantAllowed
-              ? "Posíláme ihned – do 10 minut po zadání poptávky, ať se ozvete jako první."
-              : "Ve vašem tarifu posíláme jednou denně ráno souhrn za předchozí den. Ihned chodí upozornění v tarifech Profi a Firma."}
+            Posíláme ihned, jakmile zákazník poptávku zveřejní – podle vašich profesí a vybraných krajů.
           </p>
 
           <fieldset>

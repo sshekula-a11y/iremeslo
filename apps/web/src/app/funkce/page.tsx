@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 const GROUPS: { id: string; title: string; items: { t: string; d: string; plan?: string }[] }[] = [
   { id: "zakazky", title: "Zákazníci a poptávky", items: [
     { t: "Veřejné poptávky", d: "Poptávky od zákazníků podle oboru a kraje. Kontakt vidí firmy s IČO ověřeným v ARES." },
-    { t: "Upozornění e-mailem", d: "Nové poptávky z vašich oborů a krajů ihned, nebo jednou denně souhrnem.", plan: "Okamžitá upozornění od tarifu Profi" },
+    { t: "Upozornění e-mailem", d: "Nové poptávky z vašich oborů a krajů ihned, jakmile je zákazník zveřejní." },
     { t: "Nabídka k poptávce", d: "Cenu, termín a zprávu pošlete do systému, zákazník nabídky porovná a vybere." },
     { t: "Zákazníci", d: "Načtení firmy z ARES, import a export kontaktů (Excel, vCard)." },
     { t: "Hodnocení firmy", d: "Ověřená hodnocení od zákazníků po dokončené zakázce, s možností odpovědět." },

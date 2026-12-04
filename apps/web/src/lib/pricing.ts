@@ -5,7 +5,7 @@
  */
 export type PlanId = "start" | "profi" | "firma";
 /** Funkce, které nejsou ve všech tarifech (sloupec plans.features). */
-export type PlanFeature = "stock" | "assets" | "profit" | "workers" | "instant_alerts" | "priority";
+export type PlanFeature = "stock" | "assets" | "profit" | "workers" | "priority";
 
 export interface PublicPlan {
   id: PlanId;
@@ -22,11 +22,11 @@ export interface PublicPlan {
 export const PLANS: PublicPlan[] = [
   {
     id: "start", name: "Start", month: 249, year: 2490, users: "1 uživatel", note: "Pro živnostníka, který dělá sám",
-    points: ["1 uživatel", "Zakázky, nabídky, faktury, smlouvy", "15 kontaktů z poptávek měsíčně", "Upozornění na poptávky denním souhrnem", "20 čtení účtenek AI měsíčně"],
+    points: ["1 uživatel", "Zakázky, nabídky, faktury, smlouvy", "15 kontaktů z poptávek měsíčně", "Upozornění na poptávky ihned", "20 čtení účtenek AI měsíčně"],
   },
   {
     id: "profi", name: "Profi", month: 499, year: 4990, users: "až 5 uživatelů", note: "Pro partu, která chce vědět, kolik vydělá", recommended: true,
-    points: ["Až 5 uživatelů", "Neomezené kontakty z poptávek", "Okamžitá upozornění na poptávky", "Sklad, stroje a auta v kalkulaci", "Přehled ziskovosti", "Pracovníci v aplikaci", "100 čtení účtenek AI měsíčně"],
+    points: ["Až 5 uživatelů", "Neomezené kontakty z poptávek", "Sklad, stroje a auta v kalkulaci", "Přehled ziskovosti", "Pracovníci v aplikaci", "100 čtení účtenek AI měsíčně"],
   },
   {
     id: "firma", name: "Firma", month: 990, year: 9900, users: "bez omezení", note: "Pro firmy s více partami a kanceláří",
@@ -40,7 +40,7 @@ export const COMPARISON: [string, boolean | string, boolean | string, boolean | 
   ["Zakázky s kalkulací, nabídky, faktury, smlouvy, podpis prstem", true, true, true],
   ["Kalendář, zákazníci, ceník prací, export pro účetní", true, true, true],
   ["Kontakty z veřejných poptávek", "15 měsíčně", "neomezeně", "neomezeně"],
-  ["Upozornění na nové poptávky", "denní souhrn", "ihned", "ihned"],
+  ["Upozornění na nové poptávky (ihned, podle oboru a kraje)", true, true, true],
   ["Čtení účtenek pomocí AI", "20 měsíčně", "100 měsíčně", "300 měsíčně"],
   ["Sklad (příjem, výdej, inventura)", false, true, true],
   ["Stroje a auta – cena za km, hodinu, den", false, true, true],
@@ -55,7 +55,6 @@ export const FEATURE_LABELS: Record<PlanFeature, string> = {
   assets: "Stroje, auta a nářadí",
   profit: "Přehled ziskovosti",
   workers: "Pracovníci v aplikaci",
-  instant_alerts: "Okamžitá upozornění na poptávky",
   priority: "Přednostní podpora",
 };
 

@@ -1018,10 +1018,10 @@ update inquiry_alert_settings set frequency = 'daily' where company_id = :'compa
 insert into app.inquiries (status, confirmed_at, category, region, title, description, city, term, contact_name, contact_email, token_hash)
 values ('open', now(), 'malovani', 'praha', 'Nátěr oken Praha', 'Nátěr dřevěných oken, celkem osm kusů.', 'Praha', 'month', 'Eva', 'eva@example.cz', 'alert-test-4');
 delete from net._test_requests;
-select app.process_inquiry_alerts('instant') \g /dev/null
-select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a'), 0, 'při denním souhrnu se ihned nic neposílá');
 select app.process_inquiry_alerts('daily') \g /dev/null
-select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a' and body ->> 'html' like '%Nátěr oken Praha%'), 1, 'denní souhrn poptávku pošle');
+select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a'), 0, '061: denní souhrn už nic neposílá');
+select app.process_inquiry_alerts('instant') \g /dev/null
+select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a' and body ->> 'html' like '%Nátěr oken Praha%'), 1, '061: i se starou volbou „denně“ přijde poptávka ihned');
 select substring((select body ->> 'html' from net._test_requests where body -> 'to' ->> 0 = :'owner_a' order by id desc limit 1) from '/upozorneni/odhlasit\?t=([0-9a-f]{36})') as unsub \gset
 set role anon;
 select t_eq((alerts_unsubscribe(:'unsub') is not null)::int, 1, 'odkazem z e-mailu jde upozornění odhlásit bez přihlášení');
@@ -1030,7 +1030,7 @@ reset role;
 insert into app.inquiries (status, confirmed_at, category, region, title, description, city, term, contact_name, contact_email, token_hash)
 values ('open', now(), 'malovani', 'praha', 'Malování schodiště', 'Malování společných prostor domu, 4 patra.', 'Praha', 'month', 'Eva', 'eva@example.cz', 'alert-test-5');
 delete from net._test_requests;
-select app.process_inquiry_alerts('daily') \g /dev/null
+select app.process_inquiry_alerts('instant') \g /dev/null
 select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a'), 0, 'po odhlášení nic nechodí');
 
 -- ---------- nabídky v systému (029) ----------
