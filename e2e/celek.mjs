@@ -565,6 +565,11 @@ async function fakturaPlatce(page, run) {
   await step("faktura plátce: zápis v rejstříku chybí → upozornění; plátce bez DIČ nejde uložit", async () => {
     await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
     expect(await page.locator("[data-testid=rejstrik]").count() === 1, "chybí upozornění na zápis v rejstříku");
+    // Doplnit z ARES: zkušební IČO v ARES není → srozumitelná hláška a nic se neuloží
+    await page.locator("[data-testid=rejstrik] button", { hasText: /^Doplnit z ARES$/ }).click();
+    const aresMsg = page.locator("[data-testid=rejstrik] [role=status]");
+    await aresMsg.waitFor({ timeout: 30000 });
+    expect(/nenašli|neodpovídá/.test(await aresMsg.innerText()), `Doplnit z ARES: ${await aresMsg.innerText()}`);
     await page.goto(base + "/app/nastaveni", { waitUntil: "networkidle" });
     await page.check("input[name=vat_payer]");
     await page.fill("#dic", "");

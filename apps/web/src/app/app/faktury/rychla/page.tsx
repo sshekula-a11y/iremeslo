@@ -4,6 +4,7 @@ import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { todayInPrague } from "@/lib/calendar";
 import { QuickInvoiceForm } from "./QuickInvoiceForm";
+import { RegisterEntryFromAres } from "@/app/app/nastaveni/RegisterEntryFromAres";
 
 export const metadata: Metadata = { title: "Nová faktura" };
 
@@ -41,9 +42,9 @@ export default async function QuickInvoicePage() {
       )}
       {firm && !firm.register_entry?.trim() && (
         <p data-testid="rejstrik" className="rounded-xl bg-accent-soft px-3 py-2.5 text-[14px]">
-          Na faktuře chybí zápis v rejstříku, který vyžaduje občanský zákoník.{" "}
-          <Link href="/app/nastaveni" className="font-semibold text-accent-ink underline">Doplňte ho v nastavení</Link>
-          {" "}– živnostníkovi stačí „Zapsán v živnostenském rejstříku“.
+          Na faktuře chybí zápis v rejstříku, který vyžaduje občanský zákoník. Najdeme ho v ARES podle vašeho IČO,
+          nebo ho <Link href="/app/nastaveni" className="font-semibold text-accent-ink underline">doplňte v nastavení</Link>.
+          <RegisterEntryFromAres canEdit={company.role === "owner"} />
         </p>
       )}
       <QuickInvoiceForm

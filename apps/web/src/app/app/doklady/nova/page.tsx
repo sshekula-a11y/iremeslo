@@ -11,6 +11,7 @@ import { DocumentPaper } from "@/components/DocumentPaper";
 import { draftToJob } from "@/app/app/zakazky/summary";
 import { IssueAdvanceForm, IssueInvoiceForm } from "./IssueForms";
 import { ContractForm } from "./ContractForm";
+import { RegisterEntryFromAres } from "@/app/app/nastaveni/RegisterEntryFromAres";
 import { ImageSlot } from "@/app/app/nastaveni/ImageSlot";
 import { loadDraft } from "@/app/app/zakazky/load";
 import { loadParties } from "@/lib/documents/parties";
@@ -47,9 +48,11 @@ export default async function NewDocumentPage({ searchParams }: PageProps<"/app/
   const supabase = await createClient();
   const { data: firm } = await supabase.from("companies").select("invoice_theme").eq("id", company.id).single();
   const p = prepared;
+  const noRegister = !p.snapshot.supplier.registerEntry?.trim();
   const warnings = p.warnings.length > 0 && (
     <ul className="space-y-1 rounded-xl border border-[#f3d9b1] bg-accent-soft p-3 text-[14px]">
       {p.warnings.map((w) => <li key={w}>{w}</li>)}
+      {noRegister && <li data-testid="rejstrik"><RegisterEntryFromAres canEdit={company.role === "owner"} /></li>}
     </ul>
   );
 
