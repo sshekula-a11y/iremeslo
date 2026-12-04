@@ -7,7 +7,8 @@ import { saveAlertSettings } from "./alert-actions";
 export interface AlertState { enabled: boolean; frequency: "instant" | "daily"; regions: string[] }
 
 /**
- * Upozornění na nové poptávky: zapnout/vypnout, jak často a z jakých krajů.
+ * Upozornění na nové poptávky: zapnout/vypnout a z jakých krajů. Jak často, určuje tarif
+ * (Profi a Firma ihned, Start ranní souhrn) – volba se nenabízí, ukládá se vždy „instant“.
  * Obory se berou z profesí firmy (sekce nad tím), aby se nic nezadávalo dvakrát.
  */
 export function AlertSettings({ initial, professions, verified, canEdit, received30d, instantAllowed = true }: {
@@ -15,7 +16,7 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
   /** Tarif Start: upozornění jen denním souhrnem (okamžitá od tarifu Profi). */
   instantAllowed?: boolean;
 }) {
-  const [s, setS] = useState(initial);
+  const [s, setS] = useState<AlertState>({ ...initial, frequency: "instant" });
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -57,21 +58,11 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
 
       {s.enabled && (
         <>
-          <fieldset>
-            <legend className="label">Jak často</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {([["instant", "Ihned", instantAllowed ? "Do 10 minut po zadání – ozvete se jako první" : "Jen v tarifech Profi a Firma"], ["daily", "Jednou denně", "Ráno souhrn za předchozí den"]] as const).map(([v, l, d]) => {
-                const on = instantAllowed ? s.frequency === v : v === "daily";
-                const locked = !instantAllowed && v === "instant";
-                return (
-                  <label key={v} className={`flex items-start gap-2.5 rounded-xl p-3 ring-1 ${locked ? "cursor-not-allowed opacity-60 ring-line" : "cursor-pointer"} ${on ? "bg-accent-soft ring-accent" : locked ? "" : "ring-line hover:bg-paper"}`}>
-                    <input type="radio" name="alert-frequency" className="mt-1 size-4 accent-accent" checked={on} disabled={!canEdit || locked} onChange={() => change({ ...s, frequency: v })} />
-                    <span><span className="block font-semibold">{l}</span><span className="block text-[13px] text-muted">{d}</span></span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
+          <p className="text-[14px]" data-testid="upozorneni-kdy">
+            {instantAllowed
+              ? "Posíláme ihned – do 10 minut po zadání poptávky, ať se ozvete jako první."
+              : "Ve vašem tarifu posíláme jednou denně ráno souhrn za předchozí den. Ihned chodí upozornění v tarifech Profi a Firma."}
+          </p>
 
           <fieldset>
             <legend className="label">Odkud</legend>

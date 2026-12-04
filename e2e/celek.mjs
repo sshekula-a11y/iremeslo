@@ -729,6 +729,8 @@ async function obor(page) {
   await step("Nastavení: profese pro řemeslníky a průmysl pro firmy", async () => {
     await page.goto(base + "/app/nastaveni#prumysly", { waitUntil: "networkidle" });
     const prof = await page.locator("#profese").innerText();
+    const alerts = await page.locator("#upozorneni").innerText();
+    expect(!/Jak často/.test(alerts) && /ihned|jednou denně/i.test(alerts), `upozornění: volba „Jak často“ tam nemá být: ${alerts}`);
     const profCount = prof.match(/\d+ z 5/)?.[0];
     const ind = page.locator("#prumysly");
     expect(!/Automobilový průmysl/.test(prof), "Automobilový průmysl je pořád mezi profesemi");
