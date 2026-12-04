@@ -3,6 +3,7 @@
 import { formatCzk, vatFromGross, type VatRate } from "@iremeslo/core";
 import { toHundredths } from "@/lib/money";
 import type { ExpenseFields, VatRowField } from "./actions";
+import { aresStatusClass, useAres } from "@/lib/use-ares";
 
 const RATES = ["21", "12", "0"] as const;
 const toField = (h: number) => (h / 100).toFixed(2).replace(".", ",");
@@ -18,6 +19,7 @@ export function ReceiptBreakdown({ f, set, vatPayer, ownIco }: {
   ownIco: string | null;
 }) {
   const rows = f.vatRows;
+  const { status: aresBuyer, onIcoInput: onBuyerIco } = useAres((c) => set("buyerName", c.name));
   const setRow = (i: number, patch: Partial<VatRowField>) => set("vatRows", rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const total = toHundredths(f.total);
   const base = rows.reduce((t, r) => t + toHundredths(r.base), 0);
@@ -99,7 +101,11 @@ export function ReceiptBreakdown({ f, set, vatPayer, ownIco }: {
         </div>
         <div>
           <label className="label" htmlFor="e-buyer-ico">IČO odběratele</label>
-          <input id="e-buyer-ico" className="field num" inputMode="numeric" value={f.buyerIco} onChange={(e) => set("buyerIco", e.target.value.replace(/\D/g, "").slice(0, 8))} />
+          <input id="e-buyer-ico" className="field num" inputMode="numeric" value={f.buyerIco}
+            onChange={(e) => { const ico = e.target.value.replace(/\D/g, "").slice(0, 8); set("buyerIco", ico); onBuyerIco(ico); }} />
+          {(aresBuyer.loading || aresBuyer.message) && (
+            <p className={`mt-1 text-[13px] ${aresStatusClass(aresBuyer)}`} role="status">{aresBuyer.loading ? "Načítám z ARES…" : aresBuyer.message}</p>
+          )}
         </div>
       </div>
       {foreignBuyer && (

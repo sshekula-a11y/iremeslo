@@ -6,6 +6,7 @@ import { EXPENSE_CATEGORIES, PAID_METHODS } from "@/lib/expenses";
 import { deleteExpense, discardUpload, saveExpense, type ExpenseFields } from "./actions";
 import { prepareReceipt, readUploadedReceipt, uploadReceipt } from "@/lib/receipt-files";
 import { ReceiptBreakdown } from "./ReceiptBreakdown";
+import { aresStatusClass, useAres } from "@/lib/use-ares";
 
 export interface JobOption { id: string; label: string }
 
@@ -54,6 +55,8 @@ export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, 
   useEffect(() => () => { if (pathRef.current && !saved.current) void discardUpload(pathRef.current); }, []);
 
   const set = <K extends keyof ExpenseFields>(k: K, v: ExpenseFields[K]) => setF((p) => ({ ...p, [k]: v }));
+  // Po zadání IČO dodavatele se název doplní z ARES sám.
+  const { status: aresSupplier, onIcoInput: onSupplierIco } = useAres((c) => setF((p) => ({ ...p, supplierName: c.name })));
   const canAi = ai.enabled && used < ai.limit;
 
   /** Nová účtenka (jedna nebo víc fotek najednou, nebo PDF), případně další část té samé (`append`). */
@@ -170,7 +173,11 @@ export function ExpenseForm({ companyId, expenseId, initial, hasFile, jobs, ai, 
         </div>
         <div>
           <label className="label" htmlFor="e-ico">IČO dodavatele</label>
-          <input id="e-ico" className="field num" inputMode="numeric" value={f.supplierIco} onChange={(e) => set("supplierIco", e.target.value.replace(/\D/g, "").slice(0, 8))} />
+          <input id="e-ico" className="field num" inputMode="numeric" value={f.supplierIco}
+            onChange={(e) => { const ico = e.target.value.replace(/\D/g, "").slice(0, 8); set("supplierIco", ico); onSupplierIco(ico); }} />
+          {(aresSupplier.loading || aresSupplier.message) && (
+            <p data-testid="ares-dodavatel" className={`mt-1 text-[13px] ${aresStatusClass(aresSupplier)}`} role="status">{aresSupplier.loading ? "Načítám z ARES…" : aresSupplier.message}</p>
+          )}
         </div>
         <div>
           <label className="label" htmlFor="e-doc">Číslo dokladu</label>

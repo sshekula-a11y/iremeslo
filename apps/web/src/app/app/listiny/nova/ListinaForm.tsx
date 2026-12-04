@@ -8,6 +8,7 @@ import { parseInput } from "@/lib/money";
 import { buildListina, listinaView, ListinaError, REMEDIES, type ListinaContext, type ListinaInput } from "@/lib/documents/extra";
 import type { DocumentMeta } from "@/lib/documents/view";
 import { createListina } from "../actions";
+import { aresStatusClass, useAres } from "@/lib/use-ares";
 
 type ClientOpt = Party & { id: string };
 
@@ -40,6 +41,8 @@ export function ListinaForm({ ctx, ids, meta, today, initial, clients }: {
   try { preview = listinaView(buildListina(ctx, input(), today), meta); }
   catch (e) { problem = e instanceof ListinaError ? e.message : "Doplňte údaje."; }
 
+  // IČO protistrany → název a adresa z ARES samy.
+  const { status: ares, onIcoInput } = useAres((c) => setF((v) => ({ ...v, cpIco: c.ico, cpName: c.name, cpStreet: c.street, cpCity: c.city, cpZip: c.zip })));
   const field = (k: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div><label className="label" htmlFor={k}>{label}</label><input className="field" id={k} value={f[k] ?? ""} onChange={set(k)} {...props} /></div>
   );
@@ -78,7 +81,8 @@ export function ListinaForm({ ctx, ids, meta, today, initial, clients }: {
                 </select></div>
             )}
             {field("cpName", ctx.type === "cash_in" ? "Přijato od (jméno / firma)" : "Vyplaceno komu (jméno / firma)", { maxLength: 200 })}
-            <div className="grid grid-cols-[1fr_7rem] gap-2">{field("cpStreet", "Ulice")}{field("cpIco", "IČO", { inputMode: "numeric", maxLength: 8 })}</div>
+            <div className="grid grid-cols-[1fr_7rem] gap-2">{field("cpStreet", "Ulice")}{field("cpIco", "IČO", { inputMode: "numeric", maxLength: 8, onChange: (e) => { const ico = e.target.value.replace(/\D/g, "").slice(0, 8); setF((v) => ({ ...v, cpIco: ico })); onIcoInput(ico); } })}</div>
+            {(ares.loading || ares.message) && <p className={`text-[13px] ${aresStatusClass(ares)}`} role="status">{ares.loading ? "Načítám z ARES…" : ares.message}</p>}
             <div className="grid grid-cols-[1fr_7rem] gap-2">{field("cpCity", "Obec")}{field("cpZip", "PSČ")}</div>
             {field("amount", "Částka (Kč)", { inputMode: "decimal", required: true })}
             {field("purpose", "Účel platby", { maxLength: 300, placeholder: ctx.type === "cash_in" ? "např. Úhrada faktury 2026001" : "např. Nákup materiálu – barvy" })}

@@ -549,6 +549,7 @@ async function moduly(page, errors, jobUrl, run) {
   }, page);
 
   await fakturaPlatce(page, run);
+  await aresSamo(page);
   await kalendar(page, errors, jobUrl, run);
 }
 
@@ -637,6 +638,51 @@ async function fakturaPlatce(page, run) {
     const alert = page.locator("[role=alert]", { hasText: "už má jiná faktura" });
     await alert.waitFor({ timeout: 30000 });
     expect(/\/app\/faktury\/rychla/.test(page.url()), "faktura s duplicitním číslem se vystavila");
+  }, page);
+}
+
+/**
+ * ARES: po zadání IČO se údaje doplní samy (bez klikání) všude, kde se IČO zadává.
+ * Používá veřejné IČO 45274649 (ČEZ, a. s. – má DIČ i zápis v obchodním rejstříku) jen ke čtení – nic se s ním neukládá.
+ */
+async function aresSamo(page) {
+  const ICO = "45274649";
+  const filled = (sel) => page.waitForFunction((s) => (document.querySelector(s)?.value ?? "").trim().length > 2, sel, { timeout: 30000 });
+  await step("ARES: IČO doplní údaje samo – zákazník, faktura, výdaj, pokladní doklad, nastavení", async () => {
+    await page.goto(base + "/app/zakaznici", { waitUntil: "networkidle" });
+    await page.fill("#c-ico", ICO);
+    await filled("#c-name");
+    expect(/ČEZ/i.test(await page.inputValue("#c-name")), `zákazník: název ${await page.inputValue("#c-name")}`);
+    expect(/^CZ\d+/.test(await page.inputValue("#c-dic")), `zákazník: DIČ ${await page.inputValue("#c-dic")}`);
+
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    if (await page.locator("#q-client").count()) await page.selectOption("#q-client", "");
+    await page.click("button:has-text('Firma')");
+    await page.fill("#q-ico", ICO);
+    await filled("#q-name");
+    for (const id of ["#q-dic", "#q-street", "#q-city", "#q-zip"]) expect((await page.inputValue(id)).trim() !== "", `rychlá faktura: ${id} prázdné`);
+
+    await page.goto(base + "/app/vydaje/novy", { waitUntil: "networkidle" });
+    await page.fill("#e-ico", ICO);
+    await filled("#e-supplier");
+    expect(/ČEZ/i.test(await page.inputValue("#e-supplier")), `výdaj: dodavatel ${await page.inputValue("#e-supplier")}`);
+    await page.fill("#e-buyer-ico", ICO);
+    await filled("#e-buyer");
+
+    await page.goto(base + "/app/listiny/nova?typ=prijmovy-doklad", { waitUntil: "networkidle" });
+    await page.fill("#cpIco", ICO);
+    await filled("#cpName");
+    for (const id of ["#cpStreet", "#cpCity", "#cpZip"]) expect((await page.inputValue(id)).trim() !== "", `pokladní doklad: ${id} prázdné`);
+
+    // nastavení: nové IČO přepíše všechny údaje firmy (jen náhled – NEUKLÁDÁ se, zkušební firma má dál 00000019)
+    await page.goto(base + "/app/nastaveni", { waitUntil: "networkidle" });
+    await page.fill("#ico", ICO);
+    await page.waitForFunction(() => /ČEZ/i.test(document.querySelector("#name")?.value ?? ""), null, { timeout: 30000 });
+    expect(/^CZ\d+/.test(await page.inputValue("#dic")), `nastavení: DIČ ${await page.inputValue("#dic")}`);
+    expect(/rejstřík/i.test(await page.inputValue("#register_entry")), `nastavení: zápis ${await page.inputValue("#register_entry")}`);
+    await page.goto(base + "/app", { waitUntil: "networkidle" });
+    await page.goto(base + "/app/nastaveni", { waitUntil: "networkidle" });
+    expect(await page.inputValue("#ico") === "00000019", "neuložené IČO se uložilo");
   }, page);
 }
 

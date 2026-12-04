@@ -1,7 +1,7 @@
 "use client";
 
-import { startTransition, useActionState, useRef, useState } from "react";
-import { czAccountToIban, formatIban } from "@iremeslo/core";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { czAccountToIban, formatIban, isValidIco } from "@iremeslo/core";
 import { saveCompany, type SettingsState } from "./actions";
 import { aresStatusClass, useAres } from "@/lib/use-ares";
 import { EmailTypoHint } from "@/components/EmailTypoHint";
@@ -19,18 +19,44 @@ export function SettingsForm({ initial, canEdit }: { initial: CompanySettings; c
   const [vatPayer, setVatPayer] = useState(initial.vatPayer);
   const [account, setAccount] = useState(initial.bankAccount);
   const formRef = useRef<HTMLFormElement>(null);
-  // Údaje na doklady z ARES: po zadání nového IČO samy, jinak tlačítkem. Prázdné hodnoty z ARES nic nepřepíšou.
+  // Údaje na doklady z ARES:
+  // - nové IČO (psaním nebo tlačítkem) → přepíšou se všechny údaje, i prázdné (jiná firma nemusí mít DIČ ani zápis),
+  // - při otevření stránky s uloženým IČO → doplní se jen prázdná pole (nic vyplněného se nepřepíše).
+  const autoCheck = canEdit && isValidIco(initial.ico)
+    && (!initial.name || !initial.dic || !initial.street || !initial.city || !initial.zip || !initial.registerEntry);
+  const fillMissing = useRef(autoCheck);
+  const [autoFilled, setAutoFilled] = useState<string[]>([]);
+  /** tiché doplnění při otevření: chybu ARES ani „nic nového“ nehlásíme */
+  const [silent, setSilent] = useState(autoCheck);
+  const [vatMismatch, setVatMismatch] = useState<boolean | null>(null);
   const { status: ares, load: loadAres, onIcoInput } = useAres((c) => {
     const f = formRef.current;
     if (!f) return;
-    const put = (name: string, value: string | null | undefined) => {
+    const missingOnly = fillMissing.current;
+    fillMissing.current = false;
+    const filled: string[] = [];
+    const put = (name: string, value: string | null | undefined, label: string) => {
       const el = f.elements.namedItem(name);
-      if (value && el instanceof HTMLInputElement) el.value = value;
+      if (!(el instanceof HTMLInputElement)) return;
+      if (missingOnly ? (!el.value.trim() && value) : el.value !== (value ?? "")) {
+        el.value = value ?? "";
+        if (value) filled.push(label);
+      }
     };
-    put("name", c.name); put("ico", c.ico); put("dic", c.dic); put("street", c.street); put("city", c.city); put("zip", c.zip);
-    put("register_entry", c.registerEntry);
-    setVatPayer(c.vatPayer);
+    put("name", c.name, "název"); put("ico", c.ico, "IČO"); put("dic", c.dic, "DIČ"); put("street", c.street, "ulice");
+    put("city", c.city, "obec"); put("zip", c.zip, "PSČ"); put("register_entry", c.registerEntry, "zápis v rejstříku");
+    if (missingOnly) {
+      // plátcovství u uložené firmy samo nepřepínáme – jen upozorníme, když ARES říká něco jiného
+      setAutoFilled(filled);
+      setVatMismatch(c.vatPayer !== vatPayer ? c.vatPayer : null);
+    } else {
+      setVatPayer(c.vatPayer);
+      setVatMismatch(null);
+    }
   });
+  useEffect(() => {
+    if (autoCheck) void loadAres(initial.ico);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- jen jednou při otevření
 
   let ibanPreview: { ok: boolean; text: string } | null = null;
   if (account.trim()) {
@@ -55,17 +81,28 @@ export function SettingsForm({ initial, canEdit }: { initial: CompanySettings; c
             <label className="label" htmlFor="ico">IČO</label>
             <div className="flex gap-2">
               <input className="field num" id="ico" name="ico" defaultValue={initial.ico} inputMode="numeric" maxLength={8}
-                onChange={(e) => { if (e.target.value.replace(/\D/g, "") !== initial.ico) onIcoInput(e.target.value); }} />
+                onChange={(e) => { if (e.target.value.replace(/\D/g, "") !== initial.ico) { setSilent(false); setAutoFilled([]); fillMissing.current = false; onIcoInput(e.target.value); } }} />
               {canEdit && (
                 <button type="button" className="btn-ghost shrink-0" disabled={ares.loading}
-                  onClick={() => loadAres((formRef.current?.elements.namedItem("ico") as HTMLInputElement | null)?.value ?? "")}>
+                  onClick={() => { setSilent(false); setAutoFilled([]); fillMissing.current = false; void loadAres((formRef.current?.elements.namedItem("ico") as HTMLInputElement | null)?.value ?? ""); }}>
                   {ares.loading ? "Načítám…" : "Načíst z ARES"}
                 </button>
               )}
             </div>
             <p className={`mt-1 text-[13px] ${ares.message ? aresStatusClass(ares) : "text-muted"}`} role="status">
-              {ares.message ? `${ares.message}${ares.ok ? " Pak uložte." : ""}` : "Název, adresu, DIČ, plátcovství DPH i zápis v rejstříku doplníme z ARES."}
+              {autoFilled.length > 0
+                ? `Doplnili jsme z ARES: ${autoFilled.join(", ")}. Zkontrolujte a uložte.`
+                : silent && ares.loading
+                  ? "Kontroluji údaje v ARES…"
+                  : ares.message && !silent
+                    ? `${ares.message}${ares.ok ? " Pak uložte." : ""}`
+                    : "Název, adresu, DIČ, plátcovství DPH i zápis v rejstříku doplníme z ARES."}
             </p>
+            {vatMismatch !== null && (
+              <p data-testid="ares-dph" className="mt-1 rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn" role="status">
+                Podle ARES {vatMismatch ? "jste" : "nejste"} plátce DPH, v nastavení to máte opačně. Zkontrolujte to.
+              </p>
+            )}
           </div>
           <Field id="dic" label={vatPayer ? "DIČ (povinné)" : "DIČ"} defaultValue={initial.dic} placeholder="CZ12345678" />
           <Field id="street" label="Ulice a číslo" defaultValue={initial.street} className="sm:col-span-2" />
