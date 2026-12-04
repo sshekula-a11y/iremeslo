@@ -2,13 +2,13 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { computeInvoice, DEFAULT_UNITS, formatCzk, isValidIco, lineTotal, type VatRate } from "@iremeslo/core";
+import { computeInvoice, DEFAULT_UNITS, formatCzk, isValidIco, lineTotal, manualNumberError, type VatRate } from "@iremeslo/core";
 import { parseInput, toInput } from "@/lib/money";
 import type { AresCompany } from "@/lib/types";
 import { quickInvoice } from "./actions";
 import { pushEvent } from "@/lib/consent";
 import { EmailTypoHint } from "@/components/EmailTypoHint";
-import { LateDuzp } from "@/app/app/doklady/nova/IssueForms";
+import { LateDuzp, ManualNumberField } from "@/app/app/doklady/nova/IssueForms";
 
 export interface QuickClient { id: string; name: string; ico: string | null; dic: string | null }
 export interface QuickCatalogItem { name: string; unit: string; price: string }
@@ -19,8 +19,8 @@ let seq = 1;
 const emptyItem = (): Item => ({ key: seq++, description: "", qty: "1", unit: "ks", unitPrice: "" });
 const clean = (s: string) => s.replace(/[^\d,.]/g, "");
 
-export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, today }: {
-  clients: QuickClient[]; catalog: QuickCatalogItem[]; vatPayer: boolean; defaultVatRate: 12 | 21; today: string;
+export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, today, nextNumber }: {
+  clients: QuickClient[]; catalog: QuickCatalogItem[]; vatPayer: boolean; defaultVatRate: 12 | 21; today: string; nextNumber: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -39,6 +39,7 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
   const [vatRate, setVatRate] = useState<12 | 21>(defaultVatRate);
   const [reverse, setReverse] = useState(false);
   const [taxableDate, setTaxableDate] = useState(today);
+  const [number, setNumber] = useState<string | null>(null);
   const vatMode = !vatPayer ? "non_payer" : reverse ? "reverse_charge" : "standard";
   // Daňový doklad plátce: odběratel – plátce DPH na něm musí mít své DIČ.
   const picked = clients.find((c) => c.id === clientId);
@@ -86,7 +87,7 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
     setError(null);
     start(async () => {
       const res = await quickInvoice({
-        clientId, client, subject: subject.trim(), taxableDate, vatMode, vatRate: vatMode === "standard" ? vatRate : 0,
+        clientId, client, subject: subject.trim(), taxableDate, number: number ?? "", vatMode, vatRate: vatMode === "standard" ? vatRate : 0,
         items: items.map(({ description, qty, unit, unitPrice }) => ({ description: description.trim(), qty, unit, unitPrice })),
       });
       if (!res.ok) return setError(res.error);
@@ -245,7 +246,8 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
           ) : (
             <p className="text-[14px] text-muted">Po doplnění položek se zobrazí celková částka.</p>
           )}
-          <button type="button" className="btn-primary w-full" onClick={submit} disabled={pending || !totals}>
+          <ManualNumberField id="q-cislo" label="Číslo faktury" nextNumber={nextNumber} value={number} onChange={setNumber} />
+          <button type="button" className="btn-primary w-full" onClick={submit} disabled={pending || !totals || (number !== null && !!manualNumberError(number))}>
             {pending ? "Vystavuji…" : "Vystavit fakturu"}
           </button>
           {error && <p className="text-[13px] font-medium text-warn" role="alert">{error}</p>}

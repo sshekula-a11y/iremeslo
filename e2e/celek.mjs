@@ -604,16 +604,39 @@ async function fakturaPlatce(page, run) {
     expect(await warn.count() === 0, "upozornění na lhůtu zůstalo u dnešního DUZP");
   }, page);
 
+  const manualNo = `FV-${today.slice(0, 4)}-777`;
   await step("faktura plátce: vystavený daňový doklad má DIČ obou stran, DPH a DUZP", async () => {
+    // ruční číslo faktury místo automatického z řady
+    expect(/automaticky/.test(await page.locator("[data-testid=cislo-auto]").innerText()), "chybí informace o automatickém čísle");
+    await page.click("[data-testid=cislo-auto] button:has-text('Zadat ručně')");
+    await page.fill("#q-cislo", "FV 77");
+    expect(/jen písmena/.test(await page.locator("#q-cislo-hint").innerText()), "neplatné ruční číslo nehlásí chybu");
+    expect(await visible(page, "button", /^Vystavit fakturu$/).isDisabled(), "s neplatným číslem jde faktura vystavit");
+    await page.fill("#q-cislo", manualNo);
     await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
     await page.waitForSelector("[aria-label='Faktura vystavena']", { timeout: 15000 });
     const text = (await page.locator("main").innerText()).replace(/\s+/g, " ").toLowerCase();
-    for (const want of ["Faktura – daňový doklad", "DIČ CZ00000019", "Zapsán v živnostenském rejstříku", "Datum zdan. plnění", "Rekapitulace DPH", "14 520,00"]) {
+    for (const want of ["Faktura – daňový doklad", manualNo, manualNo.replace(/\D/g, ""), "DIČ CZ00000019", "Zapsán v živnostenském rejstříku", "Datum zdan. plnění", "Rekapitulace DPH", "14 520,00"]) {
       expect(text.includes(want.toLowerCase()), `na faktuře plátce chybí „${want}“`);
     }
     await pdfDownload(page);
     await page.goto(base + "/app/faktury/export", { waitUntil: "networkidle" });
     expect(/10 let/.test(await page.locator("[data-testid=archivace]").innerText()), "chybí poznámka o archivaci 10 let");
+  }, page);
+
+  await step("faktura: řada naváže za ručním číslem, stejné číslo podruhé nejde", async () => {
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    const auto = await page.locator("[data-testid=cislo-auto]").innerText();
+    expect(auto.includes(manualNo.replace(/777$/, "778")), `další automatické číslo nenavázalo za ručním: ${auto}`);
+    await page.selectOption("#q-client", { label: `${customer} (IČO 00000019)` });
+    await page.fill("input[aria-label='Popis položky 1']", "Oprava omítky");
+    await page.getByLabel(/^Cena\/j/).first().fill("1000");
+    await page.click("[data-testid=cislo-auto] button:has-text('Zadat ručně')");
+    await page.fill("#q-cislo", manualNo);
+    await visible(page, "button", /^Vystavit fakturu$/).click();
+    const alert = page.locator("[role=alert]", { hasText: "už má jiná faktura" });
+    await alert.waitFor({ timeout: 30000 });
+    expect(/\/app\/faktury\/rychla/.test(page.url()), "faktura s duplicitním číslem se vystavila");
   }, page);
 }
 

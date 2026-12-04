@@ -46,3 +46,27 @@ export function variableSymbolFromNumber(documentNumber: string): string {
   if (digits.length > 10) throw new RangeError("variabilní symbol může mít nejvýše 10 číslic");
   return digits;
 }
+
+/**
+ * Ručně zadané číslo dokladu (např. když firma pokračuje v řadě z jiného programu).
+ * Vrací chybu pro uživatele, nebo null. Stejná pravidla hlídá i databáze (issue_document).
+ */
+export function manualNumberError(value: string): string | null {
+  const v = value.trim();
+  if (!v) return "Zadejte číslo faktury.";
+  if (v.length > 30) return "Číslo faktury může mít nejvýš 30 znaků.";
+  if (!/^[A-Za-z0-9][A-Za-z0-9/._-]*$/.test(v)) return "Číslo faktury může obsahovat jen písmena bez diakritiky, číslice a znaky - / . _";
+  const digits = v.replace(/\D/g, "").length;
+  if (digits === 0) return "Číslo faktury musí obsahovat číslice (z nich je variabilní symbol).";
+  if (digits > 10) return "Číslo faktury může mít nejvýš 10 číslic (variabilní symbol).";
+  return null;
+}
+
+/** Náhled dalšího automatického čísla (bez přidělení) – pro nápovědu u ručního zadání. */
+export function previewNextNumber(format: string, year: number, nextSeq: number): string {
+  try {
+    return formatDocumentNumber(format, year, nextSeq);
+  } catch {
+    return "";
+  }
+}

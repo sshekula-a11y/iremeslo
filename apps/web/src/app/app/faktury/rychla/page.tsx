@@ -4,6 +4,7 @@ import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { todayInPrague } from "@/lib/calendar";
 import { QuickInvoiceForm } from "./QuickInvoiceForm";
+import { nextNumberPreview } from "@/lib/documents/issue";
 import { RegisterEntryFromAres } from "@/app/app/nastaveni/RegisterEntryFromAres";
 
 export const metadata: Metadata = { title: "Nová faktura" };
@@ -53,6 +54,7 @@ export default async function QuickInvoicePage() {
         vatPayer={company.vatPayer}
         defaultVatRate={company.defaultVatRate === 12 ? 12 : 21}
         today={todayInPrague()}
+        nextNumber={await nextNumberPreview(company.id, company.vatPayer ? "invoice" : "invoice_non_payer", todayInPrague())}
       />
     </div>
   );

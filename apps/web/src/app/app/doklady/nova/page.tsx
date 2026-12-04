@@ -6,6 +6,7 @@ import { requireStaff } from "@/lib/data";
 import { addDays, todayInPrague } from "@/lib/calendar";
 import { prepareAdvance, prepareInvoice } from "@/lib/documents/prepare";
 import { invoiceView } from "@/lib/documents/view";
+import { nextNumberPreview } from "@/lib/documents/issue";
 import { createClient } from "@/lib/supabase/server";
 import { DocumentPaper } from "@/components/DocumentPaper";
 import { draftToJob } from "@/app/app/zakazky/summary";
@@ -64,7 +65,7 @@ export default async function NewDocumentPage({ searchParams }: PageProps<"/app/
         <div className="flex items-center gap-3">{back}<h1 className="font-display text-[24px] font-extrabold">{heading}</h1></div>
         <p className="text-[14px] text-muted">{p.draft.title} · {p.snapshot.customer.name} · splatnost {p.termsDays} dní</p>
         {warnings}
-        <IssueAdvanceForm jobId={jobId} gross={payer ? s.gross : s.revenue.net} grossLabel={payer ? "s DPH" : ""} />
+        <IssueAdvanceForm jobId={jobId} gross={payer ? s.gross : s.revenue.net} grossLabel={payer ? "s DPH" : ""} nextNumber={await nextNumberPreview(company.id, "advance", today)} />
       </div>
     );
   }
@@ -85,7 +86,7 @@ export default async function NewDocumentPage({ searchParams }: PageProps<"/app/
       <div className="flex items-center gap-3">{back}<h1 className="font-display text-[24px] font-extrabold">{heading}</h1></div>
       <p className="text-[14px] text-muted">Náhled faktury z uložené zakázky. Číslo, QR Platba a logo se doplní při vystavení.</p>
       {warnings}
-      <IssueInvoiceForm jobId={jobId} defaultTaxableDate={defaultTaxable} minDate={addDays(today, -366)} maxDate={addDays(today, 31)} today={today} showTaxable={p.snapshot.vatPayer} />
+      <IssueInvoiceForm jobId={jobId} defaultTaxableDate={defaultTaxable} minDate={addDays(today, -366)} maxDate={addDays(today, 31)} today={today} showTaxable={p.snapshot.vatPayer} nextNumber={await nextNumberPreview(company.id, p.type === "advance" ? "invoice" : p.type, today)} />
       <DocumentPaper v={view} />
     </div>
   );

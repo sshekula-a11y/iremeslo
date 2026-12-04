@@ -202,6 +202,21 @@ select t_text(issue_document(:'inv2', '2026-11-23'), 'FV-2026-002', 'druhá fakt
 select t_text((select due_date::text from documents where id = :'inv1'), '2026-12-06', 'splatnost podle nastavení firmy (14 dní)');
 select t_text((select taxable_date::text from documents where id = :'inv1'), '2026-11-22', 'DUZP doplněno');
 select t_fails(format('select issue_document(%L)', :'inv1'), 'vystavený doklad nejde vystavit znovu');
+
+-- ruční číslo faktury (jiný rok, ať neovlivní řadu 2026 v dalších testech)
+insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'job_a', :'client_a', 'invoice', 'standard', 1000, '{"lines":[]}') returning id as man1 \gset
+insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'job_a', :'client_a', 'invoice', 'standard', 1000, '{"lines":[]}') returning id as man2 \gset
+insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'job_a', :'client_a', 'invoice', 'standard', 1000, '{"lines":[]}') returning id as man3 \gset
+select t_fails(format($q$select issue_document(%L, '2027-01-10', 'FV 2027 1')$q$, :'man1'), 'ruční číslo s mezerou neprojde');
+select t_fails(format($q$select issue_document(%L, '2027-01-10', 'FV-ABC')$q$, :'man1'), 'ruční číslo bez číslic neprojde');
+select t_fails(format($q$select issue_document(%L, '2027-01-10', '12345678901')$q$, :'man1'), 'ruční číslo s víc než 10 číslicemi neprojde');
+select t_text(issue_document(:'man1', '2027-01-10', ' FV-2027-045 '), 'FV-2027-045', 'ruční číslo faktury se použije (bez mezer okolo)');
+select t_fails(format($q$select issue_document(%L, '2027-01-11', 'FV-2027-045')$q$, :'man2'), 'stejné ruční číslo podruhé neprojde');
+select t_text(issue_document(:'man2', '2027-01-11'), 'FV-2027-046', 'automatická řada pokračuje za ručním číslem');
+select t_text(issue_document(:'man3', '2027-01-12', 'STARA/77'), 'STARA/77', 'ruční číslo mimo formát řady');
 select t_fails(format('delete from documents where id = %L', :'inv1'), 'vystavený doklad nejde smazat');
 select t_fails(format($q$update documents set total_due = 1 where id = %L$q$, :'inv1'), 'vystavenou fakturu nejde přepsat');
 select t_eq(t_affected(format($q$update documents set status = 'paid' where id = %L$q$, :'inv1')), 1, 'vystavenou fakturu jde označit jako zaplacenou');

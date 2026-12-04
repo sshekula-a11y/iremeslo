@@ -2,17 +2,18 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { advanceAmount, formatCzk, lateTaxDocumentWarning } from "@iremeslo/core";
+import { advanceAmount, formatCzk, lateTaxDocumentWarning, manualNumberError } from "@iremeslo/core";
 import { parseInput } from "@/lib/money";
 import { createAdvance, createInvoice } from "../actions";
 import { pushEvent } from "@/lib/consent";
 
 /** Potvrzení faktury: DUZP a vystavení. Vystavená faktura už nejde změnit, proto jasné upozornění. */
-export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, today, showTaxable }: {
-  jobId: string; defaultTaxableDate: string; minDate: string; maxDate: string; today: string; showTaxable: boolean;
+export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, today, showTaxable, nextNumber }: {
+  jobId: string; defaultTaxableDate: string; minDate: string; maxDate: string; today: string; showTaxable: boolean; nextNumber: string;
 }) {
   const router = useRouter();
   const [taxable, setTaxable] = useState(defaultTaxableDate);
+  const [number, setNumber] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -26,12 +27,13 @@ export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, 
           <LateDuzp taxable={taxable} today={today} />
         </div>
       )}
+      <ManualNumberField id="cislo" label="Číslo faktury" nextNumber={nextNumber} value={number} onChange={setNumber} />
       <p className="text-[13px] text-muted">Po vystavení dostane faktura číslo a poté ji již nebude možné změnit ani smazat.</p>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn-primary" disabled={pending} onClick={() => {
+        <button type="button" className="btn-primary" disabled={pending || (number !== null && !!manualNumberError(number))} onClick={() => {
           setError(null);
           start(async () => {
-            const res = await createInvoice(jobId, taxable);
+            const res = await createInvoice(jobId, taxable, number ?? "");
             if (!res.ok) return setError(res.error);
             pushEvent("invoice_create", { invoice_source: "job" });
             router.push(`/app/doklady/${res.id}`);
@@ -45,6 +47,37 @@ export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, 
   );
 }
 
+/**
+ * Číslo dokladu: standardně automaticky z řady (ukáže, jaké bude), na kliknutí jde zadat ručně –
+ * např. když firma pokračuje v číslování z jiného programu. value null = automaticky.
+ */
+export function ManualNumberField({ id, label, nextNumber, value, onChange }: {
+  id: string; label: string; nextNumber: string; value: string | null; onChange: (v: string | null) => void;
+}) {
+  if (value === null) {
+    return (
+      <p className="text-[14px]" data-testid="cislo-auto">
+        {label}: {nextNumber ? <span className="num font-semibold">{nextNumber}</span> : "přidělí se"} <span className="text-muted">(automaticky z řady)</span>{" "}
+        <button type="button" className="font-semibold text-accent underline underline-offset-2" onClick={() => onChange("")}>Zadat ručně</button>
+      </p>
+    );
+  }
+  const err = value.trim() ? manualNumberError(value) : null;
+  return (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      <div className="flex flex-wrap items-center gap-3">
+        <input id={id} className="field num max-w-56" value={value} maxLength={30} autoComplete="off" spellCheck={false}
+          placeholder={nextNumber || "např. FV-2026-045"} onChange={(e) => onChange(e.target.value)} aria-invalid={!!err} aria-describedby={`${id}-hint`} />
+        <button type="button" className="text-[14px] text-muted underline underline-offset-2 hover:text-ink" onClick={() => onChange(null)}>Automaticky</button>
+      </div>
+      <p id={`${id}-hint`} className={`mt-1 text-[13px] ${err ? "font-medium text-warn" : "text-muted"}`} role={err ? "alert" : undefined}>
+        {err ?? "Číslo musí být jedinečné. Z číslic se udělá variabilní symbol. Když odpovídá řadě (např. FV-2026-045), další automatické číslo naváže za ním."}
+      </p>
+    </div>
+  );
+}
+
 /** Upozornění na zmeškanou lhůtu 15 dnů od DUZP (faktura plátce DPH). */
 export function LateDuzp({ taxable, today }: { taxable: string; today: string }) {
   const late = lateTaxDocumentWarning(taxable, today);
@@ -53,8 +86,9 @@ export function LateDuzp({ taxable, today }: { taxable: string; today: string })
 }
 
 /** Zálohová faktura: % z ceny s DPH nebo pevná částka, výsledek se ukazuje hned. */
-export function IssueAdvanceForm({ jobId, gross, grossLabel }: { jobId: string; gross: number; grossLabel: string }) {
+export function IssueAdvanceForm({ jobId, gross, grossLabel, nextNumber }: { jobId: string; gross: number; grossLabel: string; nextNumber: string }) {
   const router = useRouter();
+  const [number, setNumber] = useState<string | null>(null);
   const [kind, setKind] = useState<"percent" | "amount">("percent");
   const [value, setValue] = useState("30");
   const [error, setError] = useState<string | null>(null);
@@ -88,12 +122,13 @@ export function IssueAdvanceForm({ jobId, gross, grossLabel }: { jobId: string; 
           <p className={`num font-display text-[22px] font-extrabold ${amount.ok ? "" : "text-warn text-[14px] font-medium"}`}>{amount.text}</p>
         </div>
       </div>
+      <ManualNumberField id="cislo-zf" label="Číslo zálohové faktury" nextNumber={nextNumber} value={number} onChange={setNumber} />
       <p className="text-[13px] text-muted">Zálohová faktura není daňový doklad. Po zaplacení se plátci DPH vystaví daňový doklad k přijaté platbě a na konečné faktuře se záloha odečte.</p>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn-primary" disabled={pending || !amount.ok} onClick={() => {
+        <button type="button" className="btn-primary" disabled={pending || !amount.ok || (number !== null && !!manualNumberError(number))} onClick={() => {
           setError(null);
           start(async () => {
-            const res = await createAdvance(jobId, { kind, value });
+            const res = await createAdvance(jobId, { kind, value }, number ?? "");
             if (!res.ok) return setError(res.error);
             pushEvent("invoice_create", { invoice_source: "advance" });
             router.push(`/app/doklady/${res.id}`);

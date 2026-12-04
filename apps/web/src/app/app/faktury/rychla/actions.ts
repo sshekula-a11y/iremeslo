@@ -6,6 +6,7 @@ import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { fromHundredths, parseInput } from "@/lib/money";
 import { createInvoice, type CreateResult } from "@/app/app/doklady/actions";
+import { manualNumberProblem } from "@/lib/documents/issue";
 
 const text = (max: number) => z.string().trim().max(max);
 
@@ -28,9 +29,11 @@ const schema = z.object({
   vatMode: z.enum(["standard", "reverse_charge", "non_payer"]),
   vatRate: z.union([z.literal(0), z.literal(12), z.literal(21)]),
   taxableDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vyplňte datum zdanitelného plnění."),
+  /** ruční číslo faktury; prázdné = další z řady */
+  number: z.string().max(60).optional().default(""),
 });
 
-export type QuickInvoiceInput = z.infer<typeof schema>;
+export type QuickInvoiceInput = z.input<typeof schema>;
 
 /**
  * Rychlá faktura: odběratel + položky → vystavená faktura.
@@ -54,6 +57,10 @@ export async function quickInvoice(input: QuickInvoiceInput): Promise<CreateResu
   if (items.some((i) => !i.description)) return { ok: false, error: "Každá položka musí mít popis." };
   if (items.some((i) => parseInput(i.qty) <= 0)) return { ok: false, error: "Množství musí být větší než nula." };
   if (items.some((i) => parseInput(i.unitPrice) < 0)) return { ok: false, error: "Cena nesmí být záporná." };
+
+  // Ruční číslo zkontrolovat dřív, než se uloží zákazník a zakázka.
+  const numberProblem = await manualNumberProblem(company.id, company.vatPayer ? "invoice" : "invoice_non_payer", v.number);
+  if (numberProblem) return { ok: false, error: numberProblem };
 
   const supabase = await createClient();
 
@@ -118,6 +125,6 @@ export async function quickInvoice(input: QuickInvoiceInput): Promise<CreateResu
     return { ok: false, error: jobError?.message.includes("row-level security") ? "Zkušební období skončilo – fakturu teď vystavit nejde." : "Fakturu se nepodařilo připravit." };
   }
 
-  const res = await createInvoice(String(jobId), v.taxableDate);
+  const res = await createInvoice(String(jobId), v.taxableDate, v.number);
   return { ...res, jobId: String(jobId) };
 }

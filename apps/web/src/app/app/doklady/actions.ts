@@ -10,7 +10,7 @@ import { addDays, todayInPrague } from "@/lib/calendar";
 import { loadDraft } from "@/app/app/zakazky/load";
 import { draftToJob } from "@/app/app/zakazky/summary";
 import { loadParties } from "@/lib/documents/parties";
-import { currentUser, insertAndIssue, type CreateResult } from "@/lib/documents/issue";
+import { currentUser, insertAndIssue, manualNumberProblem, type CreateResult } from "@/lib/documents/issue";
 import { prepareAdvance, prepareInvoice, type AdvanceSpec, type Prepared } from "@/lib/documents/prepare";
 import { buildContract, buildHandover, ContractError, type ContractSnapshot } from "@/lib/documents/contract";
 
@@ -78,7 +78,7 @@ function draftRow(jobId: string, p: Extract<Prepared, { ok: true }>, extra: Reco
 }
 
 /** Konečná faktura ze zakázky; zaplacené zálohy se odečtou. DUZP volí uživatel v náhledu. */
-export async function createInvoice(jobId: string, taxableDate: string): Promise<CreateResult> {
+export async function createInvoice(jobId: string, taxableDate: string, number = ""): Promise<CreateResult> {
   const company = await requireStaff();
   if (!uuid.safeParse(jobId).success) return { ok: false, error: "Neplatná zakázka" };
   if (!isoDate.safeParse(taxableDate).success) return { ok: false, error: "Vyplňte datum zdanitelného plnění." };
@@ -89,6 +89,8 @@ export async function createInvoice(jobId: string, taxableDate: string): Promise
 
   const p = await prepareInvoice(company, jobId);
   if (!p.ok) return { ok: false, error: p.error };
+  const numberProblem = await manualNumberProblem(company.id, p.type, number);
+  if (numberProblem) return { ok: false, error: numberProblem };
 
   const supabase = await createClient();
   const res = await insertAndIssue(company, draftRow(jobId, p, { taxable_date: taxableDate }), async (invoiceId) => {
@@ -97,7 +99,7 @@ export async function createInvoice(jobId: string, taxableDate: string): Promise
       p.deductions.map((d) => ({ company_id: company.id, invoice_id: invoiceId, advance_id: d.advanceId, base: d.base, vat: d.vat, vat_rate: d.rate })),
     );
     return error ? "Zálohy se nepodařilo odečíst: " + error.message : null;
-  });
+  }, number);
   if (!res.ok) return res;
 
   // Faktura uhrazená celá zálohami je rovnou zaplacená.
@@ -107,7 +109,7 @@ export async function createInvoice(jobId: string, taxableDate: string): Promise
   return res;
 }
 
-export async function createAdvance(jobId: string, spec: AdvanceSpec): Promise<CreateResult> {
+export async function createAdvance(jobId: string, spec: AdvanceSpec, number = ""): Promise<CreateResult> {
   const company = await requireStaff();
   if (!uuid.safeParse(jobId).success) return { ok: false, error: "Neplatná zakázka" };
   if (!z.object({ kind: z.enum(["percent", "amount"]), value: z.string().max(20) }).safeParse(spec).success) {
@@ -115,7 +117,9 @@ export async function createAdvance(jobId: string, spec: AdvanceSpec): Promise<C
   }
   const p = await prepareAdvance(company, jobId, spec);
   if (!p.ok) return { ok: false, error: p.error };
-  const res = await insertAndIssue(company, draftRow(jobId, p));
+  const numberProblem = await manualNumberProblem(company.id, "advance", number);
+  if (numberProblem) return { ok: false, error: numberProblem };
+  const res = await insertAndIssue(company, draftRow(jobId, p), undefined, number);
   if (res.ok) revalidateMoney(jobId);
   return res;
 }
