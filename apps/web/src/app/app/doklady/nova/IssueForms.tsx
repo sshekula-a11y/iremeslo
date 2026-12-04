@@ -2,14 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { advanceAmount, formatCzk } from "@iremeslo/core";
+import { advanceAmount, formatCzk, lateTaxDocumentWarning } from "@iremeslo/core";
 import { parseInput } from "@/lib/money";
 import { createAdvance, createInvoice } from "../actions";
 import { pushEvent } from "@/lib/consent";
 
 /** Potvrzení faktury: DUZP a vystavení. Vystavená faktura už nejde změnit, proto jasné upozornění. */
-export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, showTaxable }: {
-  jobId: string; defaultTaxableDate: string; minDate: string; maxDate: string; showTaxable: boolean;
+export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, today, showTaxable }: {
+  jobId: string; defaultTaxableDate: string; minDate: string; maxDate: string; today: string; showTaxable: boolean;
 }) {
   const router = useRouter();
   const [taxable, setTaxable] = useState(defaultTaxableDate);
@@ -22,7 +22,8 @@ export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, 
         <div>
           <label className="label" htmlFor="duzp">Datum zdanitelného plnění (DUZP)</label>
           <input id="duzp" type="date" className="field max-w-56" value={taxable} min={minDate} max={maxDate} onChange={(e) => setTaxable(e.target.value)} />
-          <p className="mt-1 text-[13px] text-muted">Obvykle den dokončení práce. Předvyplnili jsme konec termínu zakázky.</p>
+          <p className="mt-1 text-[13px] text-muted">Obvykle den dokončení práce. Předvyplnili jsme konec termínu zakázky. Fakturu – daňový doklad vystavte do 15 dnů od tohoto dne.</p>
+          <LateDuzp taxable={taxable} today={today} />
         </div>
       )}
       <p className="text-[13px] text-muted">Po vystavení dostane faktura číslo a poté ji již nebude možné změnit ani smazat.</p>
@@ -42,6 +43,13 @@ export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, 
       </div>
     </div>
   );
+}
+
+/** Upozornění na zmeškanou lhůtu 15 dnů od DUZP (faktura plátce DPH). */
+export function LateDuzp({ taxable, today }: { taxable: string; today: string }) {
+  const late = lateTaxDocumentWarning(taxable, today);
+  if (!late) return null;
+  return <p data-testid="duzp-lhuta" className="mt-2 rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn" role="status">{late}</p>;
 }
 
 /** Zálohová faktura: % z ceny s DPH nebo pevná částka, výsledek se ukazuje hned. */

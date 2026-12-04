@@ -214,3 +214,20 @@ export function ddppDeadline(paymentDate: string): string {
   d.setUTCDate(d.getUTCDate() + 15);
   return d.toISOString().slice(0, 10);
 }
+
+/**
+ * Daňový doklad (faktura plátce) se vystavuje nejpozději 15. den od data uskutečnění zdanitelného plnění
+ * (§ 28 odst. 4 zákona o DPH). Vrací poslední den lhůty.
+ */
+export function taxDocumentDeadline(taxableDate: string): string {
+  return ddppDeadline(taxableDate);
+}
+
+/** Upozornění, když se faktura plátce vystavuje po lhůtě 15 dnů od DUZP; jinak null. */
+export function lateTaxDocumentWarning(taxableDate: string, issueDate: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(taxableDate) || !/^\d{4}-\d{2}-\d{2}$/.test(issueDate)) return null;
+  const deadline = taxDocumentDeadline(taxableDate);
+  if (issueDate <= deadline) return null;
+  const [y, m, d] = deadline.split("-").map(Number);
+  return `Daňový doklad se vystavuje do 15 dnů od data zdanitelného plnění – lhůta uplynula ${d}. ${m}. ${y}. Vystavte ho co nejdřív; DUZP neposouvejte, musí odpovídat dni dokončení práce.`;
+}

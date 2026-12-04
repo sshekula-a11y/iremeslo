@@ -12,9 +12,9 @@ export default async function QuickInvoicePage() {
   const company = await requireStaff();
   const supabase = await createClient();
   const [{ data: clients }, { data: catalog }, { data: firm }, { data: emailStatus }] = await Promise.all([
-    supabase.from("clients").select("id, name, ico").eq("company_id", company.id).order("name"),
+    supabase.from("clients").select("id, name, ico, dic").eq("company_id", company.id).order("name"),
     supabase.from("catalog_items").select("name, unit, sale_price").eq("company_id", company.id).eq("active", true).order("name"),
-    supabase.from("companies").select("iban, bank_account").eq("id", company.id).single(),
+    supabase.from("companies").select("iban, bank_account, register_entry").eq("id", company.id).single(),
     supabase.rpc("my_email_status"),
   ]);
   const unverified = (emailStatus as { verified?: boolean } | null)?.verified === false;
@@ -39,8 +39,15 @@ export default async function QuickInvoicePage() {
           <Link href="/app/nastaveni" className="font-semibold text-accent-ink underline">Doplňte účet v nastavení</Link>.
         </p>
       )}
+      {firm && !firm.register_entry?.trim() && (
+        <p data-testid="rejstrik" className="rounded-xl bg-accent-soft px-3 py-2.5 text-[14px]">
+          Na faktuře chybí zápis v rejstříku, který vyžaduje občanský zákoník.{" "}
+          <Link href="/app/nastaveni" className="font-semibold text-accent-ink underline">Doplňte ho v nastavení</Link>
+          {" "}– živnostníkovi stačí „Zapsán v živnostenském rejstříku“.
+        </p>
+      )}
       <QuickInvoiceForm
-        clients={(clients ?? []).map((c) => ({ id: c.id, name: c.name, ico: c.ico }))}
+        clients={(clients ?? []).map((c) => ({ id: c.id, name: c.name, ico: c.ico, dic: c.dic }))}
         catalog={(catalog ?? []).map((c) => ({ name: c.name, unit: c.unit, price: String(c.sale_price) }))}
         vatPayer={company.vatPayer}
         defaultVatRate={company.defaultVatRate === 12 ? 12 : 21}

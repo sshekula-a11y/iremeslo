@@ -179,6 +179,48 @@ interface Common {
   payment?: PaymentInfo | null;
 }
 
+export interface InvoiceRequirements {
+  /** bez těchto údajů fakturu nevystavíme */
+  errors: string[];
+  /** upozornění před vystavením (doklad jde vystavit, ale něco na něm může chybět) */
+  warnings: string[];
+}
+
+const blank = (v: string | null | undefined) => !v || v.trim() === "";
+
+/**
+ * Povinné údaje faktury: § 435 občanského zákoníku (název, sídlo, IČO, zápis v rejstříku – všichni)
+ * a § 29 zákona o DPH (DIČ dodavatele, u plátce odběratele jeho DIČ, jméno a adresa odběratele).
+ * Daňový doklad do 10 000 Kč včetně DPH může být zjednodušený – adresa odběratele pak není nutná.
+ */
+export function checkInvoiceRequirements(i: { supplier: Party; customer: Party | null; vatPayer: boolean; vatMode: VatMode; total?: Money }): InvoiceRequirements {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const s = i.supplier;
+  if (blank(s.name)) errors.push("Doplňte v nastavení název firmy – je povinný na faktuře.");
+  if (blank(s.ico)) errors.push("Doplňte v nastavení IČO – je povinné na faktuře.");
+  if (blank(s.street) && blank(s.city)) errors.push("Doplňte v nastavení sídlo firmy (ulici a obec) – je povinné na faktuře.");
+  if (i.vatPayer && blank(s.dic)) errors.push("Plátce DPH musí mít na daňovém dokladu své DIČ – doplňte ho v nastavení.");
+  if (blank(s.registerEntry)) {
+    warnings.push("Na faktuře chybí zápis v rejstříku, který vyžaduje občanský zákoník. Doplňte ho v nastavení – živnostníkovi stačí „Zapsán v živnostenském rejstříku“.");
+  }
+  const c = i.customer;
+  if (c && i.vatPayer && i.vatMode === "standard") {
+    if (!blank(c.ico) && blank(c.dic)) {
+      warnings.push("Odběratel má IČO, ale ne DIČ. Pokud je plátcem DPH, musí být jeho DIČ na daňovém dokladu – doplňte ho u zákazníka.");
+    }
+    if (blank(c.street) && blank(c.city) && (i.total ?? 0) > 1_000_000) {
+      warnings.push("U odběratele chybí adresa. Daňový doklad nad 10 000 Kč musí obsahovat jméno a adresu odběratele – doplňte ji u zákazníka.");
+    }
+  }
+  return { errors, warnings };
+}
+
+function requireSupplier(i: { supplier: Party; customer: Party | null; vatPayer: boolean; vatMode: VatMode }) {
+  const first = checkInvoiceRequirements(i).errors[0];
+  if (first) throw new DocumentError(first);
+}
+
 function requireCustomer(c: Party | null): Party {
   if (!c || !c.name.trim()) throw new DocumentError("Faktura musí mít odběratele – vyberte u zakázky zákazníka.");
   return c;
@@ -220,6 +262,7 @@ function modeOf(job: Job, vatPayer: boolean): VatMode {
 export function buildInvoice(input: Common & { job: Job; deductions?: AdvanceToDeduct[] }): InvoiceSnapshot {
   const customer = requireCustomer(input.customer);
   const mode = modeOf(input.job, input.vatPayer);
+  requireSupplier({ ...input, vatMode: mode });
   if (mode === "reverse_charge" && !customer.dic) {
     throw new DocumentError("U přenesené daňové povinnosti musí mít odběratel DIČ – doplňte ho u zákazníka.");
   }
@@ -261,6 +304,7 @@ export function buildInvoice(input: Common & { job: Job; deductions?: AdvanceToD
 export function buildAdvance(input: Common & { job: Job; spec: { percentBp: number } | { amount: Money } }): InvoiceSnapshot {
   const customer = requireCustomer(input.customer);
   const mode = modeOf(input.job, input.vatPayer);
+  requireSupplier({ ...input, vatMode: mode });
   const s = summarizeJob(input.job, "plan");
   const gross = mode === "standard" ? s.gross : s.revenue.net;
   if (gross <= 0) throw new DocumentError("Zakázka nemá žádnou cenu, ze které by šla spočítat záloha.");

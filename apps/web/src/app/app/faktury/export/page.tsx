@@ -32,6 +32,11 @@ export default async function ExportPage() {
           <li><strong className="text-ink">pdf/</strong> – doklady v PDF, jak je dostal zákazník.</li>
           <li><strong className="text-ink">prehled.csv</strong> – seznam dokladů se základem, DPH a stavem úhrady (otevřete v Excelu).</li>
         </ul>
+        <p className="pt-1 text-muted" data-testid="archivace">
+          <strong className="text-ink">Archivace:</strong> daňové doklady plátce DPH je třeba uchovávat 10 let od konce roku, ve kterém
+          byly vystaveny. PDF i ISDOC jsou elektronické originály – stačí je uložit tak, aby se nedaly
+          měnit a zůstaly čitelné. Export si proto dělejte pravidelně a ZIP si ponechte.
+        </p>
       </section>
     </div>
   );

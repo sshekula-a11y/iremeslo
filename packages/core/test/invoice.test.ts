@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { kc, q, computeInvoice, advanceAmount, ddppFromPayment, ddppDeadline, vatFromGross, InvoiceError } from "../src/index.ts";
+import { kc, q, computeInvoice, advanceAmount, ddppFromPayment, ddppDeadline, taxDocumentDeadline, lateTaxDocumentWarning, vatFromGross, InvoiceError } from "../src/index.ts";
 
 const lines = [
   { description: "Čištění střechy", qty: q(180), unit: "m²", unitPrice: kc(250), vatRate: 21 as const },
@@ -122,4 +122,14 @@ test("DPH zdola: součet základu a daně vždy sedí na přijatou částku", ()
       assert.equal(r.base + r.vat, h);
     }
   }
+});
+
+test("faktura plátce do 15 dnů od DUZP", () => {
+  assert.equal(taxDocumentDeadline("2026-11-20"), "2026-12-05");
+  assert.equal(taxDocumentDeadline("2026-12-20"), "2027-01-04");
+  assert.equal(lateTaxDocumentWarning("2026-11-20", "2026-12-05"), null);
+  assert.equal(lateTaxDocumentWarning("2026-11-20", "2026-11-20"), null);
+  assert.equal(lateTaxDocumentWarning("2026-12-10", "2026-12-04"), null); // DUZP v budoucnu
+  assert.match(lateTaxDocumentWarning("2026-11-20", "2026-12-06") ?? "", /lhůta uplynula 5\. 12\. 2026/);
+  assert.equal(lateTaxDocumentWarning("", "2026-12-06"), null);
 });

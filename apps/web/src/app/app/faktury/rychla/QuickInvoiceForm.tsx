@@ -8,8 +8,9 @@ import type { AresCompany } from "@/lib/types";
 import { quickInvoice } from "./actions";
 import { pushEvent } from "@/lib/consent";
 import { EmailTypoHint } from "@/components/EmailTypoHint";
+import { LateDuzp } from "@/app/app/doklady/nova/IssueForms";
 
-export interface QuickClient { id: string; name: string; ico: string | null }
+export interface QuickClient { id: string; name: string; ico: string | null; dic: string | null }
 export interface QuickCatalogItem { name: string; unit: string; price: string }
 
 interface Item { key: number; description: string; qty: string; unit: string; unitPrice: string }
@@ -39,6 +40,10 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
   const [reverse, setReverse] = useState(false);
   const [taxableDate, setTaxableDate] = useState(today);
   const vatMode = !vatPayer ? "non_payer" : reverse ? "reverse_charge" : "standard";
+  // Daňový doklad plátce: odběratel – plátce DPH na něm musí mít své DIČ.
+  const picked = clients.find((c) => c.id === clientId);
+  const icoWithoutDic = vatMode === "standard" &&
+    (picked ? !!picked.ico && !picked.dic : !clientId && client.kind === "company" && client.ico.length === 8 && !client.dic.trim());
 
   const totals = useMemo(() => {
     try {
@@ -144,6 +149,11 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
               </div>
             </>
           )}
+          {icoWithoutDic && (
+            <p data-testid="dic-odberatele" className="rounded-lg bg-accent-soft px-3 py-2 text-[13px]" role="status">
+              Odběratel má IČO, ale ne DIČ. Pokud je plátcem DPH, musí být jeho DIČ na daňovém dokladu{picked ? " – doplňte ho v adresáři zákazníků." : " – doplňte ho výše nebo načtěte z ARES."}
+            </p>
+          )}
         </section>
 
         {/* Položky */}
@@ -209,6 +219,7 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
             <div>
               <label className="label" htmlFor="q-duzp">Datum zdanitelného plnění</label>
               <input id="q-duzp" type="date" className="field" value={taxableDate} max={today} onChange={(e) => setTaxableDate(e.target.value)} />
+              <LateDuzp taxable={taxableDate} today={today} />
             </div>
           )}
         </section>

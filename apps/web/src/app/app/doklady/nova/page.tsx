@@ -82,7 +82,7 @@ export default async function NewDocumentPage({ searchParams }: PageProps<"/app/
       <div className="flex items-center gap-3">{back}<h1 className="font-display text-[24px] font-extrabold">{heading}</h1></div>
       <p className="text-[14px] text-muted">Náhled faktury z uložené zakázky. Číslo, QR Platba a logo se doplní při vystavení.</p>
       {warnings}
-      <IssueInvoiceForm jobId={jobId} defaultTaxableDate={defaultTaxable} minDate={addDays(today, -366)} maxDate={addDays(today, 31)} showTaxable={p.snapshot.vatPayer} />
+      <IssueInvoiceForm jobId={jobId} defaultTaxableDate={defaultTaxable} minDate={addDays(today, -366)} maxDate={addDays(today, 31)} today={today} showTaxable={p.snapshot.vatPayer} />
       <DocumentPaper v={view} />
     </div>
   );

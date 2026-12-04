@@ -13,7 +13,7 @@ function base(): Job {
     vatRate: 21,
   };
 }
-const supplier = { name: "Malíř s.r.o.", ico: "12345678" };
+const supplier = { name: "Malíř s.r.o.", ico: "12345678", dic: "CZ12345678", street: "Polní 8", city: "Brno" };
 const customer = { name: "Jana Nováková" };
 
 test("bez zapsané skutečnosti je skutečnost stejná jako plán (zpětná kompatibilita)", () => {

@@ -513,6 +513,7 @@ async function moduly(page, errors, jobUrl, run) {
     await page.goto(`${base}/app/doklady/nova?zakazka=${jobId}&typ=smlouva`, { waitUntil: "networkidle" });
     await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}$/, { timeout: 60000 }), visible(page, "button", /^Vystavit smlouvu a předávací protokol$/).click()]);
     contractUrl = page.url();
+    expect((await page.locator("main").innerText()).includes("v elektronické podobě (PDF)"), "ve smlouvě chybí souhlas s elektronickou fakturou");
     await page.locator("li", { hasText: "Za zhotovitele" }).locator("button", { hasText: /^Podepsat zde$/ }).click();
     await signInDialog(page, "Tomáš Řemeslník");
     await page.waitForSelector("text=✓ Tomáš Řemeslník", { timeout: 30000 });
@@ -547,7 +548,68 @@ async function moduly(page, errors, jobUrl, run) {
     await pdfDownload(page);
   }, page);
 
+  await fakturaPlatce(page, run);
   await kalendar(page, errors, jobUrl, run);
+}
+
+/**
+ * Faktura plátce DPH: povinné údaje (zápis v rejstříku, DIČ dodavatele i odběratele), lhůta 15 dnů od DUZP,
+ * vystavení daňového dokladu a poznámka o archivaci. Zkušební firma se tu přepne na plátce (na konci se smaže).
+ */
+async function fakturaPlatce(page, run) {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" }).format(new Date());
+  const d = new Date(today + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 20);
+  const late = d.toISOString().slice(0, 10);
+  const customer = `TEST e2e plátce ${run}`;
+
+  await step("faktura plátce: zápis v rejstříku chybí → upozornění; plátce bez DIČ nejde uložit", async () => {
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    expect(await page.locator("[data-testid=rejstrik]").count() === 1, "chybí upozornění na zápis v rejstříku");
+    await page.goto(base + "/app/nastaveni", { waitUntil: "networkidle" });
+    await page.check("input[name=vat_payer]");
+    await page.fill("#dic", "");
+    await visible(page, "button", /^Uložit nastavení$/).click();
+    await page.waitForSelector("text=Plátce DPH musí mít vyplněné DIČ", { timeout: 30000 });
+    await page.fill("#dic", "CZ00000019");
+    await page.fill("#register_entry", "Zapsán v živnostenském rejstříku");
+    await visible(page, "button", /^Uložit nastavení$/).click();
+    await page.waitForSelector(`[role=status]:has-text("Uloženo")`, { timeout: 30000 });
+  }, page);
+
+  await step("faktura plátce: lhůta 15 dnů od DUZP a DIČ odběratele s IČO", async () => {
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    expect(await page.locator("[data-testid=rejstrik]").count() === 0, "upozornění na rejstřík zůstalo po doplnění");
+    if (await page.locator("#q-client").count()) await page.selectOption("#q-client", "");
+    await page.click("button:has-text('Firma')");
+    await page.fill("#q-ico", "00000019");
+    await page.waitForSelector("[data-testid=dic-odberatele]", { timeout: 15000 });
+    await page.fill("#q-dic", "CZ00000019");
+    expect(await page.locator("[data-testid=dic-odberatele]").count() === 0, "upozornění na DIČ odběratele nezmizelo");
+    await page.fill("#q-name", customer);
+    await page.fill("#q-street", "Polní 8");
+    await page.fill("#q-city", "Brno");
+    await page.fill("#q-zip", "602 00");
+    await page.fill("input[aria-label='Popis položky 1']", "Výmalba kanceláře");
+    await page.getByLabel(/^Cena\/j/).first().fill("12000");
+    await page.fill("#q-duzp", late);
+    const warn = page.locator("[data-testid=duzp-lhuta]");
+    await warn.waitFor({ timeout: 5000 });
+    expect(/lhůta uplynula/.test(await warn.innerText()), `upozornění na lhůtu: ${await warn.innerText()}`);
+    await page.fill("#q-duzp", today);
+    expect(await warn.count() === 0, "upozornění na lhůtu zůstalo u dnešního DUZP");
+  }, page);
+
+  await step("faktura plátce: vystavený daňový doklad má DIČ obou stran, DPH a DUZP", async () => {
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
+    await page.waitForSelector("[aria-label='Faktura vystavena']", { timeout: 15000 });
+    const text = (await page.locator("main").innerText()).replace(/\s+/g, " ").toLowerCase();
+    for (const want of ["Faktura – daňový doklad", "DIČ CZ00000019", "Zapsán v živnostenském rejstříku", "Datum zdan. plnění", "Rekapitulace DPH", "14 520,00"]) {
+      expect(text.includes(want.toLowerCase()), `na faktuře plátce chybí „${want}“`);
+    }
+    await pdfDownload(page);
+    await page.goto(base + "/app/faktury/export", { waitUntil: "networkidle" });
+    expect(/10 let/.test(await page.locator("[data-testid=archivace]").innerText()), "chybí poznámka o archivaci 10 let");
+  }, page);
 }
 
 /** Kalendář: celý měsíc i na telefonu, termín na den (přidat, upravit, smazat), přehled, zakázka od dne, zakázka bez termínu. */

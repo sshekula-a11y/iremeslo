@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  buildAdvance, buildInvoice, DocumentError, InvoiceError, toDecimalString,
+  buildAdvance, buildInvoice, checkInvoiceRequirements, DocumentError, InvoiceError, toDecimalString,
   type AdvanceToDeduct, type InvoiceSnapshot, type VatRate,
 } from "@iremeslo/core";
 import { createClient } from "@/lib/supabase/server";
@@ -89,6 +89,7 @@ export async function prepareInvoice(company: ActiveCompany, jobId: string): Pro
       payment: parties.payment,
       deductions: toDeduct,
     });
+    warnings.push(...checkInvoiceRequirements({ ...parties, vatMode: snapshot.vatMode, total: snapshot.total }).warnings);
     if (!parties.payment) warnings.push("Ve firmě není vyplněný bankovní účet, na faktuře nebude QR Platba ani číslo účtu.");
     return { ok: true, snapshot, type: parties.vatPayer ? "invoice" : "invoice_non_payer", draft, deductions, warnings, termsDays: parties.paymentTermsDays };
   } catch (e) {
@@ -117,7 +118,9 @@ export async function prepareAdvance(company: ActiveCompany, jobId: string, spec
       payment: parties.payment,
       spec: spec.kind === "percent" ? { percentBp: value } : { amount: value },
     });
-    const warnings = parties.payment ? [] : ["Ve firmě není vyplněný bankovní účet, na záloze nebude QR Platba ani číslo účtu."];
+    // zálohová faktura není daňový doklad – z upozornění zůstane jen zápis v rejstříku (občanský zákoník)
+    const warnings = checkInvoiceRequirements({ ...parties, customer: null, vatMode: snapshot.vatMode }).warnings;
+    if (!parties.payment) warnings.push("Ve firmě není vyplněný bankovní účet, na záloze nebude QR Platba ani číslo účtu.");
     return { ok: true, snapshot, type: "advance", draft, deductions: [], warnings, termsDays: parties.paymentTermsDays };
   } catch (e) {
     return { ok: false, draft, error: message(e, "Zálohu se nepodařilo spočítat.") };

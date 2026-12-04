@@ -148,6 +148,8 @@ export function contractView(s: ContractSnapshot, m: DocumentMeta): DocumentView
   if (s.advancePct > 0) pay.push(`Objednatel uhradí před zahájením prací zálohu ve výši ${s.advancePct} % ceny díla, tj. ${kc(advance)}, na základě zálohové faktury zhotovitele.`);
   pay.push(`${s.advancePct > 0 ? "Zbývající část ceny" : "Cenu díla"} uhradí objednatel na základě faktury vystavené zhotovitelem po předání a převzetí díla, se splatností ${days(s.paymentTermsDays)} ode dne jejího vystavení.`);
   pay.push("Při prodlení s úhradou je zhotovitel oprávněn požadovat úrok z prodlení v zákonné výši.");
+  // Elektronická faktura (PDF e-mailem) je platný doklad, odběratel s ní ale musí souhlasit (§ 26 odst. 3 zákona o DPH).
+  pay.push("Objednatel souhlasí s tím, že mu zhotovitel bude faktury a další účetní doklady zasílat v elektronické podobě (PDF) na jeho e-mailovou adresu.");
 
   const articles: NonNullable<DocumentView["articles"]> = [
     { title: "Předmět smlouvy", paragraphs: [

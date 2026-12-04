@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildQuote, kc, q, summarizeJob, type Job } from "../src/index.ts";
 
-const supplier = { name: "Malíř Novák", ico: "12345679", city: "Brno" };
+const supplier = { name: "Malíř Novák", ico: "12345679", dic: "CZ12345679", city: "Brno" };
 
 function job(): Job {
   return {
@@ -62,7 +62,7 @@ test("prázdné řádky se vynechají, nabídka bez položek nejde", () => {
   assert.throws(() => buildQuote({ job: noName, title: "x", supplier, customer: null, vatPayer: true }), /popis/);
 });
 
-import { buildAdvance, buildDdpp, buildInvoice, variableSymbol } from "../src/index.ts";
+import { buildAdvance, buildDdpp, buildInvoice, checkInvoiceRequirements, variableSymbol } from "../src/index.ts";
 
 const customer = { name: "Eva Dvořáková", city: "Brno" };
 const payment = { bankAccount: "19-2000145399/0800", iban: "CZ6508000000192000145399", bic: null };
@@ -122,4 +122,31 @@ test("variabilní symbol z čísla dokladu", () => {
   assert.equal(variableSymbol("FV-2026-001"), "2026001");
   assert.equal(variableSymbol("2026001"), "2026001");
   assert.equal(variableSymbol("ZF-2026-0123456789"), "0123456789");
+});
+
+test("povinné údaje faktury: dodavatel bez DIČ, sídla nebo IČO fakturu nevystaví", () => {
+  const cust = { name: "Jan Zákazník", street: "Lipová 12", city: "Brno" };
+  assert.throws(() => buildInvoice({ job: job(), title: "x", supplier: { ...supplier, dic: null }, customer: cust, vatPayer: true }), /DIČ – doplňte ho v nastavení/);
+  // neplátce DIČ mít nemusí
+  assert.equal(buildInvoice({ job: job(), title: "x", supplier: { ...supplier, dic: null }, customer: cust, vatPayer: false }).vatMode, "non_payer");
+  assert.throws(() => buildInvoice({ job: job(), title: "x", supplier: { ...supplier, city: "" }, customer: cust, vatPayer: false }), /sídlo firmy/);
+  assert.throws(() => buildInvoice({ job: job(), title: "x", supplier: { ...supplier, ico: "" }, customer: cust, vatPayer: false }), /IČO/);
+  // záloha plátce vede k daňovému dokladu (DDPP) – stejná kontrola
+  assert.throws(() => buildAdvance({ job: job(), title: "x", supplier: { ...supplier, dic: "" }, customer: cust, vatPayer: true, spec: { percentBp: 3000 } }), /DIČ/);
+});
+
+test("povinné údaje faktury: upozornění na rejstřík, DIČ a adresu odběratele", () => {
+  const w = (customer: Parameters<typeof checkInvoiceRequirements>[0]["customer"], total = kc(20_000), extra = {}) =>
+    checkInvoiceRequirements({ supplier: { ...supplier, ...extra }, customer, vatPayer: true, vatMode: "standard", total }).warnings.join(" | ");
+  assert.match(w({ name: "Firma s.r.o.", ico: "25020137", city: "Brno" }), /zápis v rejstříku/);
+  assert.doesNotMatch(w({ name: "Firma s.r.o.", ico: "25020137", city: "Brno" }, kc(20_000), { registerEntry: "Zapsán v živnostenském rejstříku" }), /rejstříku/);
+  assert.match(w({ name: "Firma s.r.o.", ico: "25020137", city: "Brno" }), /má IČO, ale ne DIČ/);
+  assert.doesNotMatch(w({ name: "Firma s.r.o.", ico: "25020137", dic: "CZ25020137", city: "Brno" }), /DIČ/);
+  // adresa odběratele: nad 10 000 Kč povinná, do 10 000 Kč stačí zjednodušený doklad
+  assert.match(w({ name: "Eva Nováková" }, kc(10_000.01)), /chybí adresa/);
+  assert.doesNotMatch(w({ name: "Eva Nováková" }, kc(10_000)), /adresa/);
+  // neplátce: DIČ ani adresa odběratele nejsou podmínkou
+  const np = checkInvoiceRequirements({ supplier: { ...supplier, dic: null }, customer: { name: "Firma", ico: "25020137" }, vatPayer: false, vatMode: "non_payer", total: kc(50_000) });
+  assert.deepEqual(np.errors, []);
+  assert.ok(!np.warnings.some((x) => /DIČ|adresa/.test(x)));
 });
