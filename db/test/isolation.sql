@@ -1684,5 +1684,27 @@ select t_fails($q$select submit_inquiry(jsonb_build_object('category','malovani'
   'poptávka bez telefonu neprojde');
 reset role;
 
+-- ---------- průmysly firmy (060) ----------
+set role anon;
+select t_eq((select count(*)::int from industries), 50, 'veřejně je 50 průmyslů');
+select t_fails($q$insert into industries (slug, name) values ('hack', 'Hack')$q$, 'veřejnost průmysl nepřidá');
+reset role;
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select set_company_industries(:'company_a', array['it-a-software', 'reklamni-prumysl', 'it-a-software']);
+select t_eq((select count(*)::int from company_industries where company_id = :'company_a'), 2, 'majitel nastaví průmysly (bez duplicit)');
+select t_fails(format('select set_company_industries(%L, array[''it-a-software'',''reklamni-prumysl'',''energetika'',''stavebnictvi'',''zdravotnictvi'',''vzdelavani''])', :'company_a'), 'víc než 5 průmyslů nejde');
+select t_fails(format('select set_company_industries(%L, array[''neexistuje''])', :'company_a'), 'neznámý průmysl nejde');
+select t_fails(format($q$insert into company_industries (company_id, industry_slug) values (%L, 'energetika')$q$, :'company_a'), 'průmysl jen přes funkci');
+select set_company_industries(:'company_a', array[]::text[]);
+select t_eq((select count(*)::int from company_industries where company_id = :'company_a'), 0, 'průmysl jde i odebrat (nepovinný)');
+select set_company_industries(:'company_a', array['energetika']);
+select t_fails(format('select set_company_industries(%L, array[''energetika''])', :'company_b'), 'cizí firmě průmysl nastavit nejde');
+select t_login('00000000-0000-0000-0000-0000000000a1');
+select t_fails(format('select set_company_industries(%L, array[''it-a-software''])', :'company_a'), 'kancelář průmysl nemění');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_eq((select count(*)::int from company_industries where company_id = :'company_a'), 0, 'průmysly cizí firmy nejsou vidět');
+reset role;
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

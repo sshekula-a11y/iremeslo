@@ -551,6 +551,7 @@ async function moduly(page, errors, jobUrl, run) {
   await fakturaPlatce(page, run);
   await aresSamo(page);
   await zivnosti(page);
+  await obor(page);
   await kalendar(page, errors, jobUrl, run);
 }
 
@@ -720,6 +721,27 @@ async function zivnosti(page) {
     await page.goto(base + "/app/nastaveni#zivnosti", { waitUntil: "networkidle" });
     const sec = await page.locator("[data-testid=zivnosti]").innerText();
     expect(/nenašli/.test(sec) && /500 Kč/.test(sec), `nastavení: ${sec}`);
+  }, page);
+}
+
+/** Obor podnikání v nastavení: profese pro řemeslníky a průmysl pro firmy – obojí nepovinné, ukládá se zvlášť. */
+async function obor(page) {
+  await step("Nastavení: profese pro řemeslníky a průmysl pro firmy", async () => {
+    await page.goto(base + "/app/nastaveni#prumysly", { waitUntil: "networkidle" });
+    const prof = await page.locator("#profese").innerText();
+    const profCount = prof.match(/\d+ z 5/)?.[0];
+    const ind = page.locator("#prumysly");
+    expect(!/Automobilový průmysl/.test(prof), "Automobilový průmysl je pořád mezi profesemi");
+    for (const n of ["Automobilový průmysl", "IT a software", "Reklamní a marketingový průmysl"]) expect((await ind.innerText()).includes(n), `chybí průmysl ${n}`);
+    await ind.locator("label", { hasText: "IT a software" }).click();
+    await ind.locator("button:has-text('Uložit průmysly')").click();
+    await ind.locator("[role=status]:has-text('Uloženo')").waitFor({ timeout: 10000 });
+    await page.reload({ waitUntil: "networkidle" });
+    expect(await page.locator("#prumysly label", { hasText: "IT a software" }).locator("input").isChecked(), "průmysl se neuložil");
+    expect(!!profCount && (await page.locator("#profese").innerText()).includes(profCount), "profese se změnily s průmyslem");
+    await page.locator("#prumysly label", { hasText: "IT a software" }).click();
+    await page.locator("#prumysly button:has-text('Uložit průmysly')").click();
+    await page.locator("#prumysly [role=status]:has-text('Uloženo')").waitFor({ timeout: 10000 });
   }, page);
 }
 

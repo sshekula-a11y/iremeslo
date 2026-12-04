@@ -23,11 +23,13 @@ export default async function SettingsPage() {
     .eq("id", company.id)
     .single();
   if (!c) throw new Error("Firmu se nepodařilo načíst.");
-  const [{ data: profs }, { data: mine }, { data: alerts }, trades] = await Promise.all([
+  const [{ data: profs }, { data: mine }, { data: alerts }, trades, { data: inds }, { data: myInds }] = await Promise.all([
     supabase.from("professions").select("slug, name"),
     supabase.from("company_professions").select("profession_slug").eq("company_id", company.id),
     supabase.rpc("my_alert_settings", { p_company: company.id }),
     lookupTrades(c.ico),
+    supabase.from("industries").select("slug, name, sort").order("sort"),
+    supabase.from("company_industries").select("industry_slug").eq("company_id", company.id),
   ]);
   const a = (alerts ?? {}) as { enabled?: boolean; frequency?: AlertState["frequency"]; regions?: string[]; inquiries_30d?: number };
   const mySlugs = ((mine ?? []) as { profession_slug: string }[]).map((m) => m.profession_slug);
@@ -54,11 +56,25 @@ export default async function SettingsPage() {
         </p>
       )}
 
-      <ProfessionPicker
-        options={((profs ?? []) as { slug: string; name: string }[]).sort(byCzechName)}
-        initial={((mine ?? []) as { profession_slug: string }[]).map((m) => m.profession_slug)}
-        canEdit={canEdit}
-      />
+      <section className="card space-y-5 p-4 sm:p-5" aria-labelledby="obor-title">
+        <div>
+          <h2 id="obor-title" className="font-display text-[19px] font-bold">Obor podnikání</h2>
+          <p className="text-[14px] text-muted">Nepovinné. Řemeslníci vyberou profese, ostatní firmy průmysl – vyplňte jen to, co se vás týká.</p>
+        </div>
+        <ProfessionPicker kind="profese"
+          // „Automobilový průmysl“ patří mezi průmysly; mezi profesemi zůstane jen firmě, která ho už má vybraný
+          options={((profs ?? []) as { slug: string; name: string }[]).filter((p) => p.slug !== "automobilovy-prumysl" || mySlugs.includes(p.slug)).sort(byCzechName)}
+          initial={((mine ?? []) as { profession_slug: string }[]).map((m) => m.profession_slug)}
+          canEdit={canEdit}
+        />
+        <div className="border-t border-line pt-5">
+          <ProfessionPicker kind="prumysly"
+            options={((inds ?? []) as { slug: string; name: string }[]).sort(byCzechName)}
+            initial={((myInds ?? []) as { industry_slug: string }[]).map((m) => m.industry_slug)}
+            canEdit={canEdit}
+          />
+        </div>
+      </section>
 
       <TradesSection result={trades} ico={c.ico} />
 
