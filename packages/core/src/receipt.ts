@@ -241,10 +241,13 @@ export function receiptBreakdown(total: number | null, rows: VatRow[]): { base: 
 export function cleanOcrLines(lines: { text: string; confidence: number }[], minConfidence = 45): string[] {
   return lines.map((l) => ({ t: l.text.replace(/\s+/g, " ").trim(), c: l.confidence })).filter(({ t, c }) => {
     if (!t || c < minConfidence) return false;
-    const chars = t.replace(/\s/g, "");
+    // běžná interpunkce v názvech a částkách (s.r.o., 1 548,35, 21 %) se nepočítá – šum tvoří závorky, rovnítka, svislice
+    const chars = t.replace(/[\s.,\-&/+:%*]/g, "");
+    if (!chars) return false;
     const alnum = (chars.match(/[\p{L}\p{N}]/gu) ?? []).length;
-    if (alnum / chars.length < 0.6) return false;
-    // aspoň jedno slovo ze 3 písmen nebo číslo ze 2 číslic
-    return /[\p{L}]{3,}|\d{2,}/u.test(t);
+    const ratio = alnum / chars.length;
+    if (ratio < 0.6) return false;
+    // číslo ze 2 číslic nebo slovo ze 4 písmen; samotné krátké slovo („kal“) jen v čistém řádku bez šumových znaků
+    return /\d{2,}|[\p{L}]{4,}/u.test(t) || (/[\p{L}]{3}/u.test(t) && ratio >= 0.9);
   }).map(({ t }) => t);
 }
