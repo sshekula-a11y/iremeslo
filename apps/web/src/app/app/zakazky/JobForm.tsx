@@ -13,6 +13,7 @@ import type { JobReceipt } from "./load";
 import type { AssetOption, CatalogOption, ClientOption, EmployeeOption, ExpenseRow, JobDraft, LaborRow, MaterialRow, WorkRow } from "./types";
 import { pushEvent } from "@/lib/consent";
 import { JOB_DRAFT_PREFIX } from "@/lib/job-draft";
+import { TradeHints, type TradesInfo } from "@/components/TradeHints";
 
 let seq = 0;
 const key = () => `r${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -41,6 +42,7 @@ export function JobForm({
   minMarginPct,
   receipts,
   vatPayer = true,
+  trades,
 }: {
   initial: JobDraft;
   clients: ClientOption[];
@@ -52,6 +54,8 @@ export function JobForm({
   /** účtenky přiřazené k uložené zakázce (náklad ve skutečnosti) */
   receipts?: { list: JobReceipt[]; total: number };
   vatPayer?: boolean;
+  /** živnosti firmy z ARES – rada, zda smí práci fakturovat */
+  trades?: TradesInfo;
 }) {
   const router = useRouter();
   const [d, setD] = useState<JobDraft>(initial);
@@ -330,6 +334,7 @@ export function JobForm({
               <LineTotal value={!actualMode && w.extra ? 0 : lineTotal(parseInput(qtyFor(actualMode, w)), parseInput(w.unitPrice))} note={!actualMode && w.extra ? "jen ve skutečnosti" : undefined} />
             </Row>
           ))}
+          {trades && <TradeHints descriptions={[d.title, ...d.work.map((w) => w.description)]} info={trades} />}
         </Section>
 
         {/* Materiály */}

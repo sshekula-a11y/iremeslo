@@ -9,6 +9,8 @@ import { ProfessionPicker } from "./ProfessionPicker";
 import { AlertSettings, type AlertState } from "./AlertSettings";
 import { byCzechName } from "@/lib/professions";
 import { getPlan } from "@/lib/plan";
+import { lookupTrades } from "@/lib/ares-trades";
+import { TradesSection } from "./TradesSection";
 
 export const metadata: Metadata = { title: "Nastavení firmy" };
 
@@ -21,10 +23,11 @@ export default async function SettingsPage() {
     .eq("id", company.id)
     .single();
   if (!c) throw new Error("Firmu se nepodařilo načíst.");
-  const [{ data: profs }, { data: mine }, { data: alerts }] = await Promise.all([
+  const [{ data: profs }, { data: mine }, { data: alerts }, trades] = await Promise.all([
     supabase.from("professions").select("slug, name"),
     supabase.from("company_professions").select("profession_slug").eq("company_id", company.id),
     supabase.rpc("my_alert_settings", { p_company: company.id }),
+    lookupTrades(c.ico),
   ]);
   const a = (alerts ?? {}) as { enabled?: boolean; frequency?: AlertState["frequency"]; regions?: string[]; inquiries_30d?: number };
   const mySlugs = ((mine ?? []) as { profession_slug: string }[]).map((m) => m.profession_slug);
@@ -56,6 +59,8 @@ export default async function SettingsPage() {
         initial={((mine ?? []) as { profession_slug: string }[]).map((m) => m.profession_slug)}
         canEdit={canEdit}
       />
+
+      <TradesSection result={trades} ico={c.ico} />
 
       <AlertSettings
         initial={{ enabled: a.enabled ?? true, frequency: a.frequency ?? "instant", regions: a.regions ?? [] }}

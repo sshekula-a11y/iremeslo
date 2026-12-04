@@ -550,6 +550,7 @@ async function moduly(page, errors, jobUrl, run) {
 
   await fakturaPlatce(page, run);
   await aresSamo(page);
+  await zivnosti(page);
   await kalendar(page, errors, jobUrl, run);
 }
 
@@ -683,6 +684,42 @@ async function aresSamo(page) {
     await page.goto(base + "/app", { waitUntil: "networkidle" });
     await page.goto(base + "/app/nastaveni", { waitUntil: "networkidle" });
     expect(await page.inputValue("#ico") === "00000019", "neuložené IČO se uložilo");
+  }, page);
+}
+
+/**
+ * Živnosti z ARES (RZP): zkušební IČO 00000019 v živnostenském rejstříku není → u položky „Elektroinstalace“
+ * rada, jaká živnost je potřeba a jak ji získat; v nastavení stav „nenašli“; u zakázky rada u práce.
+ */
+async function zivnosti(page) {
+  const ELEKTRO = "Montáž, opravy, revize a zkoušky elektrických zařízení";
+  await step("Živnosti: rada u faktury, zakázky a přehled v nastavení", async () => {
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    expect(await page.locator("[data-testid=zivnosti-rada]").count() === 0, "rada bez položek");
+    await page.fill("input[aria-label='Popis položky 1']", "Elektroinstalace v kuchyni");
+    const rada = page.locator("[data-testid=zivnosti-rada]");
+    await rada.waitFor({ timeout: 10000 });
+    const text = await rada.innerText();
+    expect(text.includes(ELEKTRO), `rada: ${text}`);
+    expect(/nenašli/.test(text), `rada bez stavu rejstříku: ${text}`);
+    await rada.locator("summary").first().click();
+    const how = await rada.innerText();
+    expect(/odpovědného zástupce/.test(how) && /1 000 Kč/.test(how), `jak získat: ${how}`);
+    // položka bez živnosti (doprava) radu nevyvolá
+    await page.fill("input[aria-label='Popis položky 1']", "Doprava");
+    await page.waitForFunction(() => !document.querySelector("[data-testid=zivnosti-rada]"), null, { timeout: 5000 });
+
+    await page.goto(base + "/app/zakazky/nova", { waitUntil: "networkidle" });
+    await page.fill("input[aria-label='Popis práce']", "Obklady koupelny");
+    await page.locator("[data-testid=zivnosti-rada]").waitFor({ timeout: 10000 });
+    expect((await page.locator("[data-testid=zivnosti-rada]").innerText()).includes("Zednictví"), "zakázka: rada Zednictví");
+    // rozepsaná zakázka se ukládá v prohlížeči – smazat, ať neovlivní další kroky
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("iremeslo-job-draft:")) localStorage.removeItem(k); });
+
+    await page.goto(base + "/app/nastaveni#zivnosti", { waitUntil: "networkidle" });
+    const sec = await page.locator("[data-testid=zivnosti]").innerText();
+    expect(/nenašli/.test(sec) && /500 Kč/.test(sec), `nastavení: ${sec}`);
   }, page);
 }
 

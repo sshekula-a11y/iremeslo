@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireStaff, type ActiveCompany } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { JobForm } from "../JobForm";
+import { lookupTrades } from "@/lib/ares-trades";
 import { emptyDraft, loadOptions } from "../load";
 import type { JobDraft } from "../types";
 
@@ -67,7 +68,8 @@ export default async function NewJobPage({ searchParams }: PageProps<"/app/zakaz
           Předvyplněno z vybrané nabídky: zákazník, místo, termín a cena. Doplňte materiál a lidi – uvidíte náklady a zisk.
         </p>
       )}
-      <JobForm initial={fromOffer ?? { ...emptyDraft(company), dateFrom: fromDay }} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct} />
+      <JobForm initial={fromOffer ?? { ...emptyDraft(company), dateFrom: fromDay }} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct}
+        trades={await lookupTrades(company.ico)} />
     </>
   );
 }

@@ -6,6 +6,7 @@ import { todayInPrague } from "@/lib/calendar";
 import { QuickInvoiceForm } from "./QuickInvoiceForm";
 import { nextNumberPreview } from "@/lib/documents/issue";
 import { RegisterEntryFromAres } from "@/app/app/nastaveni/RegisterEntryFromAres";
+import { lookupTrades } from "@/lib/ares-trades";
 
 export const metadata: Metadata = { title: "Nová faktura" };
 
@@ -13,11 +14,12 @@ export const metadata: Metadata = { title: "Nová faktura" };
 export default async function QuickInvoicePage() {
   const company = await requireStaff();
   const supabase = await createClient();
-  const [{ data: clients }, { data: catalog }, { data: firm }, { data: emailStatus }] = await Promise.all([
+  const [{ data: clients }, { data: catalog }, { data: firm }, { data: emailStatus }, trades] = await Promise.all([
     supabase.from("clients").select("id, name, ico, dic").eq("company_id", company.id).order("name"),
     supabase.from("catalog_items").select("name, unit, sale_price").eq("company_id", company.id).eq("active", true).order("name"),
     supabase.from("companies").select("iban, bank_account, register_entry").eq("id", company.id).single(),
     supabase.rpc("my_email_status"),
+    lookupTrades(company.ico),
   ]);
   const unverified = (emailStatus as { verified?: boolean } | null)?.verified === false;
 
@@ -54,6 +56,7 @@ export default async function QuickInvoicePage() {
         vatPayer={company.vatPayer}
         defaultVatRate={company.defaultVatRate === 12 ? 12 : 21}
         today={todayInPrague()}
+        trades={trades}
         nextNumber={await nextNumberPreview(company.id, company.vatPayer ? "invoice" : "invoice_non_payer", todayInPrague())}
       />
     </div>

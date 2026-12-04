@@ -9,6 +9,7 @@ import { quickInvoice } from "./actions";
 import { pushEvent } from "@/lib/consent";
 import { EmailTypoHint } from "@/components/EmailTypoHint";
 import { LateDuzp, ManualNumberField } from "@/app/app/doklady/nova/IssueForms";
+import { TradeHints, type TradesInfo } from "@/components/TradeHints";
 
 export interface QuickClient { id: string; name: string; ico: string | null; dic: string | null }
 export interface QuickCatalogItem { name: string; unit: string; price: string }
@@ -19,8 +20,8 @@ let seq = 1;
 const emptyItem = (): Item => ({ key: seq++, description: "", qty: "1", unit: "ks", unitPrice: "" });
 const clean = (s: string) => s.replace(/[^\d,.]/g, "");
 
-export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, today, nextNumber }: {
-  clients: QuickClient[]; catalog: QuickCatalogItem[]; vatPayer: boolean; defaultVatRate: 12 | 21; today: string; nextNumber: string;
+export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, today, nextNumber, trades }: {
+  clients: QuickClient[]; catalog: QuickCatalogItem[]; vatPayer: boolean; defaultVatRate: 12 | 21; today: string; nextNumber: string; trades: TradesInfo;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -194,6 +195,7 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
               </div>
             ))}
           </div>
+          <TradeHints descriptions={[subject, ...items.map((i) => i.description)]} info={trades} />
           <button type="button" onClick={() => setItems((l) => [...l, emptyItem()])} className="btn-ghost w-full border-dashed text-accent-ink">+ Přidat položku</button>
           {catalog.length > 0 && <datalist id="q-catalog">{catalog.map((c) => <option key={c.name} value={c.name} />)}</datalist>}
         </section>

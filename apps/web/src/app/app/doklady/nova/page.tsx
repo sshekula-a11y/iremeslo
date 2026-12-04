@@ -11,6 +11,8 @@ import { createClient } from "@/lib/supabase/server";
 import { DocumentPaper } from "@/components/DocumentPaper";
 import { draftToJob } from "@/app/app/zakazky/summary";
 import { IssueAdvanceForm, IssueInvoiceForm } from "./IssueForms";
+import { lookupTrades } from "@/lib/ares-trades";
+import { TradeHints } from "@/components/TradeHints";
 import { ContractForm } from "./ContractForm";
 import { RegisterEntryFromAres } from "@/app/app/nastaveni/RegisterEntryFromAres";
 import { ImageSlot } from "@/app/app/nastaveni/ImageSlot";
@@ -86,6 +88,7 @@ export default async function NewDocumentPage({ searchParams }: PageProps<"/app/
       <div className="flex items-center gap-3">{back}<h1 className="font-display text-[24px] font-extrabold">{heading}</h1></div>
       <p className="text-[14px] text-muted">Náhled faktury z uložené zakázky. Číslo, QR Platba a logo se doplní při vystavení.</p>
       {warnings}
+      <TradeHints descriptions={[p.draft.title, ...p.draft.work.map((w) => w.description)]} info={await lookupTrades(company.ico)} />
       <IssueInvoiceForm jobId={jobId} defaultTaxableDate={defaultTaxable} minDate={addDays(today, -366)} maxDate={addDays(today, 31)} today={today} showTaxable={p.snapshot.vatPayer} nextNumber={await nextNumberPreview(company.id, p.type === "advance" ? "invoice" : p.type, today)} />
       <DocumentPaper v={view} />
     </div>

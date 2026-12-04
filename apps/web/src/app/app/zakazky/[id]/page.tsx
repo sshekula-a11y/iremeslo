@@ -11,15 +11,16 @@ import { JobHistory } from "./JobHistory";
 import { DoneButton } from "./DoneButton";
 import { JobPhotos } from "@/components/JobPhotos";
 import { loadJobPhotos } from "@/lib/job-photos";
+import { lookupTrades } from "@/lib/ares-trades";
 
 export const metadata: Metadata = { title: "Zakázka" };
 
 export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">) {
   const { id } = await params;
   const company = await requireStaff();
-  const [draft, { clients, employees, catalog, assets }, documents, photoMap, receipts] = await Promise.all([
+  const [draft, { clients, employees, catalog, assets }, documents, photoMap, receipts, trades] = await Promise.all([
     loadDraft(company.id, id), loadOptions(company.id), listJobDocuments(company.id, id), loadJobPhotos(company.id, [id]),
-    loadJobReceipts(company.id, id, company.vatPayer),
+    loadJobReceipts(company.id, id, company.vatPayer), lookupTrades(company.ico),
   ]);
   const photos = photoMap.get(id) ?? [];
   const today = todayInPrague();
@@ -78,7 +79,7 @@ export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">
       </details>
 
       <JobForm key={draft.id} initial={draft} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct}
-        receipts={receipts} vatPayer={company.vatPayer} />
+        receipts={receipts} vatPayer={company.vatPayer} trades={trades} />
       <JobHistory companyId={company.id} jobId={id} />
     </>
   );
