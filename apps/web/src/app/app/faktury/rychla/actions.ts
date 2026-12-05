@@ -6,7 +6,7 @@ import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { fromHundredths, parseInput } from "@/lib/money";
 import { createInvoice, type CreateResult } from "@/app/app/doklady/actions";
-import { manualNumberProblem } from "@/lib/documents/issue";
+import { issueDateProblem, manualNumberProblem } from "@/lib/documents/issue";
 
 const text = (max: number) => z.string().trim().max(max);
 
@@ -31,6 +31,8 @@ const schema = z.object({
   taxableDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vyplňte datum zdanitelného plnění."),
   /** ruční číslo faktury; prázdné = další z řady */
   number: z.string().max(60).optional().default(""),
+  /** datum vystavení – jen neplátce DPH (zapomenutá faktura v letošním roce); prázdné = dnes */
+  issueDate: z.string().max(10).optional().default(""),
 });
 
 export type QuickInvoiceInput = z.input<typeof schema>;
@@ -45,6 +47,8 @@ export async function quickInvoice(input: QuickInvoiceInput): Promise<CreateResu
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Zkontrolujte údaje." };
   const v = parsed.data;
+  const dateProblem = issueDateProblem(v.issueDate, company.vatPayer);
+  if (dateProblem) return { ok: false, error: dateProblem };
 
   // Bez potvrzeného e-mailu databáze fakturu nevystaví – řekneme to dřív, než se uloží klient a zakázka.
   const { data: emailStatus } = await (await createClient()).rpc("my_email_status");
@@ -99,6 +103,8 @@ export async function quickInvoice(input: QuickInvoiceInput): Promise<CreateResu
 
   const num = (s: string) => fromHundredths(parseInput(s));
   const vatMode = company.vatPayer ? v.vatMode : "non_payer";
+  // Neplátce nevyplňuje DUZP: plnění = den vystavení (i zpětně zadaný).
+  if (!company.vatPayer && v.issueDate) v.taxableDate = v.issueDate;
   const { data: jobId, error: jobError } = await supabase.rpc("save_job", {
     p_company: company.id,
     p_job: {
@@ -125,6 +131,6 @@ export async function quickInvoice(input: QuickInvoiceInput): Promise<CreateResu
     return { ok: false, error: jobError?.message.includes("row-level security") ? "Zkušební období skončilo – fakturu teď vystavit nejde." : "Fakturu se nepodařilo připravit." };
   }
 
-  const res = await createInvoice(String(jobId), v.taxableDate, v.number);
+  const res = await createInvoice(String(jobId), v.taxableDate, v.number, company.vatPayer ? "" : v.issueDate);
   return { ...res, jobId: String(jobId) };
 }

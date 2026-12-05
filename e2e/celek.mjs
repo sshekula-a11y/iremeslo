@@ -951,6 +951,27 @@ async function moduly(page, errors, jobUrl, run) {
     await pdfDownload(page);
   }, page);
 
+  await step("neplátce: zapomenutá faktura s datem vystavení 1. 1. letošního roku; loňské datum nejde", async () => {
+    const year = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" }).format(new Date()).slice(0, 4);
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    const field = page.locator("#q-vystaveni");
+    expect(await field.getAttribute("min") === `${year}-01-01` && await field.getAttribute("max") === `${year}-12-31`, "datum vystavení nemá rozsah letošního roku");
+    if (await page.locator("#q-client").count()) await page.selectOption("#q-client", "");
+    await page.click("button:has-text('Soukromá osoba')");
+    await page.fill("#q-name", "Jan Zapomenutý");
+    await page.fill("input[aria-label='Popis položky 1']", "Výměna baterie");
+    await page.getByLabel(/^Cena\/j/).first().fill("800");
+    await field.fill(`${Number(year) - 1}-12-31`);
+    await visible(page, "button", /^Vystavit fakturu$/).click();
+    await page.locator("[role=alert]", { hasText: "letošním roce" }).waitFor({ timeout: 30000 });
+    await field.fill(`${year}-01-01`);
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
+    await page.waitForSelector("[aria-label='Faktura vystavena']", { timeout: 15000 });
+    const t = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+    expect(t.includes(`1. 1. ${year}`), `faktura nemá datum vystavení 1. 1. ${year}: ${t.slice(0, 300)}`);
+    await pdfDownload(page);
+  }, page);
+
   await fakturaPlatce(page, run);
   await aresSamo(page);
   await zivnosti(page);
@@ -990,6 +1011,7 @@ async function fakturaPlatce(page, run) {
   await step("faktura plátce: lhůta 15 dnů od DUZP a DIČ odběratele s IČO", async () => {
     await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
     expect(await page.locator("[data-testid=rejstrik]").count() === 0, "upozornění na rejstřík zůstalo po doplnění");
+    expect(await page.locator("#q-vystaveni").count() === 0, "plátce DPH nesmí měnit datum vystavení");
     if (await page.locator("#q-client").count()) await page.selectOption("#q-client", "");
     await page.click("button:has-text('Firma')");
     await page.fill("#q-ico", "00000019");

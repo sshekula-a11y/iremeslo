@@ -10,7 +10,7 @@ import { addDays, todayInPrague } from "@/lib/calendar";
 import { loadDraft } from "@/app/app/zakazky/load";
 import { draftToJob } from "@/app/app/zakazky/summary";
 import { loadParties } from "@/lib/documents/parties";
-import { currentUser, insertAndIssue, manualNumberProblem, type CreateResult } from "@/lib/documents/issue";
+import { currentUser, insertAndIssue, issueDateProblem, manualNumberProblem, type CreateResult } from "@/lib/documents/issue";
 import { prepareAdvance, prepareInvoice, type AdvanceSpec, type Prepared } from "@/lib/documents/prepare";
 import { buildContract, buildHandover, ContractError, type ContractSnapshot } from "@/lib/documents/contract";
 
@@ -78,11 +78,16 @@ function draftRow(jobId: string, p: Extract<Prepared, { ok: true }>, extra: Reco
 }
 
 /** Konečná faktura ze zakázky; zaplacené zálohy se odečtou. DUZP volí uživatel v náhledu. */
-export async function createInvoice(jobId: string, taxableDate: string, number = ""): Promise<CreateResult> {
+export async function createInvoice(jobId: string, taxableDate: string, number = "", issueDate = ""): Promise<CreateResult> {
   const company = await requireStaff();
   if (!uuid.safeParse(jobId).success) return { ok: false, error: "Neplatná zakázka" };
   if (!isoDate.safeParse(taxableDate).success) return { ok: false, error: "Vyplňte datum zdanitelného plnění." };
   const today = todayInPrague();
+  if (typeof issueDate !== "string") return { ok: false, error: "Neplatné datum vystavení." };
+  const dateProblem = issueDateProblem(issueDate, company.vatPayer, today);
+  if (dateProblem) return { ok: false, error: dateProblem };
+  // Neplátce: zapomenutá faktura se zpětným datem – plnění nemůže být až po vystavení.
+  if (issueDate && issueDate < taxableDate) taxableDate = issueDate;
   if (taxableDate < addDays(today, -366) || taxableDate > addDays(today, 31)) {
     return { ok: false, error: "Datum zdanitelného plnění může být nejvýše rok zpětně a měsíc dopředu." };
   }
@@ -99,7 +104,7 @@ export async function createInvoice(jobId: string, taxableDate: string, number =
       p.deductions.map((d) => ({ company_id: company.id, invoice_id: invoiceId, advance_id: d.advanceId, base: d.base, vat: d.vat, vat_rate: d.rate })),
     );
     return error ? "Zálohy se nepodařilo odečíst: " + error.message : null;
-  }, number);
+  }, number, issueDate);
   if (!res.ok) return res;
 
   // Faktura uhrazená celá zálohami je rovnou zaplacená.

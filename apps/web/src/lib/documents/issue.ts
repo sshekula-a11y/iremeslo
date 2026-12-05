@@ -21,6 +21,8 @@ export async function insertAndIssue(
   afterInsert?: (id: string) => Promise<string | null>,
   /** ruční číslo dokladu; prázdné = další číslo z řady */
   number = "",
+  /** datum vystavení (YYYY-MM-DD); prázdné = dnes. Kontrolu rozsahu dělá volající. */
+  issueDate = "",
 ): Promise<CreateResult> {
   const manual = number.trim();
   if (manual) {
@@ -44,7 +46,7 @@ export async function insertAndIssue(
     if (err) return fail(err);
   }
   const { error: issueError } = await supabase.rpc("issue_document", {
-    p_document: doc.id, p_issue_date: todayInPrague(), ...(manual ? { p_number: manual } : {}),
+    p_document: doc.id, p_issue_date: issueDate || todayInPrague(), ...(manual ? { p_number: manual } : {}),
   });
   if (issueError) {
     if (issueError.message.includes("už má jiný doklad")) return fail(`Číslo ${manual} už má jiná faktura. Zadejte jiné, nebo pole nechte prázdné.`);
@@ -82,4 +84,18 @@ export async function manualNumberProblem(companyId: string, type: DocumentType,
   const { count } = await supabase.from("documents").select("id", { count: "exact", head: true })
     .eq("company_id", companyId).eq("type", type).eq("number", manual);
   return count ? `Číslo ${manual} už má jiná faktura. Zadejte jiné, nebo pole nechte prázdné.` : null;
+}
+
+/**
+ * Datum vystavení, které smí zadat neplátce DPH (zapomenutá faktura): kdykoli v letošním roce (1. 1.–31. 12.).
+ * Plátce DPH ho zadat nemůže – daňový doklad nese skutečný den vystavení (lhůtu hlídá DUZP).
+ * Vrací chybu, nebo null.
+ */
+export function issueDateProblem(issueDate: string, vatPayer: boolean, today = todayInPrague()): string | null {
+  if (!issueDate || issueDate === today) return null;
+  if (vatPayer) return "Plátce DPH vystavuje fakturu s dnešním datem – zadejte jen datum zdanitelného plnění.";
+  const d = new Date(issueDate + "T12:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== issueDate) return "Neplatné datum vystavení.";
+  if (issueDate.slice(0, 4) !== today.slice(0, 4)) return `Datum vystavení musí být v letošním roce (1. 1. – 31. 12. ${today.slice(0, 4)}).`;
+  return null;
 }

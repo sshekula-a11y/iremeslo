@@ -8,7 +8,7 @@ import type { AresCompany } from "@/lib/types";
 import { quickInvoice } from "./actions";
 import { pushEvent } from "@/lib/consent";
 import { EmailTypoHint } from "@/components/EmailTypoHint";
-import { LateDuzp, ManualNumberField } from "@/app/app/doklady/nova/IssueForms";
+import { IssueDateField, LateDuzp, ManualNumberField } from "@/app/app/doklady/nova/IssueForms";
 import { TradeHints, type TradesInfo } from "@/components/TradeHints";
 
 export interface QuickClient { id: string; name: string; ico: string | null; dic: string | null }
@@ -40,6 +40,7 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
   const [vatRate, setVatRate] = useState<12 | 21>(defaultVatRate);
   const [reverse, setReverse] = useState(false);
   const [taxableDate, setTaxableDate] = useState(today);
+  const [issueDate, setIssueDate] = useState(today);
   const [number, setNumber] = useState<string | null>(null);
   const vatMode = !vatPayer ? "non_payer" : reverse ? "reverse_charge" : "standard";
   // Daňový doklad plátce: odběratel – plátce DPH na něm musí mít své DIČ.
@@ -88,7 +89,7 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
     setError(null);
     start(async () => {
       const res = await quickInvoice({
-        clientId, client, subject: subject.trim(), taxableDate, number: number ?? "", vatMode, vatRate: vatMode === "standard" ? vatRate : 0,
+        clientId, client, subject: subject.trim(), taxableDate, number: number ?? "", issueDate: vatPayer || issueDate === today ? "" : issueDate, vatMode, vatRate: vatMode === "standard" ? vatRate : 0,
         items: items.map(({ description, qty, unit, unitPrice }) => ({ description: description.trim(), qty, unit, unitPrice })),
       });
       if (!res.ok) return setError(res.error);
@@ -218,6 +219,7 @@ export function QuickInvoiceForm({ clients, catalog, vatPayer, defaultVatRate, t
           ) : (
             <p className="text-[14px] text-muted">Nejste plátce DPH, faktura proto bude obsahovat text „Nejsem plátce DPH“.</p>
           )}
+          {!vatPayer && <IssueDateField id="q-vystaveni" today={today} value={issueDate} onChange={setIssueDate} />}
           {vatPayer && (
             <div>
               <label className="label" htmlFor="q-duzp">Datum zdanitelného plnění</label>

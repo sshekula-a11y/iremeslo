@@ -13,6 +13,7 @@ export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, 
 }) {
   const router = useRouter();
   const [taxable, setTaxable] = useState(defaultTaxableDate);
+  const [issueDate, setIssueDate] = useState(today);
   const [number, setNumber] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -27,13 +28,14 @@ export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, 
           <LateDuzp taxable={taxable} today={today} />
         </div>
       )}
+      {!showTaxable && <IssueDateField id="vystaveni" today={today} value={issueDate} onChange={setIssueDate} />}
       <ManualNumberField id="cislo" label="Číslo faktury" nextNumber={nextNumber} value={number} onChange={setNumber} />
       <p className="text-[13px] text-muted">Po vystavení dostane faktura číslo a poté ji již nebude možné změnit ani smazat.</p>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="btn-primary" disabled={pending || (number !== null && !!manualNumberError(number))} onClick={() => {
           setError(null);
           start(async () => {
-            const res = await createInvoice(jobId, taxable, number ?? "");
+            const res = await createInvoice(jobId, taxable, number ?? "", showTaxable || issueDate === today ? "" : issueDate);
             if (!res.ok) return setError(res.error);
             pushEvent("invoice_create", { invoice_source: "job" });
             router.push(`/app/doklady/${res.id}`);
@@ -43,6 +45,27 @@ export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, 
         </button>
         {error && <p className="text-[13px] font-medium text-warn" role="alert">{error}</p>}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Datum vystavení pro neplátce DPH: dnes, nebo zpětně/dopředu v rámci letošního roku – např. zapomenutá faktura.
+ * Plátce ho nevidí (daňový doklad nese skutečný den vystavení).
+ */
+export function IssueDateField({ id, today, value, onChange }: { id: string; today: string; value: string; onChange: (v: string) => void }) {
+  const year = today.slice(0, 4);
+  const other = value !== today;
+  return (
+    <div>
+      <label className="label" htmlFor={id}>Datum vystavení</label>
+      <input id={id} type="date" className="field max-w-56" value={value} min={`${year}-01-01`} max={`${year}-12-31`} required
+        onChange={(e) => onChange(e.target.value || today)} aria-describedby={`${id}-hint`} />
+      <p id={`${id}-hint`} className="mt-1 text-[13px] text-muted">
+        {other
+          ? "Faktura bude mít toto datum vystavení i plnění a splatnost se spočítá od něj. Číslo se přidělí další v řadě – chcete-li jiné, zadejte ho ručně."
+          : `Obvykle dnes. Zapomenutou fakturu můžete vystavit s jiným datem v roce ${year}.`}
+      </p>
     </div>
   );
 }
