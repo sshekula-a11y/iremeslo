@@ -74,20 +74,17 @@ export function AlertSettings({ initial, professions, industries = [], verified,
               <RegionMap selected={s.regions} onToggle={toggleRegion} disabled={!canEdit} isBlocked={() => full}
                 label="Kraje, ze kterých posíláme poptávky" testId="mapa-kraju-upozorneni" />
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-x-3 gap-y-1.5">
               <button type="button" disabled={!canEdit} onClick={() => change({ ...s, regions: [] })} aria-pressed={allCz}
                 className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${allCz ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>Celá ČR</button>
-              {REGIONS.map(([id, label]) => {
-                const on = s.regions.includes(id);
-                const off = !on && full;
-                return (
-                  <button key={id} type="button" disabled={!canEdit} onClick={() => toggleRegion(id)} aria-pressed={on} aria-disabled={off || undefined}
-                    className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${on ? "bg-accent-soft text-ink ring-accent" : off ? "bg-white text-ink/40 ring-line" : "bg-white text-ink/80 ring-line hover:bg-paper"}`}>{label}</button>
-                );
-              })}
+              {s.regions.length > 0 && (
+                <span className="self-center text-[14px]" data-testid="kraje-vybrano">
+                  {REGIONS.filter(([id]) => s.regions.includes(id)).map(([, l]) => l).join(", ")}
+                </span>
+              )}
             </div>
             <p className="mt-1.5 text-[13px] text-muted" data-testid="kraje-limit">
-              Vyberte až {MAX_REGIONS} krajů{s.regions.length > 0 ? <> (vybráno <span className="num">{s.regions.length}</span> z {MAX_REGIONS})</> : null}. Bez výběru posíláme z celé republiky.
+              Klepněte do mapy – vyberte až {MAX_REGIONS} krajů{s.regions.length > 0 ? <> (vybráno <span className="num">{s.regions.length}</span> z {MAX_REGIONS})</> : null}. Bez výběru posíláme z celé republiky.
             </p>
           </fieldset>
         </>

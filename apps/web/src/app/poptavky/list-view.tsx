@@ -50,12 +50,6 @@ function BrowseLinks({ category, region }: { category: string; region: string })
         <div className="mt-2">
           <RegionLinkMap hrefFor={(k) => inquiryListHref(category || null, k)} current={region || undefined} label="Poptávky podle kraje na mapě" />
         </div>
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {REGIONS.map(([k]) => (
-            <li key={k}><Link href={inquiryListHref(category || null, k)} aria-current={k === region ? "page" : undefined}
-              className={`${chip} ${k === region ? "border-ink bg-ink text-white" : ""}`}>{regionTitle(k)}</Link></li>
-          ))}
-        </ul>
       </div>
     </nav>
   );

@@ -1448,28 +1448,28 @@ async function obor(page) {
     const alerts = await page.locator("#upozorneni").innerText();
     expect(!/Jak často/.test(alerts) && /ihned|jednou denně/i.test(alerts), `upozornění: volba „Jak často“ tam nemá být: ${alerts}`);
     if (await page.locator("[data-testid=kraje-limit]").count()) {
-      // nejvýš 5 krajů: šestý nejde přidat (nic se neuloží), pak zpět na celou ČR
+      // kraje jen v mapě (bez tlačítek pod ní); nejvýš 5 krajů: šestý nejde přidat, pak zpět na celou ČR
       const up = page.locator("#upozorneni");
-      for (const k of ["Praha", "Středočeský", "Jihočeský", "Plzeňský", "Karlovarský"]) await up.locator("button", { hasText: new RegExp(`^${k}$`) }).click();
-      const sixth = up.locator("button", { hasText: /^Ústecký$/ });
-      expect(await sixth.getAttribute("aria-disabled") === "true", "šestý kraj má být po výběru pěti zablokovaný");
-      await sixth.click({ force: true });
-      await page.waitForTimeout(800);
-      const pressed = await up.locator("button[aria-pressed=true]").count();
-      expect(pressed === 5, `vybráno ${pressed} krajů, smí být nejvýš 5`);
-      expect(/nejvýše 5 krajů/.test(await up.innerText()), "chybí hláška o limitu 5 krajů");
       const um = up.locator("[data-testid=mapa-kraju-upozorneni]");
-      expect(await um.locator("[aria-checked=true]").count() === 5, "mapa neukazuje vybraných 5 krajů");
+      expect(await up.locator("button", { hasText: /^Jihočeský$/ }).count() === 0, "pod mapou zůstala tlačítka krajů");
+      for (const k of ["praha", "stredocesky", "jihocesky", "plzensky", "karlovarsky"]) { await um.locator(`[data-region=${k}]`).click(); await page.waitForTimeout(150); }
+      expect(await um.locator("[aria-checked=true]").count() === 5, "mapa neukazuje vybraných 5 krajů (Praha jde vybrat klepnutím)");
+      expect(/Praha, Středočeský, Jihočeský, Plzeňský, Karlovarský/.test(await up.locator("[data-testid=kraje-vybrano]").innerText()), "pod mapou chybí výčet vybraných krajů");
       expect(await um.locator("[data-region=vysocina]").getAttribute("aria-disabled") === "true", "šestý kraj na mapě má být zablokovaný");
       await um.locator("[data-region=vysocina]").click({ force: true });
       await page.waitForTimeout(500);
       expect(await um.locator("[aria-checked=true]").count() === 5 && await um.locator("[data-region=vysocina]").getAttribute("aria-checked") === "false",
         "šestý kraj šel přidat přes mapu");
+      expect(/nejvýše 5 krajů/.test(await up.innerText()), "chybí hláška o limitu 5 krajů");
       await um.locator("[data-region=jihocesky]").click();
+      await page.waitForTimeout(800);
       await up.locator("text=Uloženo").waitFor({ timeout: 10000 });
-      expect(await up.locator("button[aria-pressed=true]", { hasText: /^Jihočeský$/ }).count() === 0, "odebrání kraje v mapě se nepromítlo do seznamu");
-      await up.locator("button", { hasText: /^Celá ČR$/ }).click();
-      await up.locator("text=Uloženo").waitFor({ timeout: 10000 });
+      await page.reload({ waitUntil: "networkidle" });
+      const um2 = page.locator("#upozorneni [data-testid=mapa-kraju-upozorneni]");
+      expect(await um2.locator("[aria-checked=true]").count() === 4 && await um2.locator("[data-region=jihocesky]").getAttribute("aria-checked") === "false",
+        "kraje z mapy se neuložily");
+      await page.locator("#upozorneni button", { hasText: /^Celá ČR$/ }).click();
+      await page.locator("#upozorneni").locator("text=Uloženo").waitFor({ timeout: 10000 });
     }
     const sec = page.locator("#specializace");
     // přidat službu přes našeptávač (bez diakritiky) a omezit ji na kraj
@@ -1479,11 +1479,12 @@ async function obor(page) {
     await page.locator("[role=option]", { hasText: "DSG" }).first().click({ timeout: 15000 });
     const item = sec.locator("[data-testid=specializace-seznam] > li", { hasText: "DSG" });
     await item.locator("button:has-text('Kraje')").click();
-    await item.locator("button", { hasText: /^Jihomoravský$/ }).click();
-    expect(await item.locator("[data-region=jihomoravsky]").getAttribute("aria-checked") === "true", "kraj vybraný v seznamu není na mapě");
+    await item.locator("[data-region=jihomoravsky]").click();
     await item.locator("[data-region=zlinsky]").click();
-    expect(await item.locator("button[aria-pressed=true]", { hasText: /^Zlínský$/ }).count() === 1, "kraj z mapy se nepromítl do seznamu");
     await item.locator("[data-region=zlinsky]").click();
+    expect(await item.locator("[data-region=jihomoravsky]").getAttribute("aria-checked") === "true"
+      && await item.locator("[data-region=zlinsky]").getAttribute("aria-checked") === "false", "výběr kraje specializace v mapě");
+    expect(/Kraje: Jihomoravský/.test(await item.innerText()), "u specializace chybí výčet krajů z mapy");
     await sec.locator("button:has-text('Uložit specializace')").click();
     await sec.locator("[role=status]:has-text('Uloženo')").waitFor({ timeout: 10000 });
     await page.reload({ waitUntil: "networkidle" });
