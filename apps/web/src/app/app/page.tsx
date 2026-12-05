@@ -49,7 +49,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
 
   const [
     { count: activeCount }, { count: doneCount }, { count: inquiryCount }, { data: quoteJobs }, { count: staleQuotes },
-    { data: open }, { data: upcomingJobs }, { data: expiringQuotes }, { data: pays }, { data: exps }, { data: stockMin }, { count: professionCount },
+    { data: open }, { data: upcomingJobs }, { data: expiringQuotes }, { data: pays }, { data: exps }, { data: stockMin }, { count: specializationCount },
     monthJobs, { data: upcomingEvents },
   ] = await Promise.all([
     supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", cid).in("status", ["approved", "in_progress"]),
@@ -149,7 +149,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
         </ul>
       </nav>
 
-      {professionCount === 0 && company.role === "owner" && (
+      {specializationCount === 0 && company.role === "owner" && (
         <Link href="/app/nastaveni#specializace" className="card flex items-center justify-between gap-3 border-accent/40 bg-accent-soft p-4 hover:border-accent">
           <span>
             <span className="block font-display text-[17px] font-bold">Nastavte specializace své firmy</span>

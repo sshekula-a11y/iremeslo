@@ -20,11 +20,10 @@ export function SiteFooter() {
           <Link href="/poptavky/nova" className={link}>Zadat poptávku zdarma</Link>
           <Link href="/poptavky" className={link}>Všechny poptávky</Link>
           <Link href="/obory" className={link}>Obory a služby</Link>
-          <Link href="/remeslnici" className={link}>Řemeslníci podle oboru</Link>
-          <Link href="/remeslnici/instalater" className={link}>Instalatér</Link>
-          <Link href="/remeslnici/elektrikar" className={link}>Elektrikář</Link>
-          <Link href="/remeslnici/malir" className={link}>Malíř pokojů</Link>
-          <Link href="/remeslnici/rekonstrukce-bytu" className={link}>Rekonstrukce bytu</Link>
+          <Link href="/obory/stavebnictvi" className={link}>Stavebnictví a rekonstrukce</Link>
+          <Link href="/obory/remeslne-prace" className={link}>Řemeslné práce</Link>
+          <Link href="/obory/elektro-energetika" className={link}>Elektro a energetika</Link>
+          <Link href="/obory/auto-moto" className={link}>Auto-moto</Link>
         </Col>
         <Col title="Pro řemeslníky">
           <Link href="/program-pro-remeslniky" className={link}>Program pro řemeslníky</Link>

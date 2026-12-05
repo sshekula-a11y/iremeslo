@@ -2033,27 +2033,31 @@ delete from app.inquiries where id = :'inq_svj';
 reset role;
 select t_eq((select count(*)::int from categories where parent_id is null), 20, 'katalog: 20 hlavních oborů');
 select t_eq((select (count(*) > 250)::int from categories), 1, 'katalog: přes 250 kategorií a služeb');
-select t_text((select level || '|' || type || '|' || path from categories where slug = 'oprava-dsg'), '3|subcategory|auto-moto/automaticke-prevodovky/oprava-dsg', 'katalog: úroveň, typ a cesta se odvodí');
+select t_text((select level || '|' || type || '|' || path from categories where slug = 'oprava-dsg'), '4|service|auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg', 'katalog: úroveň, typ a cesta se odvodí');
 select t_eq((select count(*)::int from categories where parent_id is null and length(description) < 150), 0, 'katalog: hlavní obory mají popis aspoň 150 znaků');
-select id as cat_dsg from categories where path = 'auto-moto/automaticke-prevodovky/oprava-dsg' \gset
-select id as cat_aut from categories where path = 'auto-moto/automaticke-prevodovky' \gset
+select id as cat_dsg from categories where path = 'auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg' \gset
+select t_text(catalog_node('auto-moto/automaticke-prevodovky/oprava-dsg') ->> 'redirect', 'auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg', 'katalog 077: stará adresa převodovek přesměruje');
+select t_eq((select count(*) from categories where path in ('auto-moto/autoservisy/pneuservisy', 'auto-moto/autoservisy/autoelektrikari', 'auto-moto/autoservisy/automaticke-prevodovky') and level = 3), 3, 'katalog 077: pneuservisy, autoelektrikáři a převodovky pod autoservisy');
+select t_eq((select count(*) from categories where path in ('auto-moto/autoservisy/automaticke-prevodovky/repase-prevodovek', 'auto-moto/autoservisy/automaticke-prevodovky/diagnostika-prevodovek') and type = 'service'), 2, 'katalog 077: služby 4. úrovně');
+select t_eq((select count(*) from category_form_fields f join categories c on c.id = f.category_id where c.path like 'auto-moto/autoservisy%' and f.key = 'znacka'), 1, 'katalog 077: pole značky jen jednou (zdědí se)');
+select id as cat_aut from categories where path = 'auto-moto/autoservisy/automaticke-prevodovky' \gset
 select id as cat_servis from categories where path = 'auto-moto/autoservisy' \gset
 select id as cat_brzdy from categories where path = 'auto-moto/autoservisy/brzdy-podvozek' \gset
 select id as cat_auto from categories where path = 'auto-moto' \gset
 select id as cat_fasada from categories where path = 'cisteni-uklid/cisteni-fasad' \gset
 set role anon;
-select t_text((select path from search_categories('dsg', 1)), 'auto-moto/automaticke-prevodovky/oprava-dsg', 'hledání: zkratka DSG najde konkrétní službu');
-select t_text((select path from search_categories('prevodofka automaticka', 1)), 'auto-moto/automaticke-prevodovky', 'hledání: bez diakritiky a s překlepem');
+select t_text((select path from search_categories('dsg', 1)), 'auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg', 'hledání: zkratka DSG najde konkrétní službu');
+select t_text((select path from search_categories('prevodofka automaticka', 1)), 'auto-moto/autoservisy/automaticke-prevodovky', 'hledání: bez diakritiky a s překlepem');
 select t_eq((select count(*)::int from search_categories('mytí fasady', 5) where path = 'cisteni-uklid/cisteni-fasad'), 1, 'hledání: synonymum „mytí fasády“');
 select t_eq((select count(*)::int from search_categories('x', 5)), 0, 'hledání: jeden znak nic nevrací');
-select t_text((select classify_text('Cuká mi převodovka DSG na Octavii, prosím o opravu') -> 0 ->> 'path'), 'auto-moto/automaticke-prevodovky/oprava-dsg', 'rozpoznání oboru z textu poptávky');
+select t_text((select classify_text('Cuká mi převodovka DSG na Octavii, prosím o opravu') -> 0 ->> 'path'), 'auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg', 'rozpoznání oboru z textu poptávky');
 select t_eq(((classify_text('Cuká mi převodovka DSG na Octavii') -> 0 ->> 'confidence')::numeric between 0 and 1)::int, 1, 'rozpoznání vrací jistotu 0–1');
 select t_text((select classify_text('potřebuju umýt zelenou fasádu domu') -> 0 ->> 'path'), 'cisteni-uklid/cisteni-fasad', 'rozpoznání se skloňováním (fasádu, zelenou)');
 select t_text(case when (select classify_text('Chtěl bych vymalovat byt 3+1') -> 0 ->> 'path') like 'remeslne-prace/maliri-naterace%' then 'ok' else 'x' end, 'ok', 'rozpoznání: vymalovat byt → malíři');
 select t_eq(jsonb_array_length(classify_text('dobrý den, děkuji')), 0, 'rozpoznání: běžný text bez oboru nic nevrátí');
-select t_text((select string_agg(f ->> 'key', ',') from jsonb_array_elements(category_form(:'cat_dsg')) f where f ->> 'key' in ('znacka', 'typ_prevodovky', 'odtah')), 'znacka,typ_prevodovky,odtah', 'formulář služby zdědí pole nadřazené kategorie');
+select t_text((select string_agg(f ->> 'key', ',') from jsonb_array_elements(category_form(:'cat_dsg')) f), 'znacka,model_rok,typ_prevodovky,pocet_stupnu,projevy,najeto_km,pojizdne,odtah,protokol', 'formulář služby zdědí pole předků a řadí je podle pořadí');
 select t_eq((jsonb_array_length(catalog_tree()) > 250)::int, 1, 'veřejný strom katalogu');
-select t_text(catalog_node('auto-moto/automaticke-prevodovky/oprava-dsg') -> 'breadcrumbs' -> 0 ->> 'name', 'Auto-moto a doprava vozidel', 'detail: drobečková navigace');
+select t_text(catalog_node('auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg') -> 'breadcrumbs' -> 0 ->> 'name', 'Auto-moto a doprava vozidel', 'detail: drobečková navigace');
 select t_fails($q$insert into categories (name, slug) values ('Hack', 'hack')$q$, 'anonym katalog nemění');
 select t_fails($q$select admin_catalog_export()$q$, 'export katalogu jen pro provozovatele');
 -- zadání poptávky se službou z katalogu a dynamickými poli
@@ -2069,7 +2073,7 @@ reset role;
 select t_text((select category || '|' || (category_id = :'cat_dsg')::text from app.inquiries where id = :'inq_dsg'), 'auto|true', 'poptávka: pevná kategorie se odvodí z katalogu');
 select t_text((select form_answers ->> 'znacka' || '|' || (form_answers ? 'neznamy')::text from app.inquiries where id = :'inq_dsg'), 'Škoda|false', 'poptávka: uloží se jen známá pole');
 select t_eq((select count(*)::int from app.inquiry_categories where inquiry_id = :'inq_dsg'), 2, 'poptávka: hlavní a další obor');
-select t_eq((select (classification -> 'suggested' -> 0 ->> 'path' = 'auto-moto/automaticke-prevodovky/oprava-dsg')::int from app.inquiries where id = :'inq_dsg'), 1, 'poptávka: uložený návrh automatického zařazení');
+select t_eq((select ('auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg' in (classification -> 'suggested' -> 0 ->> 'path', classification -> 'suggested' -> 1 ->> 'path'))::int from app.inquiries where id = :'inq_dsg'), 1, 'poptávka: uložený návrh automatického zařazení (oprava DSG mezi prvními dvěma)');
 delete from app.inquiry_categories where inquiry_id = :'inq_dsg' and not is_primary;
 -- specializace dodavatelů
 set role authenticated;
@@ -2092,7 +2096,8 @@ select t_eq((select count(*)::int from app.inquiry_candidates(:'inq_dsg') where 
 update provider_categories set regions = '{praha}' where company_id = :'company_a';
 select t_text((select reason from app.inquiry_candidates(:'inq_dsg') where company_id = :'company_b'), 'nadrazeny_obor', 'párování: bez specialisty v kraji dostane poptávku nadřazený obor');
 update provider_categories set category_id = :'cat_servis' where company_id = :'company_b';
-select t_eq((select count(*)::int from app.inquiry_candidates(:'inq_dsg') where company_id = :'company_b'), 0, 'párování: běžný autoservis poptávku na DSG nedostane');
+-- 077: převodovky patří pod autoservisy → firma s celou kategorií Autoservisy pokrývá i převodovky (jako Střechy → Klempířské práce)
+select t_text((select reason from app.inquiry_candidates(:'inq_dsg') where company_id = :'company_b'), 'specialista', 'párování: autoservis pokrývá celou svou větev včetně převodovek');
 update app.inquiry_categories set category_id = :'cat_brzdy' where inquiry_id = :'inq_dsg';
 select t_text((select reason from app.inquiry_candidates(:'inq_dsg') where company_id = :'company_b'), 'specialista', 'párování: autoservis dostane opravu brzd (konkrétnější služba)');
 update app.inquiry_categories set category_id = :'cat_dsg' where inquiry_id = :'inq_dsg';
@@ -2109,11 +2114,11 @@ select t_text((select reason from app.inquiry_matches where inquiry_id = :'inq_d
 -- veřejné zobrazení: služba a odpovědi na detailu, poptávky a mapa webu katalogu, starý obor specializace
 update app.inquiries set expires_at = now() + interval '30 days', is_demo = false where id = :'inq_dsg';
 set role anon;
-select t_text((inquiry_catalog_info(:'inq_dsg') -> 'services' -> 0 ->> 'path'), 'auto-moto/automaticke-prevodovky/oprava-dsg', 'detail poptávky: služba z katalogu');
+select t_text((inquiry_catalog_info(:'inq_dsg') -> 'services' -> 0 ->> 'path'), 'auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg', 'detail poptávky: služba z katalogu');
 select t_eq((select count(*)::int from jsonb_array_elements(inquiry_catalog_info(:'inq_dsg') -> 'answers') a where a -> 'value' = to_jsonb('Škoda'::text)), 1, 'detail poptávky: odpovědi formuláře s popisky');
 select t_eq((select count(*)::int from jsonb_array_elements(catalog_inquiries('auto-moto', 6)) q where q ->> 'title' = 'Oprava DSG Octavia'), 1, 'stránka oboru: poptávky z podkategorií');
 select t_eq((select count(*)::int from jsonb_array_elements(catalog_inquiries('cisteni-uklid', 6))), 0, 'stránka oboru: cizí poptávky ne');
-select t_eq((select count(*)::int from jsonb_array_elements(catalog_sitemap()) x where x ->> 'path' = 'auto-moto/automaticke-prevodovky/oprava-dsg'), 1, 'mapa webu: služba s poptávkou a specialistou');
+select t_eq((select count(*)::int from jsonb_array_elements(catalog_sitemap()) x where x ->> 'path' = 'auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg'), 1, 'mapa webu: služba s poptávkou a specialistou');
 select t_eq((select count(*)::int from jsonb_array_elements(catalog_sitemap()) x where x ->> 'path' = 'auto-moto'), 1, 'mapa webu: hlavní obor');
 select t_fails($q$select provider_categories_list('00000000-0000-0000-0000-000000000000') -> 0$q$, 'anonym nevidí specializace');
 reset role;
@@ -2135,11 +2140,11 @@ select t_fails($q$select admin_catalog_import('[]', true)$q$, 'import jen pro pr
 select t_login('00000000-0000-0000-0000-0000000000ad');
 insert into categories (parent_id, name, slug) values (:'cat_aut', 'Test převodovky', 'test-prevodovky') returning id as cat_t \gset
 insert into categories (parent_id, name, slug) values (:'cat_t', 'Test služba', 'test-sluzba') returning id as cat_t2 \gset
-select t_text((select path from categories where id = :'cat_t2'), 'auto-moto/automaticke-prevodovky/test-prevodovky/test-sluzba', 'admin: nová podkategorie a služba');
+select t_text((select path from categories where id = :'cat_t2'), 'auto-moto/autoservisy/automaticke-prevodovky/test-prevodovky/test-sluzba', 'admin: nová podkategorie a služba');
 select t_fails(format($q$update categories set parent_id = %L where id = %L$q$, :'cat_t2', :'cat_t'), 'admin: přesun pod vlastní podkategorii nejde (cyklus)');
 update categories set slug = 'test-prevody' where id = :'cat_t';
-select t_text((select path from categories where id = :'cat_t2'), 'auto-moto/automaticke-prevodovky/test-prevody/test-sluzba', 'admin: změna slugu přepočítá cesty podstromu');
-select t_text(catalog_node('auto-moto/automaticke-prevodovky/test-prevodovky/test-sluzba') ->> 'redirect', 'auto-moto/automaticke-prevodovky/test-prevody/test-sluzba', 'admin: stará adresa přesměruje (301)');
+select t_text((select path from categories where id = :'cat_t2'), 'auto-moto/autoservisy/automaticke-prevodovky/test-prevody/test-sluzba', 'admin: změna slugu přepočítá cesty podstromu');
+select t_text(catalog_node('auto-moto/autoservisy/automaticke-prevodovky/test-prevodovky/test-sluzba') ->> 'redirect', 'auto-moto/autoservisy/automaticke-prevodovky/test-prevody/test-sluzba', 'admin: stará adresa přesměruje (301)');
 update categories set parent_id = :'cat_servis' where id = :'cat_t';
 select t_text((select level || '|' || path from categories where id = :'cat_t2'), '4|auto-moto/autoservisy/test-prevody/test-sluzba', 'admin: přesun větve');
 select t_fails(format($q$delete from categories where id = %L$q$, :'cat_t'), 'admin: kategorii s podkategoriemi nejde smazat');

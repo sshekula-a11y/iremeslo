@@ -78,7 +78,6 @@ export function OfferCompare({ token, offers, open }: { token: string; offers: C
                 {o.ares_name && o.ares_name.trim().toLowerCase() !== o.firm.trim().toLowerCase() && (
                   <p className="text-[13px] text-muted">Podle ARES: {o.ares_name}</p>
                 )}
-                {o.professions && o.professions.length > 0 && <p className="text-[13px] text-muted">{o.professions.join(", ")}</p>}
                 <p className="mt-1"><RatingLine avg={o.rating?.avg ?? null} count={o.rating?.count ?? 0} /></p>
                 {o.reviews && o.reviews.length > 0 && (
                   <details className="mt-1 text-[13px]">

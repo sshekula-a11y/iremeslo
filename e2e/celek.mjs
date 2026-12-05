@@ -151,7 +151,7 @@ async function verejne() {
 async function katalog(page, errors) {
   await checkPage(page, "/obory", errors);
   expect(await page.locator("[data-testid=obory-seznam] > li").count() >= 20, "na /obory chybí 20 hlavních oborů");
-  const dsg = "/obory/auto-moto/automaticke-prevodovky/oprava-dsg";
+  const dsg = "/obory/auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg";
   await checkPage(page, dsg, errors);
   expect(/DSG/.test(await page.locator("h1").innerText()), "stránka služby: nadpis");
   expect(await page.locator("[data-testid=drobecky] a").count() >= 4, "stránka služby: drobečková navigace");
@@ -162,11 +162,23 @@ async function katalog(page, errors) {
   expect(await page.locator("meta[name=robots][content*=noindex]").count() === 0, "hlavní obor nemá mít noindex");
   expect(await page.locator("[data-testid=podkategorie] > li").count() >= 10, "hlavní obor: podkategorie");
   // tenká stránka (bez popisu, podkategorií, firem a poptávek) má noindex
-  await checkPage(page, "/obory/auto-moto/automaticke-prevodovky/oprava-powershift", errors);
+  await checkPage(page, "/obory/auto-moto/autoservisy/automaticke-prevodovky/oprava-powershift", errors);
   expect(await page.locator("meta[name=robots][content*=noindex]").count() === 1, "tenká stránka služby nemá noindex");
   expect((await fetch(`${base}/obory/neexistuje-xyz`)).status === 404, "neznámý obor má být 404");
+  // katalog podle zadání: Auto-moto › Autoservisy › Automatické převodovky › služby 4. úrovně; stará adresa = trvalé přesměrování
+  const moved = await fetch(`${base}/obory/auto-moto/automaticke-prevodovky/oprava-dsg`, { redirect: "manual" });
+  expect([301, 308].includes(moved.status) && (moved.headers.get("location") || "").endsWith(dsg), `stará adresa převodovek: HTTP ${moved.status} → ${moved.headers.get("location")}`);
+  await checkPage(page, "/obory/auto-moto/autoservisy/automaticke-prevodovky", errors);
+  const sub = await page.locator("main").innerText();
+  for (const t of ["Repase převodovek", "Diagnostika převodovek", "DSG"]) expect(sub.includes(t), `automatické převodovky: chybí služba „${t}“`);
+  // dřívější stránky „profesí“ jsou pryč – trvalé přesměrování na obory, žádný odkaz na ně
+  const prof = await fetch(`${base}/remeslnici/malir`, { redirect: "manual" });
+  expect([301, 308].includes(prof.status) && (prof.headers.get("location") || "").endsWith("/obory/remeslne-prace/maliri-naterace"), `/remeslnici/malir: HTTP ${prof.status} → ${prof.headers.get("location")}`);
+  const profIdx = await fetch(`${base}/remeslnici`, { redirect: "manual" });
+  expect([301, 308].includes(profIdx.status) && (profIdx.headers.get("location") || "").endsWith("/obory"), `/remeslnici: HTTP ${profIdx.status}`);
+  expect(!(await page.content()).includes('href="/remeslnici'), "na webu zůstal odkaz na /remeslnici");
   const xml = await (await fetch(base + "/sitemap.xml")).text();
-  expect(xml.includes("/obory/auto-moto<") && !xml.includes("/obory/auto-moto/automaticke-prevodovky/oprava-powershift<"), "sitemap: hlavní obory ano, tenké stránky ne");
+  expect(xml.includes("/obory/auto-moto<") && !xml.includes("/obory/auto-moto/autoservisy/automaticke-prevodovky/oprava-powershift<"), "sitemap: hlavní obory ano, tenké stránky ne");
   // poptávka ze stránky služby: služba předvybraná, pole podle služby
   await page.goto(base + dsg, { waitUntil: "networkidle" });
   await Promise.all([page.waitForURL(/\/poptavky\/nova\?sluzba=/), page.click("[data-testid=obor-poptat]")]);
@@ -181,12 +193,13 @@ async function katalog(page, errors) {
   const tree = await j("/api/categories/tree");
   expect(tree.length >= 20 && tree.some((t) => t.children?.length), "/api/categories/tree bez stromu");
   const hits = await j(`/api/categories/search?q=${encodeURIComponent("prevodofka dsg")}`);
-  expect(hits[0]?.path === "auto-moto/automaticke-prevodovky/oprava-dsg", `hledání s překlepem: ${hits[0]?.path}`);
-  const node = await j("/api/categories/auto-moto/automaticke-prevodovky");
+  expect(hits[0]?.path === "auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg", `hledání s překlepem: ${hits[0]?.path}`);
+  const node = await j("/api/categories/auto-moto/autoservisy/automaticke-prevodovky");
   expect(node.children?.length >= 3, "/api/categories/:slug bez podkategorií");
-  const id = flat.find((c) => c.path === "auto-moto/automaticke-prevodovky/oprava-dsg")?.id;
+  const id = flat.find((c) => c.path === "auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg")?.id;
   const form = await j(`/api/categories/${id}/form`);
   expect(form.some((f) => f.key === "typ_prevodovky" && f.required) && form.some((f) => f.key === "znacka"), "formulář služby: vlastní i zděděná pole");
+  expect(form.slice(0, 3).map((f) => f.key).join(",") === "znacka,model_rok,typ_prevodovky", `formulář služby: pořadí polí ${form.slice(0, 3).map((f) => f.key)}`);
   const kids = await j(`/api/categories/${node.id}/children`);
   expect(kids.length === node.children.length, "/api/categories/:id/children");
   const cls = await j("/api/categories/classify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "potřebuju umýt zelenou fasádu domu" }) });
@@ -1406,7 +1419,7 @@ async function zivnosti(page) {
   }, page);
 }
 
-/** Specializace a kraje v nastavení (katalog služeb), upozornění, filtr „Moje obory“; profese a průmysl zůstávají nepovinně. */
+/** Specializace a kraje v nastavení (katalog služeb), upozornění, filtr „Moje obory“; dřívější profese a průmysl jsou odstraněné. */
 async function obor(page) {
   await step("Nastavení: specializace z katalogu s kraji, upozornění, Moje obory", async () => {
     await page.goto(base + "/app/nastaveni#specializace", { waitUntil: "networkidle" });
@@ -1449,9 +1462,8 @@ async function obor(page) {
     await page.locator("#specializace [data-testid=specializace-seznam] > li", { hasText: "DSG" }).locator("button:has-text('Odebrat')").click();
     await page.locator("#specializace button:has-text('Uložit specializace')").click();
     await page.locator("#specializace [role=status]:has-text('Uloženo')").waitFor({ timeout: 10000 });
-    // profese a průmysl (pro profil firmy) jsou dál k dispozici
-    await page.click("summary:has-text('Profese a průmysl')");
-    expect((await page.locator("#prumysly").innerText()).includes("IT a software"), "chybí průmysl IT a software");
+    // dřívější „profese a průmysl“ jsou z nastavení pryč – obor firmy = jen specializace z katalogu
+    expect(!/Profese|profesí|Průmysl/.test(await page.locator("main").innerText()), "v nastavení zůstaly profese nebo průmysl");
   }, page);
 }
 

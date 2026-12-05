@@ -128,21 +128,13 @@ export default async function CatalogPage({ params }: PageProps<"/obory/[...path
           </section>
         )}
 
-        {(n.siblings.length > 0 || n.professions.length > 0) && (
+        {n.siblings.length > 0 && (
           <section aria-labelledby="souvisejici" className="grid gap-6 sm:grid-cols-2">
             {n.siblings.length > 0 && (
               <div>
                 <h2 id="souvisejici" className="font-display text-[18px] font-bold">Související obory</h2>
                 <ul className="mt-2 flex flex-wrap gap-2 text-[14px]">
                   {n.siblings.slice(0, 20).map((s) => <li key={s.path}><Link href={catalogHref(s.path)} className="inline-flex min-h-9 items-center rounded-full bg-paper px-3 hover:bg-line">{s.name}</Link></li>)}
-                </ul>
-              </div>
-            )}
-            {n.professions.length > 0 && (
-              <div>
-                <h2 className="font-display text-[18px] font-bold">Řemeslníci</h2>
-                <ul className="mt-2 flex flex-wrap gap-2 text-[14px]">
-                  {n.professions.map((p) => <li key={p.slug}><Link href={`/remeslnici/${p.slug}`} className="inline-flex min-h-9 items-center rounded-full bg-paper px-3 hover:bg-line">{p.name}</Link></li>)}
                 </ul>
               </div>
             )}

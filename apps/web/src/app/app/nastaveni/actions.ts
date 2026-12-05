@@ -138,33 +138,6 @@ export async function setBrandImage(kind: BrandImage, path: string | null): Prom
   return { ok: true };
 }
 
-/** Profese firmy (nejvýš 5) – podle nich se filtrují poptávky „Moje obory“. */
-/** Průmysly firmy (nepovinné, nejvýš 5) – pro firmy, které nejsou řemeslníci. */
-export async function saveIndustries(slugs: string[]): Promise<SettingsState> {
-  const company = await requireCompany();
-  if (company.role !== "owner") return { error: "Průmysl může měnit jen majitel firmy." };
-  const clean = [...new Set(slugs.filter((s) => /^[a-z0-9-]{2,60}$/.test(s)))];
-  if (clean.length > 5) return { error: "Vyberte nejvýše 5 průmyslů." };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("set_company_industries", { p_company: company.id, p_slugs: clean });
-  if (error) return { error: error.message.includes("nejvýše 5") ? "Vyberte nejvýše 5 průmyslů." : "Průmysly se nepodařilo uložit." };
-  revalidatePath("/app/nastaveni");
-  return { ok: true };
-}
-
-export async function saveProfessions(slugs: string[]): Promise<SettingsState> {
-  const company = await requireCompany();
-  if (company.role !== "owner") return { error: "Profese může měnit jen majitel firmy." };
-  const clean = [...new Set(slugs.filter((s) => /^[a-z0-9-]{2,60}$/.test(s)))];
-  if (clean.length > 5) return { error: "Vyberte nejvýše 5 profesí." };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("set_company_professions", { p_company: company.id, p_slugs: clean });
-  if (error) return { error: error.message.includes("nejvýše 5") ? "Vyberte nejvýše 5 profesí." : "Profese se nepodařilo uložit." };
-  revalidatePath("/app/nastaveni");
-  revalidatePath("/app");
-  return { ok: true };
-}
-
 /**
  * Specializace firmy v katalogu služeb (nejvýš 30) a u každé volitelně kraje, kde ji nabízí.
  * Podle nich párujeme poptávky (app.inquiry_candidates). Bez krajů platí kraje z upozornění, jinak celá ČR.

@@ -1,6 +1,34 @@
 import type { NextConfig } from "next";
 import "./scripts/copy-ocr-assets.mjs"; // soubory pro čtení účtenek z fotky do public/ocr (při každém sestavení i vývoji)
 
+/** Dřívější stránka /remeslnici/<profese> → obor v katalogu. */
+const PROFESSION_REDIRECTS: [string, string][] = [
+  ["instalater", "remeslne-prace/instalateri"],
+  ["topenar", "remeslne-prace/topenari"],
+  ["plynar", "remeslne-prace/plynari"],
+  ["elektrikar", "elektro-energetika/elektroinstalace"],
+  ["fotovoltaika", "elektro-energetika/fotovoltaika"],
+  ["pokryvac", "stavebnictvi/strechy"],
+  ["klempir", "stavebnictvi/strechy"],
+  ["tesar", "remeslne-prace/tesari"],
+  ["truhlar", "drevo-nabytek-interiery/truhlarstvi"],
+  ["zednik", "stavebnictvi/zednicke-prace"],
+  ["sadrokartonar", "remeslne-prace/sadrokartonari"],
+  ["rekonstrukce-bytu", "stavebnictvi/rekonstrukce-bytu-domu"],
+  ["malir", "remeslne-prace/maliri-naterace"],
+  ["naterac", "remeslne-prace/maliri-naterace"],
+  ["fasadnik", "stavebnictvi/fasady-zatepleni"],
+  ["obkladac", "remeslne-prace/obkladaci"],
+  ["podlahar", "remeslne-prace/podlahari"],
+  ["zahradnik", "zahrada-zemedelstvi/zahradnicke-sluzby"],
+  ["uklid", "cisteni-uklid/uklid-domacnosti"],
+  ["zamecnik", "remeslne-prace/zamecnici"],
+  ["hodinovy-manzel", "remeslne-prace/hodinovy-manzel"],
+  ["cisteni-strech-fasad-dlazby", "cisteni-uklid/cisteni-dlazeb"],
+  ["renovace-exterieru", "cisteni-uklid/cisteni-strech"],
+  ["automobilovy-prumysl", "auto-moto/automobilovy-prumysl"],
+];
+
 const nextConfig: NextConfig = {
   // Sdílený balíček s výpočty (TypeScript bez sestavení)
   transpilePackages: ["@iremeslo/core"],
@@ -32,7 +60,13 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return [{ source: "/app/klienti", destination: "/app/zakaznici", permanent: true }];
+    return [
+      { source: "/app/klienti", destination: "/app/zakaznici", permanent: true },
+      // Dřívější stránky „profesí“ nahradil katalog oborů (/obory) – trvalé přesměrování kvůli vyhledávačům.
+      ...PROFESSION_REDIRECTS.map(([slug, path]) => ({ source: `/remeslnici/${slug}`, destination: `/obory/${path}`, permanent: true })),
+      { source: "/remeslnici/:rest*", destination: "/obory", permanent: true },
+      { source: "/ssh/profese/:rest*", destination: "/ssh/katalog", permanent: true },
+    ];
   },
 };
 

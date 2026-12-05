@@ -20,7 +20,7 @@ export function UnsubscribeForm({ token }: { token: string }) {
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="t" value={token} />
-      <p className="text-muted">Nechcete dostávat e-maily o nových poptávkách? Vypněte je jedním klepnutím. Místo vypnutí můžete v nastavení vybrat jen některé kraje nebo profese.</p>
+      <p className="text-muted">Nechcete dostávat e-maily o nových poptávkách? Vypněte je jedním klepnutím. Místo vypnutí můžete v nastavení vybrat jen některé kraje nebo specializace.</p>
       <div className="flex flex-wrap gap-2">
         <button className="btn-primary" disabled={pending}>{pending ? "Vypínám…" : "Vypnout upozornění"}</button>
         <Link href="/app/nastaveni#upozorneni" className="btn-ghost">Upravit nastavení</Link>
