@@ -6,7 +6,7 @@ import { czAccountToIban, isValidCzDic, isValidIban, isValidIco, normalizeIban }
 import { requireCompany } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { fromHundredths, parseInput } from "@/lib/money";
-import { THEMES } from "@/lib/documents/themes";
+import { parseTheme, themeValue } from "@/lib/documents/themes";
 
 export type SettingsState = { ok?: boolean; error?: string };
 
@@ -33,7 +33,6 @@ const schema = z.object({
   min_margin_pct: z.string(),
 });
 
-const themeSchema = z.enum(Object.keys(THEMES) as [keyof typeof THEMES, ...(keyof typeof THEMES)[]]);
 
 /** Údaje firmy smí měnit jen majitel (hlídá i databáze). */
 export async function saveCompany(_prev: SettingsState, form: FormData): Promise<SettingsState> {
@@ -101,10 +100,10 @@ export async function saveCompany(_prev: SettingsState, form: FormData): Promise
 export async function saveInvoiceTheme(theme: string): Promise<SettingsState> {
   const company = await requireCompany();
   if (company.role !== "owner") return { error: "Vzhled faktury může měnit jen majitel." };
-  const t = themeSchema.safeParse(theme);
-  if (!t.success) return { error: "Neznámá barva." };
+  const t = parseTheme(theme);
+  if (themeValue(t.key, t.shade) !== theme) return { error: "Neznámá barva." };
   const supabase = await createClient();
-  const { error } = await supabase.from("companies").update({ invoice_theme: t.data }).eq("id", company.id);
+  const { error } = await supabase.from("companies").update({ invoice_theme: theme }).eq("id", company.id);
   if (error) return { error: error.message.includes("jen pro čtení") ? "Účet je v režimu jen pro čtení." : "Uložení se nezdařilo." };
   revalidatePath("/app", "layout");
   return { ok: true };

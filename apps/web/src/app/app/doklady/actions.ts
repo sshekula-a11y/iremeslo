@@ -224,6 +224,26 @@ async function issueDdppFor(
   });
 }
 
+/**
+ * Neplátce DPH: smazání nezaplacené faktury, nebo „Upravit“ = smazat a otevřít zakázku k úpravě;
+ * fakturu pak vystaví znovu se stejným číslem a datem. Plátce DPH dál jen storno (DB to hlídá).
+ */
+export async function deleteInvoice(documentId: string, reopen: boolean): Promise<{ ok: true; href: string } | { ok: false; error: string }> {
+  const company = await requireStaff();
+  if (!uuid.safeParse(documentId).success) return { ok: false, error: "Neplatný doklad" };
+  if (company.vatPayer) return { ok: false, error: "Plátce DPH fakturu nemaže – vystavte opravný doklad." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("delete_invoice", { p_document: documentId });
+  if (error) return { ok: false, error: error.message.includes("jen pro čtení") ? "Účet je v režimu jen pro čtení." : error.message.charAt(0).toUpperCase() + error.message.slice(1) + "." };
+  const r = data as { job_id: string | null; number: string; issue_date: string };
+  revalidateMoney(r.job_id);
+  revalidatePath("/app/doklady");
+  if (reopen && r.job_id) {
+    return { ok: true, href: `/app/zakazky/${r.job_id}?upravit=${encodeURIComponent(r.number)}&datum=${r.issue_date}` };
+  }
+  return { ok: true, href: "/app/doklady" };
+}
+
 function revalidateMoney(jobId: string | null) {
   revalidatePath("/app/faktury");
   revalidatePath("/app");

@@ -11,6 +11,7 @@ import { DocStatusBadge, docState } from "@/components/DocStatusBadge";
 import { IssueDdppButton, MarkPaidForm } from "./PaymentPanel";
 import { SignPanel, type SignLinkStatus, type SignSlot } from "./SignPanel";
 import { QuotePanel, type QuoteStatus } from "./QuotePanel";
+import { InvoiceEditPanel } from "./InvoiceEditPanel";
 import { createClient } from "@/lib/supabase/server";
 import { after } from "next/server";
 import { stampDocumentSignatures } from "@/lib/signature-timestamp";
@@ -36,6 +37,9 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   const payerAdvance = doc.type === "advance" && snap.vatPayer && snap.vatMode === "standard";
   const ddpp = doc.related.find((r) => r.type === "ddpp");
   const paidOn = doc.payments.map((p) => p.paid_on).sort().at(-1);
+  // Neplátce: nezaplacenou fakturu bez navazujících listin jde upravit nebo smazat.
+  const editable = doc.type === "invoice_non_payer" && !company.vatPayer && (doc.status === "issued" || doc.status === "sent")
+    && doc.payments.length === 0 && !doc.related.some((r) => r.type === "reminder");
 
   // Podpis bez časového razítka (autorita při podpisu neodpověděla): doplní se na pozadí, ukáže se po obnovení.
   if (doc.signatures.some((s) => !s.tsa)) {
@@ -178,8 +182,9 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
             ? "Vystavená smlouva už nejde měnit. Podepište ji s objednatelem prstem níže, nebo stáhněte PDF, vytiskněte ho dvakrát a podepište na papíře. Změny řešte dodatkem nebo novou smlouvou."
             : doc.type === "handover"
               ? "Při předání díla protokol podepište s objednatelem prstem níže, nebo ho vytiskněte, vyplňte a podepište na papíře."
-              : "Vystavený doklad už nejde měnit ani smazat."}
+              : editable ? "" : "Vystavený doklad už nejde měnit ani smazat."}
       </p>
+      {editable && doc.number && <InvoiceEditPanel documentId={doc.id} number={doc.number} />}
       {quote && <QuotePanel documentId={doc.id} docTitle={`cenovou nabídku ${doc.number}`} customerEmail={party.customer?.email ?? ""} status={quote} canceled={doc.status === "canceled"} />}
       {signable && <SignPanel documentId={doc.id} docTitle={`${DOC_TYPE_LABELS[doc.type]} ${doc.number}`} slots={slots} defaultPlace={party.supplier?.city ?? ""} customerEmail={party.customer?.email ?? ""} link={link} />}
       <DocumentPaper v={doc.view} />

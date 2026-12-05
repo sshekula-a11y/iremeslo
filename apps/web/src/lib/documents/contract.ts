@@ -1,6 +1,6 @@
 import { effectiveRate, formatCzk, vatFromBase, type Party, type VatMode, type VatRate } from "@iremeslo/core";
 import { formatDate } from "@/lib/format";
-import { THEMES, type ThemeKey } from "./themes";
+import { themeColors } from "./themes";
 import type { DocumentMeta, DocumentView } from "./view";
 
 /**
@@ -112,7 +112,7 @@ export function partyLines(p: Party): string[] {
 }
 
 export function base(m: DocumentMeta) {
-  const theme = THEMES[(m.theme in THEMES ? m.theme : "oranzova") as ThemeKey];
+  const theme = themeColors(m.theme);
   return { accent: theme.accent, accentText: theme.accentText };
 }
 

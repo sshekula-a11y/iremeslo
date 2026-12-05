@@ -8,13 +8,15 @@ import { createAdvance, createInvoice } from "../actions";
 import { pushEvent } from "@/lib/consent";
 
 /** Potvrzení faktury: DUZP a vystavení. Vystavená faktura už nejde změnit, proto jasné upozornění. */
-export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, today, showTaxable, nextNumber }: {
+export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, today, showTaxable, nextNumber, initialNumber = null, initialIssueDate = null }: {
   jobId: string; defaultTaxableDate: string; minDate: string; maxDate: string; today: string; showTaxable: boolean; nextNumber: string;
+  /** Znovu vystavení upravené faktury (neplátce): stejné číslo a datum. */
+  initialNumber?: string | null; initialIssueDate?: string | null;
 }) {
   const router = useRouter();
-  const [taxable, setTaxable] = useState(defaultTaxableDate);
-  const [issueDate, setIssueDate] = useState(today);
-  const [number, setNumber] = useState<string | null>(null);
+  const [taxable, setTaxable] = useState(initialIssueDate && initialIssueDate < defaultTaxableDate ? initialIssueDate : defaultTaxableDate);
+  const [issueDate, setIssueDate] = useState(initialIssueDate ?? today);
+  const [number, setNumber] = useState<string | null>(initialNumber && initialNumber !== nextNumber ? initialNumber : null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -30,7 +32,9 @@ export function IssueInvoiceForm({ jobId, defaultTaxableDate, minDate, maxDate, 
       )}
       {!showTaxable && <IssueDateField id="vystaveni" today={today} value={issueDate} onChange={setIssueDate} />}
       <ManualNumberField id="cislo" label="Číslo faktury" nextNumber={nextNumber} value={number} onChange={setNumber} />
-      <p className="text-[13px] text-muted">Po vystavení dostane faktura číslo a poté ji již nebude možné změnit ani smazat.</p>
+      <p className="text-[13px] text-muted">{showTaxable
+        ? "Po vystavení dostane faktura číslo a poté ji již nebude možné změnit ani smazat – jen opravit opravným dokladem."
+        : "Po vystavení dostane faktura číslo. Dokud není zaplacená, můžete ji ještě upravit nebo smazat."}</p>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="btn-primary" disabled={pending || (number !== null && !!manualNumberError(number))} onClick={() => {
           setError(null);

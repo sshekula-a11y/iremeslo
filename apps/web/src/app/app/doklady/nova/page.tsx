@@ -89,7 +89,9 @@ export default async function NewDocumentPage({ searchParams }: PageProps<"/app/
       <p className="text-[14px] text-muted">Náhled faktury z uložené zakázky. Číslo, QR Platba a logo se doplní při vystavení.</p>
       {warnings}
       <TradeHints descriptions={[p.draft.title, ...p.draft.work.map((w) => w.description)]} info={await lookupTrades(company.ico)} />
-      <IssueInvoiceForm jobId={jobId} defaultTaxableDate={defaultTaxable} minDate={addDays(today, -366)} maxDate={addDays(today, 31)} today={today} showTaxable={p.snapshot.vatPayer} nextNumber={await nextNumberPreview(company.id, p.type === "advance" ? "invoice" : p.type, today)} />
+      <IssueInvoiceForm jobId={jobId}
+        initialNumber={!p.snapshot.vatPayer && typeof sp.cislo === "string" ? sp.cislo.slice(0, 30) : null}
+        initialIssueDate={!p.snapshot.vatPayer && typeof sp.vystaveno === "string" && sp.vystaveno.slice(0, 4) === today.slice(0, 4) && /^\d{4}-\d{2}-\d{2}$/.test(sp.vystaveno) ? sp.vystaveno : null} defaultTaxableDate={defaultTaxable} minDate={addDays(today, -366)} maxDate={addDays(today, 31)} today={today} showTaxable={p.snapshot.vatPayer} nextNumber={await nextNumberPreview(company.id, p.type === "advance" ? "invoice" : p.type, today)} />
       <DocumentPaper v={view} />
     </div>
   );

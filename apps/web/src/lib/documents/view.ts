@@ -1,7 +1,7 @@
 import { formatCzk, formatIban, variableSymbol, type InvoiceSnapshot, type Party, type QuoteSnapshot } from "@iremeslo/core";
 import { formatDate } from "@/lib/format";
 import { toInput } from "@/lib/money";
-import { THEMES, type ThemeKey } from "./themes";
+import { themeColors } from "./themes";
 
 /**
  * Doklad připravený k vykreslení: jen hotové texty. Stejný model kreslí náhled na obrazovce i PDF,
@@ -79,7 +79,7 @@ function partyLines(p: Party): string[] {
 }
 
 export function quoteView(s: QuoteSnapshot, m: DocumentMeta): DocumentView {
-  const theme = THEMES[(m.theme in THEMES ? m.theme : "oranzova") as ThemeKey];
+  const theme = themeColors(m.theme);
   const term = s.dateFrom ? (s.dateTo && s.dateTo !== s.dateFrom ? `${formatDate(s.dateFrom)} – ${formatDate(s.dateTo)}` : formatDate(s.dateFrom)) : null;
   const payer = s.vatPayer && s.vatMode === "standard";
 
@@ -138,7 +138,7 @@ export function invoiceHeading(s: InvoiceSnapshot): string {
 
 /** Faktura, zálohová faktura a DDPP. */
 export function invoiceView(s: InvoiceSnapshot, m: DocumentMeta): DocumentView {
-  const theme = THEMES[(m.theme in THEMES ? m.theme : "oranzova") as ThemeKey];
+  const theme = themeColors(m.theme);
   const taxDoc = s.vatPayer && s.kind !== "advance";
   const standard = s.vatMode === "standard";
   const vs = variableSymbol(m.number);

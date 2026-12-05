@@ -261,6 +261,17 @@ insert into documents (company_id, job_id, client_id, type, vat_mode, total_due,
   values (:'company_a', :'job_a', :'client_a', 'invoice_non_payer', 'non_payer', 1000, '2026-11-21', '{"kind":"invoice"}') returning id as np1 \gset
 select t_text(issue_document(:'np1', '2026-11-22'), '2026001', 'faktura neplátce má řadu 2026001');
 select t_text((select taxable_date::text from documents where id = :'np1'), '2026-11-21', 'zvolené DUZP zůstane');
+-- neplátce smí nezaplacenou fakturu smazat (číslo se uvolní, je-li poslední); plátce ne
+insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'job_a', :'client_a', 'invoice_non_payer', 'non_payer', 500, '{"kind":"invoice"}') returning id as np2 \gset
+select t_text(issue_document(:'np2', '2026-11-22'), '2026002', 'druhá faktura neplátce 2026002');
+select t_fails(format('delete from documents where id = %L', :'np2'), 'vystavenou fakturu nejde smazat přímo (jen funkcí delete_invoice)');
+select t_fails(format('select delete_invoice(%L)', :'inv1'), 'fakturu plátce DPH nejde smazat');
+select t_text((delete_invoice(:'np2')->>'number'), '2026002', 'nezaplacenou fakturu neplátce jde smazat');
+select t_eq((select count(*)::int from documents where id = :'np2'), 0, 'smazaná faktura zmizela');
+insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'job_a', :'client_a', 'invoice_non_payer', 'non_payer', 500, '{"kind":"invoice"}') returning id as np3 \gset
+select t_text(issue_document(:'np3', '2026-11-23'), '2026002', 'číslo smazané poslední faktury se použije znovu (bez díry)');
 
 -- ---------- role ve firmě ----------
 select t_fails(format($q$insert into memberships (company_id, user_id, role) values (%L, %L, 'owner')$q$, :'company_a', '00000000-0000-0000-0000-0000000000ff'),
@@ -295,6 +306,8 @@ select t_eq(t_affected(format($q$update companies set invoice_theme = 'zelena', 
 select t_fails(format($q$update companies set invoice_theme = 'ruzova' where id = %L$q$, :'company_a'), 'neznámou barvu dokladů databáze nepřijme');
 select t_eq(t_affected(format($q$update companies set invoice_theme = 'vinova' where id = %L$q$, :'company_a')), 1, 'barvy dokladů: vínová jde uložit');
 select t_eq(t_affected(format($q$update companies set invoice_theme = 'cervena' where id = %L$q$, :'company_a')), 1, 'barvy dokladů: červená jde uložit');
+select t_eq(t_affected(format($q$update companies set invoice_theme = 'vinova:-2' where id = %L$q$, :'company_a')), 1, 'odstín dokladů: nejsvětlejší vínová jde uložit');
+select t_fails(format($q$update companies set invoice_theme = 'vinova:3' where id = %L$q$, :'company_a'), 'neznámý odstín databáze nepřijme');
 update companies set payment_terms_days = 14 where id = :'company_a';
 select issue_document(:'inv3', '2026-11-24') \g /dev/null
 select t_fails(format($q$delete from advance_deductions where advance_id = %L$q$, :'zf'), 'odečet zálohy na vystavené faktuře nejde odebrat');

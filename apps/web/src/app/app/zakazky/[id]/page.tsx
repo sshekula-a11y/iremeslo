@@ -15,8 +15,9 @@ import { lookupTrades } from "@/lib/ares-trades";
 
 export const metadata: Metadata = { title: "Zakázka" };
 
-export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">) {
+export default async function JobPage({ params, searchParams }: PageProps<"/app/zakazky/[id]">) {
   const { id } = await params;
+  const sp = await searchParams;
   const company = await requireStaff();
   const [draft, { clients, employees, catalog, assets }, documents, photoMap, receipts, trades] = await Promise.all([
     loadDraft(company.id, id), loadOptions(company.id), listJobDocuments(company.id, id), loadJobPhotos(company.id, [id]),
@@ -25,6 +26,11 @@ export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">
   const photos = photoMap.get(id) ?? [];
   const today = todayInPrague();
   const invoiced = documents.some((d) => (d.type === "invoice" || d.type === "invoice_non_payer") && d.status !== "canceled");
+  // Faktura otevřená k úpravě (neplátce): po úpravě se vystaví znovu se stejným číslem a datem.
+  const reissue = !invoiced && !company.vatPayer && typeof sp.upravit === "string" && typeof sp.datum === "string"
+    && /^[A-Za-z0-9][A-Za-z0-9/._-]{0,29}$/.test(sp.upravit) && /^\d{4}-\d{2}-\d{2}$/.test(sp.datum)
+    ? { number: sp.upravit, date: sp.datum } : null;
+  const invoiceHref = `/app/doklady/nova?zakazka=${id}&typ=faktura${reissue ? `&cislo=${encodeURIComponent(reissue.number)}&vystaveno=${reissue.date}` : ""}`;
 
   return (
     <>
@@ -36,6 +42,12 @@ export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">
         </div>
       </div>
 
+      {reissue && (
+        <p className="mb-4 rounded-xl bg-accent-soft px-3 py-2.5 text-[14px]" role="status" data-testid="faktura-k-uprave">
+          Faktura <span className="num font-semibold">{reissue.number}</span> je otevřená k úpravě. Upravte zakázku níže a pak{" "}
+          <Link href={invoiceHref} className="font-semibold text-accent-ink underline">vystavte fakturu znovu</Link> – dostane stejné číslo a datum {formatDate(reissue.date)}.
+        </p>
+      )}
       <section className="card mb-5" aria-label="Doklady a fakturace">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
           <h2 className="text-[14px] font-semibold text-muted">Doklady a fakturace</h2>
@@ -45,7 +57,7 @@ export default async function JobPage({ params }: PageProps<"/app/zakazky/[id]">
             <Link href={`/app/listiny/nova?typ=reklamace&zakazka=${id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Reklamace</Link>
             {!invoiced && <>
               <Link href={`/app/doklady/nova?zakazka=${id}&typ=zaloha`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Vystavit zálohu</Link>
-              <Link href={`/app/doklady/nova?zakazka=${id}&typ=faktura`} className="btn-dark min-h-11 sm:min-h-9 px-3 text-[14px]">Vystavit fakturu</Link>
+              <Link href={invoiceHref} className="btn-dark min-h-11 sm:min-h-9 px-3 text-[14px]">Vystavit fakturu</Link>
             </>}
           </div>
         </div>

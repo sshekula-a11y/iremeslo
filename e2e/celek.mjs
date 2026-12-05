@@ -775,19 +775,34 @@ async function moduly(page, errors, jobUrl, run) {
   const stock = `Malířská barva ${run}`, car = `Dodávka ${run}`;
   const ok = async (text) => page.waitForSelector(`[role=status]:has-text("${text}")`, { timeout: 30000 });
 
-  await step("vzhled dokladů: 9 barev (i červená), výběr se hned uloží a projeví v náhledu", async () => {
+  await step("vzhled dokladů: 9 barev (i červená) + odstín, výběr se hned uloží a projeví v náhledu", async () => {
     await page.goto(base + "/app/nastaveni/faktura", { waitUntil: "networkidle" });
-    const radios = page.locator("[role=radiogroup] [role=radio]");
+    const radios = page.locator("[role=radiogroup][aria-labelledby=barva] [role=radio]");
     expect((await radios.count()) === 9, `barev dokladů je ${await radios.count()}, ne 9`);
     expect((await page.locator("[role=radio]", { hasText: "Červená" }).count()) === 1, "chybí červená barva");
     await page.locator("[role=radio]", { hasText: "Vínová" }).click();
     await page.waitForSelector("[role=status]:has-text('Uloženo')", { timeout: 15000 });
     await page.reload({ waitUntil: "networkidle" });
-    expect((await page.locator("[role=radio][aria-checked=true]").innerText()).includes("Vínová"), "vínová se neuložila");
-    const html = await page.locator("section[aria-label='Náhled faktury']").innerHTML();
-    expect(/#a4262c|rgb\(164, 38, 44\)/i.test(html), "náhled faktury nemá vínovou barvu");
+    expect((await radios.locator("[aria-checked=true]").innerText()).includes("Vínová"), "vínová se neuložila");
+    const preview = page.locator("section[aria-label='Náhled faktury']");
+    expect(/#a4262c|rgb\(164, 38, 44\)/i.test(await preview.innerHTML()), "náhled faktury nemá vínovou barvu");
+    // Tónování odstínu: 5 stupňů od nejsvětlejšího po nejtmavší, uloží se a ztmaví náhled.
+    const shades = page.locator("[data-testid=odstin] [role=radio]");
+    expect((await shades.count()) === 5, `odstínů je ${await shades.count()}, ne 5`);
+    expect((await shades.first().getAttribute("aria-label")) === "Nejsvětlejší" && (await shades.last().getAttribute("aria-label")) === "Nejtmavší", "odstíny nejsou od nejsvětlejšího po nejtmavší");
+    await shades.last().click();
+    await page.waitForSelector("[role=status]:has-text('Uloženo')", { timeout: 15000 });
+    await page.reload({ waitUntil: "networkidle" });
+    expect((await shades.last().getAttribute("aria-checked")) === "true", "nejtmavší odstín se neuložil");
+    expect((await radios.locator("[aria-checked=true]").innerText()).includes("Vínová"), "změna odstínu změnila barvu");
+    const dark = await preview.innerHTML();
+    expect(/#5f161a|rgb\(95, 22, 26\)/i.test(dark) && !/rgb\(164, 38, 44\)/.test(dark), "náhled nemá nejtmavší vínovou");
+    await page.locator("[data-testid=odstin] [role=radio][aria-label='Základní']").click();
+    await page.waitForSelector("[role=status]:has-text('Uloženo')", { timeout: 15000 });
     await page.locator("[role=radio]", { hasText: "Oranžová" }).click();
     await page.waitForSelector("[role=status]:has-text('Uloženo')", { timeout: 15000 });
+    await page.reload({ waitUntil: "networkidle" });
+    expect((await shades.nth(2).getAttribute("aria-checked")) === "true" && (await radios.locator("[aria-checked=true]").innerText()).includes("Oranžová"), "vzhled se nevrátil na oranžovou");
   }, page);
 
   await step("nastavení: bankovní účet (pro QR Platbu)", async () => {
@@ -972,6 +987,29 @@ async function moduly(page, errors, jobUrl, run) {
     await pdfDownload(page);
   }, page);
 
+  await step("neplátce: vystavenou fakturu upravit (stejné číslo a datum) a smazat (číslo se uvolní)", async () => {
+    const year = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" }).format(new Date()).slice(0, 4);
+    const number = (await page.locator("h1 .num").innerText()).trim();
+    page.once("dialog", (d) => d.accept());
+    await Promise.all([page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}\?upravit=/, { timeout: 60000 }), visible(page, "button", /^Upravit fakturu$/).click()]);
+    const banner = page.locator("[data-testid=faktura-k-uprave]");
+    await banner.waitFor({ timeout: 15000 });
+    expect((await banner.innerText()).includes(number), "zakázka neukazuje, která faktura je k úpravě");
+    await Promise.all([page.waitForURL(/\/app\/doklady\/nova\?.*cislo=/, { timeout: 30000 }), banner.locator("a").click()]);
+    expect((await page.locator("#vystaveni").inputValue()) === `${year}-01-01`, "upravená faktura nemá původní datum vystavení");
+    const auto = await page.locator("[data-testid=cislo-auto]").count() ? await page.locator("[data-testid=cislo-auto]").innerText() : await page.locator("#cislo").inputValue();
+    expect(auto.includes(number), `upravená faktura nedostane stejné číslo ${number}: ${auto}`);
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
+    expect((await page.locator("h1 .num").innerText()).trim() === number, "znovu vystavená faktura má jiné číslo");
+    const t = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+    expect(t.includes(`1. 1. ${year}`), "znovu vystavená faktura nemá datum 1. 1.");
+    page.once("dialog", (d) => d.accept());
+    await Promise.all([page.waitForURL(/\/app\/doklady$/, { timeout: 60000 }), visible(page, "button", /^Smazat fakturu$/).click()]);
+    expect(!(await page.locator("main").innerText()).includes(number), "smazaná faktura je dál v seznamu");
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    expect((await page.locator("[data-testid=cislo-auto]").innerText()).includes(number), "číslo smazané faktury se neuvolnilo pro další fakturu");
+  }, page);
+
   await fakturaPlatce(page, run);
   await aresSamo(page);
   await zivnosti(page);
@@ -1043,6 +1081,7 @@ async function fakturaPlatce(page, run) {
     await page.fill("#q-cislo", manualNo);
     await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
     await page.waitForSelector("[aria-label='Faktura vystavena']", { timeout: 15000 });
+    expect(await page.locator("button:has-text('Upravit fakturu'), button:has-text('Smazat fakturu')").count() === 0, "plátce DPH nesmí vystavenou fakturu upravit ani smazat");
     const text = (await page.locator("main").innerText()).replace(/\s+/g, " ").toLowerCase();
     for (const want of ["Faktura – daňový doklad", manualNo, manualNo.replace(/\D/g, ""), "DIČ CZ00000019", "Zapsán v živnostenském rejstříku", "Datum zdan. plnění", "Rekapitulace DPH", "14 520,00"]) {
       expect(text.includes(want.toLowerCase()), `na faktuře plátce chybí „${want}“`);
