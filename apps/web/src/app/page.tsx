@@ -8,7 +8,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { InquiryRow } from "@/components/InquiryCard";
 import { createClient } from "@/lib/supabase/server";
-import type { InquiryList } from "@/lib/inquiries";
+import { pickVaried, type InquiryList } from "@/lib/inquiries";
 import { FaqList } from "@/components/FaqList";
 import { FAQ_CUSTOMERS, FAQ_TRADESMEN } from "@/lib/faq";
 import { CUSTOMER_STEPS, ECOSYSTEM, PROCESS, SECURITY, TRADESMAN_STEPS } from "@/lib/marketing";
@@ -56,14 +56,18 @@ function Steps({ label, steps }: { label: string; steps: { title: string; text: 
   );
 }
 
+/** Počet poptávek na úvodní stránce. */
+const HOME_INQUIRIES = 15;
+
 export default async function Home() {
   const supabase = await createClient();
-  const { data } = await supabase.rpc("list_inquiries", { p_limit: 6 });
+  // 15 nejnovějších poptávek z různých oborů: z posledních 50 nejvýš 2 z jednoho oboru, zbytek doplní nejnovější.
+  const { data } = await supabase.rpc("list_inquiries", { p_limit: 50 });
   const list = data as InquiryList | null;
-  const latest = list?.items ?? [];
+  const latest = pickVaried(list?.items ?? [], HOME_INQUIRIES);
   const total = list?.total ?? 0;
   // Ukázky jen doplní místo, dokud je skutečných poptávek málo – vždy pod nimi a se štítkem.
-  const demo = (list?.demo ?? []).slice(0, Math.max(6 - latest.length, 0));
+  const demo = pickVaried(list?.demo ?? [], Math.max(HOME_INQUIRIES - latest.length, 0));
 
   return (
     <main>
@@ -97,12 +101,12 @@ export default async function Home() {
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 pb-3 pt-5 sm:px-5">
               <div>
                 <h2 id="poptavky" className="font-display text-[22px] font-extrabold">Nejnovější poptávky</h2>
-                <p className="text-[14px] text-muted">Zakázky od zákazníků pro řemeslníky a firmy z daného oboru.</p>
+                <p className="text-[14px] text-muted">Posledních {HOME_INQUIRIES} zakázek z různých oborů – pro řemeslníky i firmy.</p>
               </div>
               {total > 0 && <Link href="/poptavky" className="text-[14px] font-semibold text-accent-ink hover:underline">Všechny poptávky ({total}) →</Link>}
             </div>
             {latest.length > 0 && (
-              <ul className="divide-y divide-line">
+              <ul className="divide-y divide-line" data-testid="nejnovejsi-poptavky">
                 {latest.map((q) => <InquiryRow key={q.id} q={q} />)}
               </ul>
             )}
@@ -117,7 +121,7 @@ export default async function Home() {
                 <p className="border-y border-line bg-paper px-4 py-2 text-[13px] text-muted sm:px-5">
                   <strong className="text-ink">Ukázky</strong> – takto budou poptávky vypadat. Nejde o skutečné zakázky.
                 </p>
-                <ul className="divide-y divide-line">
+                <ul className="divide-y divide-line" data-testid="ukazky-poptavek">
                   {demo.map((q) => <InquiryRow key={q.id} q={q} />)}
                 </ul>
               </>

@@ -89,6 +89,19 @@ async function verejne() {
     await checkPage(page, p, errors, { width: 1280 });
     await page.setViewportSize({ width: 390, height: 844 });
   }, page);
+  await step("úvodní stránka: až 15 nejnovějších poptávek z různých oborů", async () => {
+    await page.goto(base + "/", { waitUntil: "networkidle" });
+    const rows = page.locator("[data-testid=nejnovejsi-poptavky] > li, [data-testid=ukazky-poptavek] > li");
+    const n = await rows.count();
+    expect(n >= 1 && n <= 15, `na úvodní stránce je ${n} poptávek (má být 1–15)`);
+    // obor je v řádku tučně (na telefonu); z jednoho oboru nejvýš 2, dokud je z čeho vybírat
+    for (const list of ["nejnovejsi-poptavky", "ukazky-poptavek"]) {
+      const cats = await page.locator(`[data-testid=${list}] > li [data-obor]`).allInnerTexts();
+      const counts = Object.values(cats.reduce((m, c) => ({ ...m, [c]: (m[c] ?? 0) + 1 }), {}));
+      expect(counts.length === 0 || Math.max(...counts) <= 2 || counts.length * 2 < cats.length, `${list}: málo různých oborů (${cats.join(", ")})`);
+    }
+    expect(/Posledních 15 zakázek z různých oborů/.test(await page.locator("section[aria-labelledby=poptavky]").innerText()), "chybí popis 15 poptávek z různých oborů");
+  }, page);
   await step("nepřihlášený vidí v hlavičce Zadat poptávku, ne Do aplikace", async () => {
     await page.goto(base + "/poptavky", { waitUntil: "networkidle" });
     expect(await visible(page, "header a", /^Zadat poptávku$/).count() === 1, "chybí Zadat poptávku");

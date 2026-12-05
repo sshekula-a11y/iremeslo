@@ -158,6 +158,25 @@ export function formatBudget(q: { budget_kind?: string | null; budget_min?: numb
   return `${n(q.budget_min ?? 0)} – ${kc(q.budget_max)}`;
 }
 
+/**
+ * Výběr nejnovějších poptávek z různých oborů (úvodní stránka): nejdřív nejvýš `perField` z každého oboru
+ * (průmyslové poptávky podle průmyslu), zbytek doplní další nejnovější. Výsledek je seřazený od nejnovější.
+ */
+export function pickVaried<T extends { category: string; industry?: string | null; created_at: string }>(items: T[], n: number, perField = 2): T[] {
+  const sorted = [...items].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const used = new Map<string, number>();
+  const chosen = new Set<T>();
+  for (const q of sorted) {
+    if (chosen.size >= n) break;
+    const key = q.industry || q.category;
+    if ((used.get(key) ?? 0) >= perField) continue;
+    used.set(key, (used.get(key) ?? 0) + 1);
+    chosen.add(q);
+  }
+  for (const q of sorted) { if (chosen.size >= n) break; chosen.add(q); }
+  return sorted.filter((q) => chosen.has(q));
+}
+
 /** Částka z formuláře („50 000“, „1 200,50“) → číslo, nebo null. */
 export function parseAmount(v: string): number | null {
   const t = v.replace(/[\s\u00a0]/g, "").replace(",", ".").replace(/kč$/i, "");

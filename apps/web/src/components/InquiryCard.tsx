@@ -46,7 +46,7 @@ export function InquiryRow({ q }: { q: PublicInquiry }) {
         <span className="min-w-0">
           <span className="line-clamp-2 font-semibold leading-snug group-hover:text-accent-ink sm:line-clamp-1">{q.title}</span>
           <span className="mt-0.5 block text-[13px] leading-snug text-muted">
-            <span className="sm:hidden">{ago} · </span>
+            <span className="sm:hidden">{ago} · <span className="font-semibold text-ink" data-obor>{categoryText(q)}</span> · </span>
             {place(q)}{budget ? <> · <span className="num font-semibold text-ink">{budget}</span></> : qty ? <> · <span className="num">{qty}</span></> : null}
             <span className="hidden sm:inline"> · {categoryText(q)}{budget && qty ? <> · <span className="num">{qty}</span></> : null} · {formatTerm(q.term, q.term_date, q.term_from)}</span>
           </span>
