@@ -639,6 +639,20 @@ select t_text((select register_entry from companies where id = :'company_b'), 'V
 update companies set register_entry = '' where id = :'company_b';
 select app.register_entry_after_verify(:'company_b', '{"seznamRegistraci":{"stavZdrojeVr":"NEEXISTUJICI","stavZdrojeRzp":"AKTIVNI"}}') \g /dev/null
 select t_text((select register_entry from companies where id = :'company_b'), 'Zapsán v živnostenském rejstříku', 'živnostník: zápis v živnostenském rejstříku');
+-- 067: opakované ověření už ověřené firmy (stejné IČO má jiná ověřená firma) nezpůsobí chybu
+select ico as b_ico from companies where id = :'company_b' \gset
+select ico as t3_ico from companies where id = :'trial3' \gset
+update companies set ico = :'b_ico' where id = :'trial3';
+select set_config('app.ares', 'on', false) \g /dev/null
+update companies set ico_verified_at = now() where id = :'trial3';
+select set_config('app.ares', 'off', false) \g /dev/null
+update app.ares_checks set status = 'pending', ico = :'b_ico', request_id = net.http_get(url := 'x') where company_id = :'company_b';
+insert into net._http_response (id, status_code, content)
+  select request_id, 200, format('{"ico":"%s","obchodniJmeno":"Firma B z ARES"}', :'b_ico') from app.ares_checks where company_id = :'company_b';
+select app.process_ares_checks() \g /dev/null
+select t_text((select status from app.ares_checks where company_id = :'company_b'), 'verified', 'opakované ověření ověřené firmy zůstane ověřené');
+update companies set ico = :'t3_ico' where id = :'trial3';
+update app.ares_checks set status = 'not_found' where company_id = :'trial3';
 select t_text(app.register_entry_from_vr('{"zaznamy":[{"spisovaZnacka":[{"soud":"MSPH","oddil":"L","vlozka":7}]}]}'),
   'Zapsáno ve spolkovém rejstříku vedeném Městským soudem v Praze, oddíl L, vložka 7', 'spolek: spolkový rejstřík');
 select t_eq((select count(*)::int from companies where id = :'trial3' and ico_verified_at is null), 1, 'nenalezená firma ověřená není');
