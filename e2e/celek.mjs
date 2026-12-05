@@ -5,7 +5,7 @@
 //   node e2e/celek.mjs priprava <url>   – registrace řemeslníka + firma, zadání poptávky → e2e/out/stav.json
 //   → e2e/sql/priprava.sql (ověří e-mail účtu, poptávku označí jako ukázkovou = žádná upozornění firmám, nastaví známý token)
 //   node e2e/celek.mjs testy <url>      – přihlášení, všechny stránky aplikace, zakázka → nabídka → přijetí odkazem
-//                                         → faktura → zaplaceno → přehledy, SVJ (závada odkazem → oprava → revize),
+//                                         → faktura → zaplaceno → přehledy, SVJ (závada odkazem → oprava → revize → náklady, rozpočet, pozvánka do výboru),
 //                                         potvrzení poptávky, předplatné, odhlášení
 //   → e2e/sql/kontrola.sql (všechny e-maily z běhu Resend přijal: ověření účtu, poptávka, přijetí nabídky)
 //   → e2e/sql/uklid.sql (smaže zkušební firmu, účet, poptávky a zkušební SVJ)
@@ -483,7 +483,7 @@ async function svj(page, errors, st, tag) {
     reportPath = new URL(link).pathname;
   }, page);
 
-  for (const p of ["/dum", "/dum/zavady", "/dum/opravy", "/dum/revize", "/dum/jednotky", "/dum/nastaveni"]) {
+  for (const p of ["/dum", "/dum/zavady", "/dum/opravy", "/dum/revize", "/dum/naklady", "/dum/rozpocet", "/dum/jednotky", "/dum/nastaveni"]) {
     await step(`SVJ: stránka ${p}`, () => checkPage(page, p, errors), page);
   }
 
@@ -655,12 +655,93 @@ async function svj(page, errors, st, tag) {
     await row2.locator("[data-testid=prilohy] a", { hasText: `revize-${tag}.pdf` }).waitFor({ timeout: 60000 });
   }, page);
 
+  await step("SVJ: zaplacená oprava se sama zapsala do nákladů (jen pro čtení, odkaz na opravu)", async () => {
+    await checkPage(page, "/dum/naklady", errors);
+    const row = page.locator("[data-testid=naklady-seznam] details").filter({ hasText: "z opravy" }).first();
+    const sum = flat(await row.locator("summary").innerText());
+    expect(sum.includes("Instalatér Zkušební") && /12 400,00 Kč/.test(sum) && sum.includes("Opravy a údržba") && sum.includes(`FV-${tag}`), `náklad z opravy: ${sum}`);
+    await row.locator("summary").click();
+    expect(await row.locator("a", { hasText: "u opravy" }).count() === 1 && await row.locator("form button.btn-primary").count() === 0, "náklad z opravy jde upravit přímo");
+  }, page);
+
+  await step("SVJ: ruční náklad (úklid) a příjem (fond oprav) s dokladem PDF", async () => {
+    await checkPage(page, "/dum/naklady", errors);
+    const f = page.locator("[data-testid=novy-naklad]");
+    await f.locator("select[name=kind]").selectOption("naklad");
+    await f.locator("select[name=category]").selectOption("uklid");
+    await f.locator("input[name=amount]").fill("1 500");
+    await f.locator("input[name=counterparty]").fill(`Úklid Zkušební ${tag}`);
+    await f.locator("input[name=document_number]").fill(`U-${tag}`);
+    await f.locator("button.btn-primary").click();
+    await f.locator("[role=status]").waitFor({ timeout: 30000 });
+    await f.locator("select[name=kind]").selectOption("prijem");
+    expect(await f.locator("select[name=category] option[value=fond_oprav]").count() === 1, "u příjmu chybí kategorie Fond oprav");
+    await f.locator("select[name=category]").selectOption("fond_oprav");
+    await f.locator("input[name=amount]").fill("60000");
+    await f.locator("input[name=counterparty]").fill(`Vlastníci ${tag}`);
+    await f.locator("button.btn-primary").click();
+    await f.locator("[role=status]").filter({ hasText: "Příjem" }).waitFor({ timeout: 30000 });
+    await page.reload({ waitUntil: "networkidle" });
+    const s2 = flat(await page.locator("[data-testid=naklady-souhrn]").innerText());
+    expect(/13 900,00 Kč/.test(s2) && /60 000,00 Kč/.test(s2) && /46 100,00 Kč/.test(s2), `souhrn nákladů a příjmů: ${s2}`);
+    const row = page.locator("[data-testid=naklady-seznam] details").filter({ hasText: `Úklid Zkušební ${tag}` }).first();
+    await row.locator("summary").click();
+    await row.locator("[data-testid=naklad-priloha]").setInputFiles(await pdfFile(`uklid-${tag}.pdf`, "<h1>Faktura za úklid</h1>"));
+    const a = row.locator("[data-testid=prilohy] a", { hasText: `uklid-${tag}.pdf` });
+    await a.waitFor({ timeout: 60000 });
+    const res = await page.request.get(base + (await a.getAttribute("href")));
+    expect(res.ok() && /pdf/.test(res.headers()["content-type"] ?? ""), `doklad k nákladu: HTTP ${res.status()}`);
+  }, page);
+
+  await step("SVJ: rozpočet – plán, čerpání, rozpočítání na jednotku podle podílu, CSV", async () => {
+    await checkPage(page, "/dum/rozpocet", errors);
+    const f = page.locator("[data-testid=rozpocet-form]");
+    await f.locator("input[name=plan_naklad_opravy]").fill("50 000");
+    await f.locator("input[name=plan_prijem_fond_oprav]").fill("60 000");
+    await f.locator("button.btn-primary").click();
+    await f.locator("[role=status]").waitFor({ timeout: 30000 });
+    await page.reload({ waitUntil: "networkidle" });
+    const costs = flat(await page.locator("[data-testid=rozpocet-naklad]").innerText());
+    expect(/Opravy a údržba 50 000,00 Kč 12 400,00 Kč 25 %/.test(costs), `plán vs. skutečnost oprav: ${costs}`);
+    expect(/Úklid a zahrada — 1 500,00 Kč/.test(costs), `úklid bez plánu: ${costs}`);
+    const units = flat(await page.locator("[data-testid=rozpocet-jednotky]").innerText());
+    // 50 000 Kč × 685/10000 = 3 425 Kč ročně, 285,42 Kč měsíčně; skutečnost 13 900 × 0,0685 = 952,15 Kč
+    expect(/12 Jana Zkušební 685\/10000 3 425,00 Kč 285,42 Kč 952,15 Kč/.test(units), `rozpočítání na jednotku: ${units}`);
+    const csv = await page.request.get(base + `/dum/rozpocet/export?rok=${today.slice(0, 4)}`);
+    const text = await csv.text();
+    expect(csv.ok() && /attachment/.test(csv.headers()["content-disposition"] ?? "") && text.includes("Opravy a údržba;50000,00;12400,00;25 %")
+      && text.includes("12;Jana Zkušební;685/10000;3425,00;285,42;952,15"), `CSV rozpočtu: HTTP ${csv.status()} ${text.slice(0, 400)}`);
+    await checkPage(page, "/dum", errors);
+    const o = flat(await page.locator("[data-testid=prehled-naklady]").innerText());
+    expect(/Vyčerpáno 28 %/.test(o), `přehled hospodaření: ${o}`);
+  }, page);
+
+  await step("SVJ: pozvánka do výboru – odeslání, čeká na přijetí, zrušení; neplatný odkaz", async () => {
+    const who = `delivered+e2e-${st.run}-vybor@resend.dev`;
+    await checkPage(page, "/dum/nastaveni", errors);
+    expect((await page.locator("[data-testid=vybor-clenove]").innerText()).includes("(vy)"), "v seznamu výboru chybím já");
+    const f = page.locator("[data-testid=vybor-pozvat]");
+    await f.locator("input[name=email]").fill(who);
+    await f.locator("select[name=role]").selectOption("vybor");
+    await f.locator("button.btn-primary").click();
+    const ok = f.locator("[role=status]");
+    await ok.waitFor({ timeout: 30000 });
+    expect((await ok.innerText()).includes("Pozvánka odeslána"), `pozvánka: ${await ok.innerText()}`);
+    await page.reload({ waitUntil: "networkidle" });
+    const inv = page.locator("[data-testid=vybor-pozvanky] li").filter({ hasText: who });
+    expect(/čeká na přijetí/.test(await inv.innerText()), `pozvánka v seznamu: ${await inv.innerText()}`);
+    await inv.locator("button", { hasText: "Zrušit pozvánku" }).click();
+    await page.waitForFunction((e) => !document.querySelector("[data-testid=vybor-pozvanky]")?.textContent?.includes(e), who, { timeout: 30000 });
+    await page.goto(base + "/pozvanka-svj?t=" + "ab".repeat(32), { waitUntil: "networkidle" });
+    expect((await page.locator("[data-testid=pozvanka-svj]").innerText()).includes("Pozvánka neplatí"), "neplatný odkaz pozvánky");
+  }, page);
+
   await step("SVJ: přehled s daty", async () => {
     await checkPage(page, "/dum", errors);
     const t = flat(await page.locator("main").innerText());
     expect(/Jednotky 1 /.test(t) || /Jednotky\s*1/.test(t), `přehled: ${t.slice(0, 300)}`);
   }, page);
-  for (const p of ["/dum/zavady?vse=1", "/dum/opravy", "/dum/revize", "/dum/jednotky"]) {
+  for (const p of ["/dum/zavady?vse=1", "/dum/opravy", "/dum/revize", "/dum/naklady", "/dum/rozpocet", "/dum/jednotky"]) {
     await step(`SVJ: stránka s daty ${p}`, () => checkPage(page, p, errors), page);
   }
 

@@ -8,7 +8,7 @@ import { addFile } from "./actions";
 const EXT: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 /** Nahrání přílohy (PDF nebo fotka, do 10 MB) k opravě nebo revizi. */
-export function FileUpload({ svj, repair, revision, label = "Přidat přílohu" }: { svj: string; repair?: string; revision?: string; label?: string }) {
+export function FileUpload({ svj, repair, revision, entry, label = "Přidat přílohu" }: { svj: string; repair?: string; revision?: string; entry?: string; label?: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -25,7 +25,7 @@ export function FileUpload({ svj, repair, revision, label = "Přidat přílohu" 
     const path = `${svj}/${rnd}.${ext}`;
     const { error: e } = await createClient().storage.from("svj-files").upload(path, file, { contentType: file.type, upsert: false });
     if (e) { setBusy(false); setError("Soubor se nepodařilo nahrát."); return; }
-    const r = await addFile({ path, name: file.name, size: file.size, repair, revision });
+    const r = await addFile({ path, name: file.name, size: file.size, repair, revision, entry });
     setBusy(false);
     if (r.error) setError(r.error); else router.refresh();
     if (input.current) input.current.value = "";
@@ -34,7 +34,7 @@ export function FileUpload({ svj, repair, revision, label = "Přidat přílohu" 
     <div>
       <button type="button" className="btn-ghost h-10 text-[14px]" disabled={busy} onClick={() => input.current?.click()}>{busy ? "Nahrávám…" : label}</button>
       <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-label={label}
-        data-testid={repair ? "oprava-priloha" : "revize-priloha"} onChange={(e) => upload(e.target.files)} />
+        data-testid={repair ? "oprava-priloha" : entry ? "naklad-priloha" : "revize-priloha"} onChange={(e) => upload(e.target.files)} />
       {error && <p className="mt-1 text-[13px] font-medium text-warn" role="alert">{error}</p>}
     </div>
   );

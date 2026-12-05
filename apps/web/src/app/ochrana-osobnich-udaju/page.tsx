@@ -121,6 +121,12 @@ export default function PrivacyPage() {
             použije k vyřízení závady a může vám e-mailem oznámit, jak je vyřízená. Pro ochranu proti zneužití ukládáme otisk
             (hash) IP adresy, ne adresu samotnou. Údaje zůstávají u závady, dokud ji SVJ nesmaže nebo nezruší účet.
           </p>
+          <p>
+            Když vás člen výboru pozve do aplikace, uložíme váš e-mail, roli a čas pozvánky a pošleme vám e-mail s odkazem; pozvánka
+            platí 7 dní. Členové výboru a správce stejného SVJ vidí e-maily a role ostatních členů. Náklady, příjmy, rozpočet a doklady
+            (faktury, výpisy) zapisuje výbor jako údaje společenství; mohou obsahovat jména dodavatelů a čísla dokladů a vidí je jen
+            členové výboru a správce tohoto SVJ.
+          </p>
         </Part>
 
         <Part id="svj" title="Zájemci o iRemeslo SVJ">

@@ -13,6 +13,8 @@ const NAV: { href: string; label: string; icon: IconName; exact?: boolean }[] = 
   { href: "/dum/zavady", label: "Závady", icon: "send" },
   { href: "/dum/opravy", label: "Opravy", icon: "briefcase" },
   { href: "/dum/revize", label: "Revize", icon: "calendar" },
+  { href: "/dum/naklady", label: "Náklady a příjmy", icon: "cash" },
+  { href: "/dum/rozpocet", label: "Rozpočet", icon: "chart" },
   { href: "/dum/jednotky", label: "Jednotky a vlastníci", icon: "users" },
   { href: "/dum/nastaveni", label: "Dům a nastavení", icon: "cog" },
 ];

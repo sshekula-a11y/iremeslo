@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/data";
 import { SVJ_COOKIE, requireSvj } from "@/lib/svj";
 import { parseInput, fromHundredths } from "@/lib/money";
-import { DEFECT_PRIORITY, DEFECT_STATUS, PERSON_ROLE, REPAIR_STATUS, REVISION_KIND, UNIT_KIND } from "@/lib/svj-labels";
+import { COST_CATEGORY, DEFECT_PRIORITY, DEFECT_STATUS, INCOME_CATEGORY, PERSON_ROLE, REPAIR_STATUS, REVISION_KIND, UNIT_KIND } from "@/lib/svj-labels";
 
 export type SvjState = { ok?: boolean; error?: string; message?: string };
 
@@ -318,26 +318,144 @@ export async function deleteRevision(form: FormData) {
 }
 
 // ── Přílohy ────────────────────────────────────────────────────────────────
-export async function addFile(input: { path: string; name: string; size: number; repair?: string; revision?: string }): Promise<SvjState> {
+export async function addFile(input: { path: string; name: string; size: number; repair?: string; revision?: string; entry?: string }): Promise<SvjState> {
   const { svj, supabase } = await ctx();
   if (!input.path.startsWith(svj.id + "/")) return { error: "Neplatná příloha." };
   const { error } = await supabase.from("svj_files").insert({
     svj_id: svj.id, path: input.path, name: input.name.slice(0, 200) || "příloha", size: Math.max(1, Math.round(input.size)),
-    repair_id: input.repair ?? null, revision_id: input.revision ?? null,
+    repair_id: input.repair ?? null, revision_id: input.revision ?? null, entry_id: input.entry ?? null,
   });
   if (error) {
     await supabase.storage.from("svj-files").remove([input.path]);
     return { error: dbError(error) };
   }
-  revalidatePath(input.repair ? `/dum/opravy/${input.repair}` : "/dum/revize");
+  revalidatePath(input.repair ? `/dum/opravy/${input.repair}` : input.entry ? "/dum/naklady" : "/dum/revize");
   return { ok: true };
 }
 
 export async function deleteFile(form: FormData) {
   const { svj, supabase } = await ctx();
-  const { data } = await supabase.from("svj_files").delete().eq("id", t(form, "id", 40)).eq("svj_id", svj.id).select("path, repair_id").single();
+  const { data } = await supabase.from("svj_files").delete().eq("id", t(form, "id", 40)).eq("svj_id", svj.id).select("path, repair_id, entry_id").single();
   if (data) {
     await supabase.storage.from("svj-files").remove([data.path]);
-    revalidatePath(data.repair_id ? `/dum/opravy/${data.repair_id}` : "/dum/revize");
+    revalidatePath(data.repair_id ? `/dum/opravy/${data.repair_id}` : data.entry_id ? "/dum/naklady" : "/dum/revize");
   }
+}
+
+// ── Výbor: pozvánky a členové ──────────────────────────────────────────────
+export async function inviteMember(_prev: SvjState, form: FormData): Promise<SvjState> {
+  const { svj, supabase } = await ctx();
+  const email = t(form, "email", 254).toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Zkontrolujte e-mail." };
+  const { data, error } = await supabase.rpc("svj_invite", { p_svj: svj.id, p_email: email, p_role: t(form, "role", 10) === "spravce" ? "spravce" : "vybor" });
+  if (error) return { error: dbError(error, "Pozvánku se nepodařilo odeslat.") };
+  revalidatePath("/dum/nastaveni");
+  const sent = (data as { email_sent?: boolean } | null)?.email_sent !== false;
+  return { ok: true, message: sent ? `Pozvánka odeslána na ${email}.` : "Pozvánka je uložená, ale e-mail se nepodařilo odeslat – zkuste to později znovu." };
+}
+
+export async function cancelInvitation(form: FormData) {
+  const { svj, supabase } = await ctx();
+  await supabase.rpc("svj_cancel_invitation", { p_svj: svj.id, p_id: t(form, "id", 40) });
+  revalidatePath("/dum/nastaveni");
+}
+
+export async function setMemberRole(_prev: SvjState, form: FormData): Promise<SvjState> {
+  const { svj, supabase } = await ctx();
+  const { error } = await supabase.rpc("svj_set_member_role", { p_svj: svj.id, p_user: t(form, "user", 40), p_role: t(form, "role", 10) === "spravce" ? "spravce" : "vybor" });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/dum/nastaveni");
+  return { ok: true, message: "Uloženo." };
+}
+
+export async function removeMember(_prev: SvjState, form: FormData): Promise<SvjState> {
+  const { svj, supabase } = await ctx();
+  const user = await requireUser();
+  const target = t(form, "user", 40);
+  const { error } = await supabase.rpc("svj_remove_member", { p_svj: svj.id, p_user: target });
+  if (error) return { error: dbError(error) };
+  if (target === user.id) {
+    (await cookies()).delete(SVJ_COOKIE);
+    redirect("/dum");
+  }
+  revalidatePath("/dum/nastaveni");
+  return { ok: true, message: "Odebráno." };
+}
+
+// ── Náklady a příjmy ───────────────────────────────────────────────────────
+export async function saveEntry(_prev: SvjState, form: FormData): Promise<SvjState> {
+  const { svj, supabase } = await ctx();
+  const kind = t(form, "kind", 10) === "prijem" ? "prijem" : "naklad";
+  const category = t(form, "category", 30);
+  if (!(kind === "prijem" ? has(INCOME_CATEGORY, category) : has(COST_CATEGORY, category))) return { error: "Vyberte kategorii." };
+  const entryDate = date(form, "entry_date");
+  if (!entryDate) return { error: "Zadejte datum." };
+  const amount = parseInput(t(form, "amount", 20));
+  if (!(amount > 0)) return { error: "Zadejte částku větší než 0 Kč." };
+  const building = t(form, "building", 40);
+  const row = {
+    kind, category, entry_date: entryDate, amount: fromHundredths(amount), building_id: building || null,
+    counterparty: opt(form, "counterparty"), description: opt(form, "description", 500), document_number: opt(form, "document_number", 40),
+  };
+  const id = t(form, "id", 40);
+  const { error } = id
+    ? await supabase.from("svj_entries").update(row).eq("id", id).eq("svj_id", svj.id)
+    : await supabase.from("svj_entries").insert({ svj_id: svj.id, ...row });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/dum/naklady");
+  revalidatePath("/dum/rozpocet");
+  return { ok: true, message: id ? "Uloženo." : kind === "prijem" ? "Příjem zapsán." : "Náklad zapsán." };
+}
+
+export async function deleteEntry(form: FormData) {
+  const { svj, supabase } = await ctx();
+  const id = t(form, "id", 40);
+  const { data: files } = await supabase.from("svj_files").select("path").eq("entry_id", id).eq("svj_id", svj.id);
+  const { error } = await supabase.from("svj_entries").delete().eq("id", id).eq("svj_id", svj.id).is("repair_id", null);
+  if (!error && files?.length) await supabase.storage.from("svj-files").remove(files.map((f) => f.path));
+  revalidatePath("/dum/naklady");
+  revalidatePath("/dum/rozpocet");
+}
+
+// ── Rozpočet ───────────────────────────────────────────────────────────────
+const budgetYear = (f: FormData) => {
+  const y = Number(t(f, "year", 4));
+  return Number.isInteger(y) && y >= 2000 && y <= 2100 ? y : null;
+};
+
+export async function saveBudget(_prev: SvjState, form: FormData): Promise<SvjState> {
+  const { svj, supabase } = await ctx();
+  const year = budgetYear(form);
+  if (!year) return { error: "Neplatný rok." };
+  const upsert: { svj_id: string; year: number; kind: string; category: string; planned: string }[] = [];
+  const remove: { kind: string; category: string }[] = [];
+  for (const [kind, cats] of [["naklad", COST_CATEGORY], ["prijem", INCOME_CATEGORY]] as const) {
+    for (const category of Object.keys(cats)) {
+      const raw = t(form, `plan_${kind}_${category}`, 20);
+      const v = parseInput(raw);
+      if (raw && v < 0) return { error: "Částky v rozpočtu nesmí být záporné." };
+      if (raw && v > 0) upsert.push({ svj_id: svj.id, year, kind, category, planned: fromHundredths(v) });
+      else remove.push({ kind, category });
+    }
+  }
+  if (upsert.length) {
+    const { error } = await supabase.from("svj_budget").upsert(upsert, { onConflict: "svj_id,year,kind,category" });
+    if (error) return { error: dbError(error) };
+  }
+  for (const r of remove) await supabase.from("svj_budget").delete().eq("svj_id", svj.id).eq("year", year).eq("kind", r.kind).eq("category", r.category);
+  revalidatePath("/dum/rozpocet");
+  revalidatePath("/dum");
+  return { ok: true, message: `Rozpočet na rok ${year} uložen.` };
+}
+
+export async function copyBudget(_prev: SvjState, form: FormData): Promise<SvjState> {
+  const { svj, supabase } = await ctx();
+  const year = budgetYear(form);
+  if (!year) return { error: "Neplatný rok." };
+  const { data: prev } = await supabase.from("svj_budget").select("kind, category, planned").eq("svj_id", svj.id).eq("year", year - 1);
+  if (!prev?.length) return { error: `Rozpočet na rok ${year - 1} není vyplněný.` };
+  const { error } = await supabase.from("svj_budget").upsert(prev.map((p) => ({ svj_id: svj.id, year, ...p })), { onConflict: "svj_id,year,kind,category", ignoreDuplicates: true });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/dum/rozpocet");
+  return { ok: true, message: `Převzato z roku ${year - 1} – upravte částky a uložte.` };
 }

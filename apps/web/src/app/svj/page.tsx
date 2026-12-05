@@ -10,7 +10,7 @@ import { WaitlistForm } from "./WaitlistForm";
 
 export const metadata: Metadata = {
   title: "iRemeslo SVJ – správa bytového domu, závad, oprav a revizí (betaverze zdarma)",
-  description: "Aplikace pro výbory SVJ a správce bytových domů: jednotky a vlastníci, hlášení závad s fotkou přes QR kód, opravy, poptávky dodavatelům a hlídání revizí. V betaverzi zdarma.",
+  description: "Aplikace pro výbory SVJ a správce bytových domů: jednotky a vlastníci, hlášení závad s fotkou přes QR kód, opravy, poptávky dodavatelům a hlídání revizí, náklady a rozpočet domu. V betaverzi zdarma.",
   alternates: { canonical: "/svj" },
 };
 
@@ -32,11 +32,9 @@ const NOW = [
   { title: "Opravy od závady po fakturu", text: "Dodavatel, cena, termín, předání, faktura a zaplacení. Hotová oprava uzavře i závadu." },
   { title: "Poptávání dodavatelů", text: "Z opravy jedním formulářem poptáte ověřené firmy z iRemeslo. Nabídky vidíte u opravy a dodavatele vyberete kliknutím." },
   { title: "Revize s upozorněním", text: "Elektro, hromosvod, plyn, výtah, komíny… E-mail 30 a 7 dní před termínem, revizní zprávy u každé revize." },
-];
-
-const PLANNED = [
-  { title: "Rozpočet a náklady", text: "Kolik dům stál, za co a z jakého fondu – přehledně pro výbor i vlastníky." },
-  { title: "Více členů výboru", text: "Pozvánky pro další členy výboru a správce do jednoho společenství." },
+  { title: "Náklady a příjmy", text: "Faktury, energie, úklid i příspěvky do fondu oprav s doklady. Zaplacené opravy se zapíší samy." },
+  { title: "Rozpočet domu", text: "Plán na rok podle kategorií, čerpání v procentech, rozpočítání na jednotky podle podílu a export pro shromáždění." },
+  { title: "Celý výbor v aplikaci", text: "Pozvěte členy výboru a správce e-mailem. Každý má vlastní přihlášení, správce řídí role." },
 ];
 
 const TODAY = [
@@ -46,7 +44,7 @@ const TODAY = [
 ];
 
 const FAQ: Faq[] = [
-  { q: "Můžeme iRemeslo SVJ používat už teď?", a: "Ano. Aplikace je v betaverzi: dům a jednotky, vlastníci, hlášení závad, opravy, poptávky a revize fungují. Rozpočet a náklady domu přidáme v další fázi." },
+  { q: "Můžeme iRemeslo SVJ používat už teď?", a: "Ano. Aplikace je v betaverzi: dům a jednotky, vlastníci, hlášení závad, opravy, poptávky, revize, náklady a rozpočet fungují a do aplikace můžete pozvat celý výbor." },
   { q: "Kolik to stojí?", a: "V betaverzi nic. Cenu oznámíme e-mailem s předstihem, než začne platit – nic se neobjedná ani nezaplatí samo. Poptávky na opravy zůstanou zdarma vždy." },
   { q: "Můžeme už teď poptat opravu?", a: "Ano. Poptávku zadáte bez registrace a řemeslníci vám pošlou nabídky, které porovnáte vedle sebe.", link: { href: "/poptavky/nova", label: "Zadat poptávku" } },
   { q: "Kdo vidí údaje o vlastnících a závadách?", a: "Jen členové výboru a správce, kteří SVJ v aplikaci spravují. Fotky závad jsou v soukromém úložišti. Vlastník, který hlásí závadu odkazem, nevidí nic dalšího." , link: { href: "/ochrana-osobnich-udaju#svj-aplikace", label: "Ochrana osobních údajů" } },
@@ -59,7 +57,7 @@ export default function SvjPage() {
       <JsonLd trail={[["Pro SVJ", "/svj"]]} nodes={[faqNode(FAQ)]} />
       <SiteHeader current="svj" />
       <PageHero eyebrow="iRemeslo SVJ" badge="Betaverze zdarma" title="Správa bytového domu" accent="přehledně na jednom místě."
-        lead="Pro výbory SVJ a správce bytových domů. Jednotky a vlastníci, závady s fotkou přes QR kód, opravy, poptávky dodavatelům a revize s upozorněním.">
+        lead="Pro výbory SVJ a správce bytových domů. Jednotky a vlastníci, závady s fotkou přes QR kód, opravy, poptávky dodavatelům, revize s upozorněním, náklady a rozpočet.">
         <Link href={START} className="btn-primary">Založit SVJ zdarma</Link>
         <Link href="/poptavky/nova" className="btn border border-white/20 text-white hover:bg-white/10">Poptat opravu už dnes</Link>
       </PageHero>
@@ -72,10 +70,6 @@ export default function SvjPage() {
         <Section id="umi" title="Co iRemeslo SVJ umí" lead="Všechno v betaverzi zdarma. Cenu oznámíme dopředu, než začne platit.">
           <FeatureGrid items={NOW} />
           <Link href={START} className="btn-primary mt-5">Založit SVJ zdarma</Link>
-        </Section>
-
-        <Section id="planujeme" title="Připravujeme" lead="V další fázi – podobu doladíme podle vás.">
-          <FeatureGrid items={PLANNED} planned />
         </Section>
 
         <Section id="dnes" title="Co můžete využít už dnes" lead="Veřejné poptávky iRemeslo fungují pro SVJ i správce hned.">

@@ -61,3 +61,20 @@ export function revisionLabel(days: number): string {
 export function plural(n: number, one: string, few: string, many: string): string {
   return n === 1 ? one : n >= 2 && n <= 4 ? few : many;
 }
+
+// ── Náklady, příjmy a rozpočet (fáze 2) ─────────────────────────────────────
+export type EntryKind = "naklad" | "prijem";
+export const COST_CATEGORY = {
+  opravy: "Opravy a údržba", revize: "Revize a kontroly", energie: "Energie společných prostor", sluzby: "Služby (voda, teplo, výtah, odpad)",
+  uklid: "Úklid a zahrada", pojisteni: "Pojištění domu", sprava: "Správa a účetnictví", banka: "Bankovní poplatky", jine: "Ostatní náklady",
+} as const;
+export const INCOME_CATEGORY = {
+  fond_oprav: "Příspěvky do fondu oprav", sprava: "Příspěvky na správu domu", najem: "Pronájem společných prostor",
+  pojistne_plneni: "Pojistné plnění", uroky: "Úroky", jine: "Ostatní příjmy",
+} as const;
+export const ENTRY_KIND: Record<EntryKind, string> = { naklad: "Náklad", prijem: "Příjem" };
+export function categoryLabel(kind: string, category: string): string {
+  const map: Record<string, string> = kind === "prijem" ? INCOME_CATEGORY : COST_CATEGORY;
+  return map[category] ?? category;
+}
+export const MEMBER_ROLE = { spravce: "Správce", vybor: "Člen výboru" } as const;

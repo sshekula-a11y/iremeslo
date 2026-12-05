@@ -9,7 +9,8 @@ import { CopyLink } from "../CopyLink";
 
 export const metadata: Metadata = { title: "Přehled" };
 
-type Overview = { units: number; people: number; defects_open: number; defects_new: number; repairs_active: number; repairs_unpaid: string; revisions_overdue: number; revisions_soon: number };
+type Overview = { units: number; people: number; defects_open: number; defects_new: number; repairs_active: number; repairs_unpaid: string; revisions_overdue: number; revisions_soon: number;
+  year: number; costs_year: string; income_year: string; plan_costs_year: string };
 
 export default async function DumHome({ searchParams }: { searchParams: Promise<{ vitejte?: string }> }) {
   const svj = await requireSvj();
@@ -22,6 +23,8 @@ export default async function DumHome({ searchParams }: { searchParams: Promise<
     { href: "/dum/revize", label: "Revize do 60 dní", value: o.revisions_soon, note: o.revisions_overdue ? `${o.revisions_overdue} po termínu!` : "nic po termínu", hot: o.revisions_overdue > 0 },
     { href: "/dum/jednotky", label: "Jednotky", value: o.units, note: `${o.people} vlastníků a nájemníků`, hot: false },
   ];
+  const costs = toHundredths(o.costs_year), income = toHundredths(o.income_year), plan = toHundredths(o.plan_costs_year);
+  const used = plan > 0 ? Math.round((costs / plan) * 100) : null;
   return (
     <div className="space-y-6">
       <div>
@@ -47,6 +50,23 @@ export default async function DumHome({ searchParams }: { searchParams: Promise<
           </Link>
         ))}
       </div>
+      <Link href="/dum/rozpocet" className="card block p-5 hover:border-ink/30" data-testid="prehled-naklady">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-[18px] font-extrabold">Hospodaření {o.year}</h2>
+          <span className="text-[13px] font-semibold text-accent-ink">Rozpočet →</span>
+        </div>
+        <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div><dt className="text-[13px] text-muted">Náklady</dt><dd className="num font-display text-[20px] font-extrabold">{formatCzk(costs)}</dd></div>
+          <div><dt className="text-[13px] text-muted">Příjmy</dt><dd className="num font-display text-[20px] font-extrabold">{formatCzk(income)}</dd></div>
+          <div><dt className="text-[13px] text-muted">Plán nákladů</dt><dd className="num font-display text-[20px] font-extrabold">{plan ? formatCzk(plan) : "—"}</dd></div>
+        </dl>
+        {used !== null ? (
+          <>
+            <span className="mt-3 block h-2 overflow-hidden rounded-full bg-line" aria-hidden><span className={`block h-full rounded-full ${used > 100 ? "bg-warn" : "bg-accent"}`} style={{ width: `${Math.min(used, 100)}%` }} /></span>
+            <p className={`mt-1 text-[13px] ${used > 100 ? "font-semibold text-warn" : "text-muted"}`}>Vyčerpáno {used} % ročního plánu nákladů.</p>
+          </>
+        ) : <p className="mt-2 text-[13px] text-muted">Rozpočet na letošní rok zatím není – nastavte ho a uvidíte čerpání.</p>}
+      </Link>
       <section className="card p-5">
         <h2 className="font-display text-[18px] font-extrabold">Hlášení závad bez registrace</h2>
         <p className="mt-1 text-[14px] text-muted">Odkaz pošlete vlastníkům e-mailem nebo vytiskněte plakát s QR kódem do vchodu. Každé hlášení vám přijde e-mailem.</p>

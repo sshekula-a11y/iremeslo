@@ -1941,6 +1941,77 @@ select t_eq((svj_overview(:'svj_a') ->> 'revisions_soon')::int, 1, 'SVJ: přehle
 select t_eq(public.svj_file_ok(:'svj_a' || '/0123456789abcdef.pdf')::int, 1, 'SVJ: příloha do vlastní složky');
 select t_eq(public.svj_file_ok(:'svj_b' || '/0123456789abcdef.pdf')::int, 0, 'SVJ: příloha do cizí složky nejde');
 reset role;
+-- ---------- SVJ fáze 2 (070): výbor, náklady, rozpočet ----------
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000005c1', 'cizi-c@test.cz');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000005a1');
+select from svj_invite(:'svj_a', 'Vybor-B@test.cz', 'vybor');
+select t_eq(jsonb_array_length(svj_team(:'svj_a') -> 'invitations'), 1, 'SVJ2: pozvánka čeká');
+select t_eq((svj_team(:'svj_a') ->> 'can_manage')::boolean::int, 1, 'SVJ2: správce spravuje členy');
+select t_fails(format($q$select svj_invite(%L, 'vybor-a@test.cz', 'vybor')$q$, :'svj_a'), 'SVJ2: člena znovu pozvat nejde');
+select t_login('00000000-0000-0000-0000-0000000005b1');
+select t_fails(format($q$select svj_invite(%L, 'x@test.cz', 'vybor')$q$, :'svj_a'), 'SVJ2: cizí do SVJ nezve');
+select t_fails(format($q$select svj_team(%L)$q$, :'svj_a'), 'SVJ2: cizí nevidí členy');
+select t_eq((svj_team(:'svj_b') ->> 'can_manage')::boolean::int, 1, 'SVJ2: SVJ bez správce spravuje člen výboru');
+reset role;
+select t_eq((select count(*) from app.email_log where kind = 'svj_invitation' and to_email = 'vybor-b@test.cz'), 1, 'SVJ2: pozvánka odešla e-mailem');
+select t_eq((select count(*) from svj_invitations where email = 'vybor-b@test.cz' and token_hash ~ '^[0-9a-f]{64}$'), 1, 'SVJ2: uložen jen otisk odkazu');
+-- známý odkaz pro test (v provozu je jen v e-mailu)
+update svj_invitations set token_hash = encode(extensions.digest(repeat('ab', 32), 'sha256'), 'hex') where email = 'vybor-b@test.cz';
+set role anon;
+select t_text(svj_invitation_info(repeat('ab', 32)) ->> 'svj', 'SVJ Testovací 1', 'SVJ2: stránka pozvánky zná SVJ');
+select t_text(svj_invitation_info(repeat('cd', 32)) ->> 'reason', 'invalid', 'SVJ2: neplatný odkaz');
+select t_fails($q$select svj_accept_invitation(repeat('ab', 32))$q$, 'SVJ2: nepřihlášený pozvánku nepřijme');
+reset role;
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000005c1');
+select t_fails($q$select svj_accept_invitation(repeat('ab', 32))$q$, 'SVJ2: pozvánku přijme jen pozvaný e-mail');
+select t_login('00000000-0000-0000-0000-0000000005b1');
+select t_text(svj_accept_invitation(repeat('ab', 32))::text, :'svj_a', 'SVJ2: přijetí pozvánky');
+select t_fails($q$select svj_accept_invitation(repeat('ab', 32))$q$, 'SVJ2: pozvánka platí jednou');
+select t_eq((select count(*) from svj_members where svj_id = :'svj_a'), 2, 'SVJ2: B je ve výboru A');
+select t_fails(format($q$select svj_remove_member(%L, '00000000-0000-0000-0000-0000000005a1')$q$, :'svj_a'), 'SVJ2: člen výboru neodebere správce');
+select t_fails(format($q$select svj_set_member_role(%L, '00000000-0000-0000-0000-0000000005b1', 'spravce')$q$, :'svj_a'), 'SVJ2: člen výboru si roli nezvýší');
+select t_login('00000000-0000-0000-0000-0000000005a1');
+select t_fails(format($q$select svj_remove_member(%L, '00000000-0000-0000-0000-0000000005a1')$q$, :'svj_a'), 'SVJ2: poslední správce neodejde');
+select from svj_set_member_role(:'svj_a', '00000000-0000-0000-0000-0000000005b1', 'spravce');
+select t_login('00000000-0000-0000-0000-0000000005b1');
+select from svj_remove_member(:'svj_a', '00000000-0000-0000-0000-0000000005b1');
+select t_login('00000000-0000-0000-0000-0000000005a1');
+select t_eq((select count(*) from svj_members where svj_id = :'svj_a'), 1, 'SVJ2: odchod ze společenství');
+select t_fails(format($q$select svj_remove_member(%L, '00000000-0000-0000-0000-0000000005a1')$q$, :'svj_a'), 'SVJ2: poslední člen neodejde');
+
+-- náklady, příjmy a rozpočet
+insert into svj_entries (svj_id, kind, category, entry_date, amount, counterparty) values (:'svj_a', 'naklad', 'uklid', current_date, 1500, 'Úklidová firma');
+insert into svj_entries (svj_id, kind, category, entry_date, amount) values (:'svj_a', 'prijem', 'fond_oprav', current_date, 12000);
+select t_fails(format($q$insert into svj_entries (svj_id, kind, category, entry_date, amount) values (%L, 'naklad', 'fond_oprav', current_date, 1)$q$, :'svj_a'), 'SVJ2: kategorie musí sedět k nákladu/příjmu');
+select t_fails(format($q$insert into svj_entries (svj_id, kind, category, entry_date, amount, repair_id) values (%L, 'naklad', 'opravy', current_date, 1, %L)$q$, :'svj_a', :'rep_a'), 'SVJ2: náklad z opravy nejde zapsat ručně');
+update svj_repairs set status = 'zaplaceno', paid_on = current_date, price_final = 25000, invoice_number = 'FV-1' where id = :'rep_a';
+select t_text((select category || '|' || amount::int || '|' || document_number from svj_entries where repair_id = :'rep_a'), 'opravy|25000|FV-1', 'SVJ2: zaplacená oprava je v nákladech');
+select t_eq(t_affected(format($q$update svj_entries set amount = 1 where repair_id = %L$q$, :'rep_a')), 0, 'SVJ2: náklad z opravy nejde měnit přímo');
+select t_eq(t_affected(format($q$delete from svj_entries where repair_id = %L$q$, :'rep_a')), 0, 'SVJ2: náklad z opravy nejde smazat přímo');
+update svj_repairs set price_final = 26000 where id = :'rep_a';
+select t_eq((select amount::int from svj_entries where repair_id = :'rep_a'), 26000, 'SVJ2: změna ceny opravy se propíše');
+update svj_repairs set status = 'predano', paid_on = null where id = :'rep_a';
+select t_eq((select count(*) from svj_entries where repair_id = :'rep_a'), 0, 'SVJ2: nezaplacená oprava v nákladech není');
+update svj_repairs set status = 'zaplaceno', paid_on = current_date where id = :'rep_a';
+insert into svj_budget (svj_id, year, kind, category, planned) values (:'svj_a', extract(year from current_date), 'naklad', 'opravy', 50000);
+select t_fails(format($q$insert into svj_budget (svj_id, year, kind, category, planned) values (%L, 2026, 'prijem', 'opravy', 1)$q$, :'svj_a'), 'SVJ2: rozpočet hlídá kategorie');
+select t_text((select l ->> 'planned' || '|' || (l ->> 'actual') from jsonb_array_elements(svj_budget_summary(:'svj_a', extract(year from current_date)::int) -> 'lines') l
+               where l ->> 'category' = 'opravy'), '50000.00|26000.00', 'SVJ2: rozpočet – plán a skutečnost');
+select t_text((select (o ->> 'costs_year')::numeric::int || '|' || (o ->> 'income_year')::numeric::int || '|' || (o ->> 'plan_costs_year')::numeric::int
+               from svj_overview(:'svj_a') o), '27500|12000|50000', 'SVJ2: přehled – náklady, příjmy a plán roku');
+select id as ent_a from svj_entries where svj_id = :'svj_a' and category = 'uklid' \gset
+insert into svj_files (svj_id, entry_id, path, name, size) values (:'svj_a', :'ent_a', :'svj_a' || '/00000000000000aa.pdf', 'faktura.pdf', 100);
+select t_fails(format($q$insert into svj_files (svj_id, entry_id, repair_id, path, name, size) values (%L, %L, %L, %L, 'x.pdf', 1)$q$, :'svj_a', :'ent_a', :'rep_a', :'svj_a' || '/00000000000000bb.pdf'), 'SVJ2: příloha patří jedné věci');
+select t_login('00000000-0000-0000-0000-0000000005b1');
+select t_eq((select count(*) from svj_entries where svj_id = :'svj_a'), 0, 'SVJ2: bývalý člen náklady A nevidí');
+select t_eq((select count(*) from svj_budget where svj_id = :'svj_a'), 0, 'SVJ2: cizí rozpočet nevidí');
+select t_fails(format($q$insert into svj_entries (svj_id, kind, category, entry_date, amount) values (%L, 'naklad', 'jine', current_date, 1)$q$, :'svj_a'), 'SVJ2: do cizích nákladů nezapíše');
+select t_fails(format($q$select svj_budget_summary(%L, 2026)$q$, :'svj_a'), 'SVJ2: cizí rozpočet ani souhrnem');
+select t_login('00000000-0000-0000-0000-0000000005a1');
+select t_fails($q$select count(*) from svj_invitations$q$, 'SVJ2: pozvánky nejsou čitelné přímo');
+reset role;
 delete from app.inquiry_offers where id = :'off_svj';
 delete from app.inquiries where id = :'inq_svj';
 

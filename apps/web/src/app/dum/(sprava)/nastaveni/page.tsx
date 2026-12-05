@@ -3,6 +3,7 @@ import { requireSvj, svjBuildings } from "@/lib/svj";
 import { SITE_URL } from "@/lib/site";
 import { newReportLink, saveBuilding, saveSvj, toggleReport } from "../../actions";
 import { DangerButton, Field, SvjForm } from "../../SvjForm";
+import { Team } from "./Team";
 
 export const metadata: Metadata = { title: "Dům a nastavení" };
 
@@ -54,7 +55,8 @@ export default async function SettingsPage() {
           </div>
         </SvjForm>
       </section>
-      <p className="text-[13px] text-muted">Pozvání dalších členů výboru a rozpočet domu připravujeme v další fázi. Napište nám, co vám chybí: info@iremeslo.cz.</p>
+      <Team svjId={svj.id} />
+      <p className="text-[13px] text-muted">Chybí vám něco? Napište nám: info@iremeslo.cz.</p>
     </div>
   );
 }
