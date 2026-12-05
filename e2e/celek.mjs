@@ -130,7 +130,22 @@ async function inquiryFormChecks(page) {
   await page.goto(base + "/poptavky/nova", { waitUntil: "networkidle" });
   await page.click("text=Pokračovat");
   expect(await page.locator("form [role=alert]").count() > 0, "prázdný 1. krok má ukázat chyby");
+  expect(await page.locator("#budget_max[aria-invalid=true]").count() === 1, "bez orientační ceny se nemá jít dál");
+  // obor: řemesla i průmysly pro firmy
+  const groups = await page.locator("#category optgroup").evaluateAll((g) => g.map((x) => x.label));
+  expect(groups.includes("Řemesla a stavba") && groups.includes("Průmysl a služby pro firmy"), `obor bez průmyslů: ${groups.join(", ")}`);
+  expect(await page.locator("#category option[value='prumysl:it-a-software']").count() === 1, "mezi obory chybí průmysl IT a software");
+  // „do“ pod „od“ → chyba; pevný rozpočet = jedno pole
   await fillInquiryStep1(page, "Kontrola formuláře – test");
+  await page.fill("#budget_max", "30 000");
+  await page.click("text=Pokračovat");
+  expect(/nesmí být nižší/.test(await page.locator("#budget_max-chyba").innerText().catch(() => "")), "rozpočet do < od nehlásí chybu");
+  await page.locator("label:has(input[name=budget_kind][value=fixed])").click();
+  expect(await page.locator("#budget_min").count() === 0, "u pevného rozpočtu má být jen jedna částka");
+  await page.fill("#budget_max", "55 000");
+  await page.locator("label:has(input[name=budget_kind][value=range])").click();
+  await page.fill("#budget_min", "40 000");
+  await page.fill("#budget_max", "60 000");
   await page.click("text=Pokračovat");
   await page.fill("#city", "Brno");
   await page.fill("#zip", "602 00");
@@ -149,6 +164,8 @@ async function fillInquiryStep1(page, title) {
   await page.fill("#title", title);
   await page.fill("#quantity", "65");
   await page.selectOption("#unit", { index: 1 });
+  await page.fill("#budget_min", "40 000");
+  await page.fill("#budget_max", "60 000");
   await page.fill("#description", "Vymalování bytu 2+kk, stěny i stropy dvakrát bílou, byt je prázdný. TEST e2e – nereagujte.");
 }
 
@@ -379,6 +396,8 @@ async function testy() {
     const r = await fetch(`${base}/poptavky/${inq.id}?kontakt=1`, { redirect: "manual" });
     expect([301, 308].includes(r.status) && new URL(r.headers.get("location"), base).pathname === `/poptavky/${slug}`
       && new URL(r.headers.get("location"), base).search === "?kontakt=1", `stará adresa: HTTP ${r.status} → ${r.headers.get("location")}`);
+    const budget = (await z.locator("[data-testid=detail-rozpocet]").innerText()).replace(/\s+/g, " ");
+    expect(/40 000 – 60 000 Kč/.test(budget), `detail poptávky bez orientační ceny: ${budget}`);
     const img = z.locator("img[alt^='Fotka 1 k poptávce']");
     await img.waitFor({ timeout: 15000 });
     await img.scrollIntoViewIfNeeded(); // fotky se načítají až při posunutí k nim (loading=lazy)
@@ -731,6 +750,20 @@ async function obor(page) {
     const prof = await page.locator("#profese").innerText();
     const alerts = await page.locator("#upozorneni").innerText();
     expect(!/Jak často/.test(alerts) && /ihned|jednou denně/i.test(alerts), `upozornění: volba „Jak často“ tam nemá být: ${alerts}`);
+    if (await page.locator("[data-testid=kraje-limit]").count()) {
+      // nejvýš 5 krajů: šestý nejde přidat (nic se neuloží), pak zpět na celou ČR
+      const up = page.locator("#upozorneni");
+      for (const k of ["Praha", "Středočeský", "Jihočeský", "Plzeňský", "Karlovarský"]) await up.locator("button", { hasText: new RegExp(`^${k}$`) }).click();
+      const sixth = up.locator("button", { hasText: /^Ústecký$/ });
+      expect(await sixth.getAttribute("aria-disabled") === "true", "šestý kraj má být po výběru pěti zablokovaný");
+      await sixth.click({ force: true }); // i tak ho nepřidá a vysvětlí proč
+      await page.waitForTimeout(800);
+      const pressed = await up.locator("button[aria-pressed=true]").count();
+      expect(pressed === 5, `vybráno ${pressed} krajů, smí být nejvýš 5`);
+      expect(/nejvýše 5 krajů/.test(await up.innerText()), "chybí hláška o limitu 5 krajů");
+      await up.locator("button", { hasText: /^Celá ČR$/ }).click();
+      await up.locator("text=Uloženo").waitFor({ timeout: 10000 });
+    }
     const profCount = prof.match(/\d+ z 5/)?.[0];
     const ind = page.locator("#prumysly");
     expect(!/Automobilový průmysl/.test(prof), "Automobilový průmysl je pořád mezi profesemi");

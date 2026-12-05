@@ -4,21 +4,26 @@ import { useState, useTransition } from "react";
 import { REGIONS } from "@/lib/inquiries";
 import { saveAlertSettings } from "./alert-actions";
 
+/** Nejvýš kolik krajů jde vybrat (hlídá i databáze, migrace 062). Bez výběru = celá ČR. */
+export const MAX_REGIONS = 5;
+
 export interface AlertState { enabled: boolean; frequency: "instant" | "daily"; regions: string[] }
 
 /**
- * Upozornění na nové poptávky: zapnout/vypnout a z jakých krajů. Chodí všem ihned po zveřejnění
- * poptávky (bez volby frekvence a bez rozdílu tarifu) – ukládá se vždy „instant“.
- * Obory se berou z profesí firmy (sekce nad tím), aby se nic nezadávalo dvakrát.
+ * Upozornění na nové poptávky: zapnout/vypnout a z jakých krajů (nejvýš 5). Každá poptávka chodí
+ * v samostatném e-mailu ihned po zveřejnění (bez volby frekvence a bez rozdílu tarifu) – ukládá se vždy „instant“.
+ * Obory se berou z profesí a průmyslů firmy (sekce nad tím), aby se nic nezadávalo dvakrát.
  */
-export function AlertSettings({ initial, professions, verified, canEdit, received30d }: {
-  initial: AlertState; professions: string[]; verified: boolean; canEdit: boolean; received30d: number;
+export function AlertSettings({ initial, professions, industries = [], verified, canEdit, received30d }: {
+  initial: AlertState; professions: string[]; industries?: string[]; verified: boolean; canEdit: boolean; received30d: number;
 }) {
   const [s, setS] = useState<AlertState>({ ...initial, frequency: "instant" });
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const allCz = s.regions.length === 0;
+  const full = s.regions.length >= MAX_REGIONS;
+  const fields = [...professions, ...industries];
 
   const change = (next: AlertState) => {
     setS(next); setSaved(null); setError(null);
@@ -28,11 +33,13 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
       if (r.ok) setSaved("Uloženo"); else setError(r.error);
     });
   };
-  const toggleRegion = (id: string) =>
+  const toggleRegion = (id: string) => {
+    if (!s.regions.includes(id) && full) { setError(`Vyberte nejvýše ${MAX_REGIONS} krajů – jiný kraj nejdřív odeberte.`); return; }
     change({ ...s, regions: s.regions.includes(id) ? s.regions.filter((r) => r !== id) : [...s.regions, id] });
+  };
 
   const blocker = !verified ? "Upozornění začnou chodit, jakmile se ověří IČO firmy v ARES."
-    : professions.length === 0 ? "Nejdřív vyberte profese firmy výše – podle nich vybíráme poptávky." : null;
+    : fields.length === 0 ? "Nejdřív vyberte výše profese (řemeslníci) nebo průmysl (firmy) – podle nich vybíráme poptávky." : null;
 
   return (
     <section id="upozorneni" className="card scroll-mt-20 space-y-4 p-4 sm:p-5" aria-labelledby="upozorneni-title">
@@ -41,7 +48,7 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
           <h2 id="upozorneni-title" className="font-display text-[17px] font-bold">Upozornění na nové poptávky</h2>
           <p className="text-[14px] text-muted">
             {s.enabled
-              ? <>Pošleme e-mail, když zákazník {allCz ? "kdekoli v ČR" : "ve vybraných krajích"} zadá poptávku, která se hodí k vašim profesím{professions.length ? <> (<strong className="text-ink">{professions.join(", ")}</strong>)</> : ""}.</>
+              ? <>Pošleme e-mail s odkazem na poptávku, když zákazník {allCz ? "kdekoli v ČR" : "ve vybraných krajích"} zadá poptávku, která se hodí k vašim profesím nebo průmyslu{fields.length ? <> (<strong className="text-ink">{fields.join(", ")}</strong>)</> : ""}.</>
               : "Upozornění jsou vypnutá – nové poptávky najdete jen v seznamu poptávek."}
           </p>
         </div>
@@ -57,7 +64,7 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
       {s.enabled && (
         <>
           <p className="text-[14px]" data-testid="upozorneni-kdy">
-            Posíláme ihned, jakmile zákazník poptávku zveřejní – podle vašich profesí a vybraných krajů.
+            Posíláme ihned, jakmile zákazník poptávku zveřejní – každou poptávku zvlášť, s orientační cenou a odkazem, kde na ni můžete hned reagovat.
           </p>
 
           <fieldset>
@@ -67,13 +74,16 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
                 className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${allCz ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>Celá ČR</button>
               {REGIONS.map(([id, label]) => {
                 const on = s.regions.includes(id);
+                const off = !on && full;
                 return (
-                  <button key={id} type="button" disabled={!canEdit} onClick={() => toggleRegion(id)} aria-pressed={on}
-                    className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${on ? "bg-accent-soft text-ink ring-accent" : "bg-white text-ink/80 ring-line hover:bg-paper"}`}>{label}</button>
+                  <button key={id} type="button" disabled={!canEdit} onClick={() => toggleRegion(id)} aria-pressed={on} aria-disabled={off || undefined}
+                    className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${on ? "bg-accent-soft text-ink ring-accent" : off ? "bg-white text-ink/40 ring-line" : "bg-white text-ink/80 ring-line hover:bg-paper"}`}>{label}</button>
                 );
               })}
             </div>
-            <p className="mt-1.5 text-[13px] text-muted">Klepnutím vyberete jeden nebo víc krajů. Bez výběru posíláme z celé republiky.</p>
+            <p className="mt-1.5 text-[13px] text-muted" data-testid="kraje-limit">
+              Vyberte až {MAX_REGIONS} krajů{s.regions.length > 0 ? <> (vybráno <span className="num">{s.regions.length}</span> z {MAX_REGIONS})</> : null}. Bez výběru posíláme z celé republiky.
+            </p>
           </fieldset>
         </>
       )}

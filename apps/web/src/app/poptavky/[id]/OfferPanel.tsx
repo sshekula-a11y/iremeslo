@@ -16,7 +16,11 @@ const STATUS: Record<MyOffer["status"], { label: string; cls: string }> = {
 };
 
 /** Nabídka řemeslníka k poptávce: poslat, upravit, stáhnout. Zákazník nabídky porovná a jednu vybere. */
-export function OfferPanel({ inquiryId, offer, count, vatPayer, today }: { inquiryId: string; offer: MyOffer | null; count: number; vatPayer: boolean; today: string }) {
+export function OfferPanel({ inquiryId, offer, count, vatPayer, today, budget = null }: {
+  inquiryId: string; offer: MyOffer | null; count: number; vatPayer: boolean; today: string;
+  /** orientační cena zákazníka („50 000 – 80 000 Kč“), nápověda k ceně nabídky */
+  budget?: string | null;
+}) {
   const router = useRouter();
   const editable = !offer || offer.status === "sent" || offer.status === "withdrawn";
   const [editing, setEditing] = useState(!offer || offer.status === "withdrawn");
@@ -80,6 +84,7 @@ export function OfferPanel({ inquiryId, offer, count, vatPayer, today }: { inqui
                 <input id="o-price" className="field num pr-10" inputMode="decimal" value={f.price} onChange={(e) => set("price", e.target.value)} placeholder="např. 18 500" />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted">Kč</span>
               </div>
+              {budget && <p className="mt-1 text-[13px] text-muted">Zákazník počítá s částkou <strong className="num text-ink">{budget}</strong>.</p>}
             </div>
             <div>
               <label className="label" htmlFor="o-start">Můžu začít</label>

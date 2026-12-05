@@ -80,6 +80,8 @@ export default async function SettingsPage() {
       <AlertSettings
         initial={{ enabled: a.enabled ?? true, frequency: a.frequency ?? "instant", regions: a.regions ?? [] }}
         professions={myNames}
+        industries={((inds ?? []) as { slug: string; name: string }[])
+          .filter((i) => ((myInds ?? []) as { industry_slug: string }[]).some((m) => m.industry_slug === i.slug)).map((i) => i.name).sort((x, y) => x.localeCompare(y, "cs"))}
         verified={!!c.ico_verified_at}
         canEdit={canEdit}
         received30d={a.inquiries_30d ?? 0}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { INQUIRY_CATEGORIES, INQUIRY_TERMS, INQUIRY_UNITS, REGIONS, regionFromZip } from "@/lib/inquiries";
+import { INQUIRY_CATEGORIES, INQUIRY_TERMS, INQUIRY_UNITS, REGIONS, parseAmount, regionFromZip } from "@/lib/inquiries";
 import { pushEvent } from "@/lib/consent";
 import { PhotoPicker } from "./PhotoPicker";
 import { createClient } from "@/lib/supabase/client";
@@ -14,12 +14,21 @@ const STEPS = ["Co poptáváte", "Kde a kdy", "Kontakt"] as const;
 /** Automatická kontrola: srozumitelná hláška pod polem hned po vyplnění (místo bublin prohlížeče). */
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 function fieldMessage(el: Field): string | null {
+  // Rozpočet „do“ nesmí být pod „od“ (prohlížeč to sám nepozná).
+  if (el.name === "budget_max" && el.value && el.form) {
+    const min = el.form.elements.namedItem("budget_min");
+    const lo = min instanceof HTMLInputElement ? parseAmount(min.value) : null;
+    const hi = parseAmount(el.value);
+    if (lo !== null && hi !== null && hi < lo) return "Cena „do“ nesmí být nižší než „od“.";
+  }
   if (el.checkValidity()) return null;
   const v = el.validity;
   switch (el.name) {
     case "category": return "Vyberte obor.";
     case "title": return "Napište stručně, co poptáváte (alespoň 5 znaků).";
     case "quantity": return "Rozsah zadejte jako číslo, např. 500.";
+    case "budget_min": return v.valueMissing ? "Zadejte, od jaké částky počítáte." : "Částku zadejte v Kč, např. 50 000.";
+    case "budget_max": return v.valueMissing ? "Zadejte částku v Kč – řemeslníci podle ní poznají, jestli zakázka sedí jejich cenám." : "Částku zadejte v Kč, např. 80 000.";
     case "description": return "Popište práci podrobněji (alespoň 20 znaků) – řemeslník podle toho pozná, co přesně potřebujete.";
     case "city": return "Vyplňte obec.";
     case "zip": return "PSČ má tvar 602 00.";
@@ -57,13 +66,16 @@ function clearDraft() {
 }
 
 /** Poptávka ve třech krocích: Co → Kde a kdy → Kontakt. Rozepsané údaje se průběžně ukládají v prohlížeči. */
-export function InquiryForm({ today, defaultCategory = "" }: { today: string; defaultCategory?: string }) {
+export function InquiryForm({ today, defaultCategory = "", industries = [] }: {
+  today: string; defaultCategory?: string; industries?: { slug: string; name: string }[];
+}) {
   const router = useRouter();
   const [state, setState] = useState<{ error?: string }>({});
   const [pending, setPending] = useState(false);
   const [openedAt] = useState(() => Date.now());
   const [step, setStep] = useState(0);
   const [term, setTerm] = useState("flexible");
+  const [budgetKind, setBudgetKind] = useState<"range" | "fixed">("range");
   const [termFrom, setTermFrom] = useState("");
   const [termDate, setTermDate] = useState("");
   // Kraj předvyplníme podle PSČ, dokud ho zadavatel nezmění sám.
@@ -90,6 +102,7 @@ export function InquiryForm({ today, defaultCategory = "" }: { today: string; de
     }
     /* eslint-disable react-hooks/set-state-in-effect -- jednorázové obnovení konceptu z úložiště prohlížeče */
     if (d.term) setTerm(d.term);
+    if (d.budget_kind === "fixed" || d.budget_kind === "range") setBudgetKind(d.budget_kind);
     if (d.term_from) setTermFrom(d.term_from);
     if (d.term_date) setTermDate(d.term_date);
     if (d.photos_folder && /^[0-9a-f-]{36}$/.test(d.photos_folder)) setPhotosFolder(d.photos_folder);
@@ -150,7 +163,7 @@ export function InquiryForm({ today, defaultCategory = "" }: { today: string; de
           <button type="button" className="font-semibold text-accent-ink underline" onClick={() => {
             clearDraft();
             formRef.current?.reset();
-            setTerm("flexible"); setTermFrom(""); setTermDate(""); setRegion(""); setRegionTouched(false); setPhotosFolder(""); setPhotoKey((k) => k + 1); setRestored(false); go(0);
+            setTerm("flexible"); setBudgetKind("range"); setTermFrom(""); setTermDate(""); setRegion(""); setRegionTouched(false); setPhotosFolder(""); setPhotoKey((k) => k + 1); setRestored(false); go(0);
           }}>Začít znovu</button>
         </p>
       )}
@@ -196,8 +209,16 @@ export function InquiryForm({ today, defaultCategory = "" }: { today: string; de
           <label className="label" htmlFor="category">Obor<Req /></label>
           <select className="field" id="category" name="category" required defaultValue={defaultCategory}>
             <option value="" disabled>Vyberte obor</option>
-            {INQUIRY_CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            <optgroup label="Řemesla a stavba">
+              {INQUIRY_CATEGORIES.filter(([v]) => v !== "prumysl").map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </optgroup>
+            {industries.length > 0 && (
+              <optgroup label="Průmysl a služby pro firmy">
+                {industries.map((i) => <option key={i.slug} value={`prumysl:${i.slug}`}>{i.name}</option>)}
+              </optgroup>
+            )}
           </select>
+          <p className="mt-1 text-[13px] text-muted">Poptávku pošleme e-mailem řemeslníkům a firmám, které v tomto oboru nebo průmyslu působí ve vašem kraji.</p>
           {err("category")}
         </div>
         <div>
@@ -219,6 +240,38 @@ export function InquiryForm({ today, defaultCategory = "" }: { today: string; de
             </select>
           </div>
         </div>
+        <fieldset className="space-y-3" data-testid="rozpocet">
+          <legend className="label">Orientační cena realizace<Req /></legend>
+          <div className="grid grid-cols-2 gap-2">
+            {([["range", "Rozpětí od – do"], ["fixed", "Pevný rozpočet"]] as const).map(([v, l]) => (
+              <label key={v} className="btn border border-line bg-white px-2 text-center has-checked:border-ink has-checked:bg-ink has-checked:text-white">
+                <input type="radio" name="budget_kind" value={v} checked={budgetKind === v} onChange={() => setBudgetKind(v)} className="sr-only" />
+                {l}
+              </label>
+            ))}
+          </div>
+          {budgetKind === "range" ? (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="label" htmlFor="budget_min">Od (Kč)</label>
+                <input className="field num" id="budget_min" name="budget_min" inputMode="numeric" required placeholder="50 000" pattern="\s*[0-9][0-9 \u00a0]*([,.][0-9]{1,2})?\s*" />
+                {err("budget_min")}
+              </div>
+              <div>
+                <label className="label" htmlFor="budget_max">Do (Kč)</label>
+                <input className="field num" id="budget_max" name="budget_max" inputMode="numeric" required placeholder="80 000" pattern="\s*[0-9][0-9 \u00a0]*([,.][0-9]{1,2})?\s*" />
+                {err("budget_max")}
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label className="label" htmlFor="budget_max">Rozpočet (Kč)</label>
+              <input className="field num" id="budget_max" name="budget_max" inputMode="numeric" required placeholder="60 000" pattern="\s*[0-9][0-9 \u00a0]*([,.][0-9]{1,2})?\s*" />
+              {err("budget_max")}
+            </div>
+          )}
+          <p className="text-[13px] text-muted">Kolik jste ochotni za realizaci zaplatit včetně materiálu a DPH, nebo jaký máte pevný rozpočet. Řemeslníci podle toho poznají, jestli jim zakázka cenově sedí, a nabídky budou přesnější.</p>
+        </fieldset>
         <div>
           <label className="label" htmlFor="description">Popis práce<Req /></label>
           <textarea className="field min-h-32" id="description" name="description" required minLength={20} maxLength={3000}

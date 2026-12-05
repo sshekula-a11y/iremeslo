@@ -11,7 +11,7 @@ import { requireCompany } from "@/lib/data";
 import { todayInPrague } from "@/lib/calendar";
 import { OfferPanel, type MyOffer } from "./OfferPanel";
 import { InquiryListView, listHeading, listMetadata } from "../list-view";
-import { CATEGORY_LABEL, REGION_LABEL, categoryFromSlug, formatQuantity, formatTerm, inquiryHref, inquiryListHref, timeAgo, type InquiryContact, type PublicInquiry } from "@/lib/inquiries";
+import { REGION_LABEL, categoryFromSlug, categoryText, formatBudget, formatQuantity, formatTerm, inquiryHref, inquiryListHref, timeAgo, type InquiryContact, type PublicInquiry } from "@/lib/inquiries";
 
 type ContactAccess = { email_verified: boolean; has_company: boolean; verified: boolean; pending: boolean; not_found: boolean };
 
@@ -95,6 +95,7 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
   }
 
   const qty = formatQuantity(q.quantity, q.unit);
+  const budget = formatBudget(q);
   const back = inquiryHref(q);
 
   return (
@@ -105,13 +106,15 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
 
         <article className="card p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
-            <span className="rounded-full bg-paper px-2 py-0.5 font-semibold text-ink">{CATEGORY_LABEL[q.category] ?? q.category}</span>
+            <span className="rounded-full bg-paper px-2 py-0.5 font-semibold text-ink">{categoryText(q)}</span>
             {q.is_demo ? <DemoBadge long /> : <span>zadáno {timeAgo(q.created_at)}</span>}
             {!active && <span className="rounded-full bg-warn-soft px-2 py-0.5 font-semibold text-warn">{q.status === "closed" ? "Uzavřeno" : "Platnost skončila"}</span>}
           </div>
           <h1 className="mt-2 font-display text-[26px] font-extrabold leading-tight sm:text-[30px]">{q.title}</h1>
 
-          <dl className="mt-4 grid gap-3 rounded-xl bg-paper p-4 text-[15px] sm:grid-cols-3">
+          <dl className="mt-4 grid gap-3 rounded-xl bg-paper p-4 text-[15px] sm:grid-cols-2">
+            <div data-testid="detail-rozpocet"><dt className="text-[13px] text-muted">Orientační cena realizace</dt>
+              <dd className={budget ? "num text-[17px] font-bold" : "text-muted"}>{budget ?? "neuvedena"}</dd></div>
             {qty && <div><dt className="text-[13px] text-muted">Rozsah</dt><dd className="num font-semibold">{qty}</dd></div>}
             <div><dt className="text-[13px] text-muted">Místo</dt><dd className="font-semibold">{q.city}{q.zip ? `, ${q.zip}` : ""}{q.region && REGION_LABEL[q.region] ? <span className="block text-[13px] font-normal text-muted">{REGION_LABEL[q.region]} kraj</span> : null}</dd></div>
             <div><dt className="text-[13px] text-muted">Termín</dt><dd className="font-semibold">{formatTerm(q.term, q.term_date, q.term_from)}</dd></div>
@@ -183,7 +186,7 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
         )}
 
         {offerData && firm && (
-          <OfferPanel inquiryId={q.id} offer={offerData.offer} count={Number(offerData.count)} vatPayer={firm.vatPayer} today={todayInPrague()} />
+          <OfferPanel inquiryId={q.id} offer={offerData.offer} count={Number(offerData.count)} vatPayer={firm.vatPayer} today={todayInPrague()} budget={budget} />
         )}
 
         <aside className="card flex flex-wrap items-center justify-between gap-3 border-dashed p-5">

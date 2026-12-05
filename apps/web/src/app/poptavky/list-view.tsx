@@ -77,15 +77,20 @@ export async function InquiryListView({ sp, fixed }: { sp: SP; fixed?: { categor
   const { data: auth } = await supabase.auth.getClaims();
   const loggedIn = !!auth?.claims?.sub;
   let myCategories: string[] = [];
+  let myIndustries: string[] = [];
   if (loggedIn) {
-    const { data: mine } = await supabase.from("company_professions").select("professions(category)");
+    const [{ data: mine }, { data: inds }] = await Promise.all([
+      supabase.from("company_professions").select("professions(category)"),
+      supabase.from("company_industries").select("industry_slug"),
+    ]);
     myCategories = [...new Set(((mine ?? []) as unknown as { professions: { category: string } | null }[]).map((r) => r.professions?.category).filter((c): c is string => !!c))];
+    myIndustries = ((inds ?? []) as { industry_slug: string }[]).map((r) => r.industry_slug);
   }
-  const onlyMine = sp.moje === "1" && myCategories.length > 0;
+  const onlyMine = sp.moje === "1" && myCategories.length + myIndustries.length > 0;
   const { data } = await supabase.rpc("list_inquiries", {
     p_category: category || null, p_city: city || null, p_limit: PAGE, p_offset: (page - 1) * PAGE,
     p_region: region || null, p_days: days ? Number(days) : null,
-    p_categories: onlyMine ? myCategories : null,
+    p_categories: onlyMine ? myCategories : null, p_industries: onlyMine ? myIndustries : null,
   });
   const list = (data ?? { total: 0, real_total: 0, items: [], demo: [] }) as InquiryList;
   const filtered = !!(category || city || region || days || onlyMine);
@@ -143,7 +148,7 @@ export async function InquiryListView({ sp, fixed }: { sp: SP; fixed?: { categor
           <button className="btn-dark sm:col-span-2 lg:col-span-1">Hledat</button>
         </form>
 
-        {loggedIn && (myCategories.length > 0 ? (
+        {loggedIn && (myCategories.length + myIndustries.length > 0 ? (
           <div className="flex flex-wrap gap-2" role="group" aria-label="Obory">
             <Link href={`/poptavky?${new URLSearchParams({ ...(region && { kraj: region }), ...(city && { misto: city }), ...(days && { stari: days }) })}`}
               aria-current={!onlyMine ? "true" : undefined}
@@ -154,7 +159,7 @@ export async function InquiryListView({ sp, fixed }: { sp: SP; fixed?: { categor
           </div>
         ) : (
           <p className="text-[14px] text-muted">
-            Tip: <Link href="/app/nastaveni#profese" className="font-semibold text-accent-ink underline">vyberte si v nastavení až 5 profesí</Link> a uvidíte jen poptávky ze svých oborů.
+            Tip: <Link href="/app/nastaveni#profese" className="font-semibold text-accent-ink underline">vyberte si v nastavení až 5 profesí nebo průmyslů</Link> a uvidíte jen poptávky ze svých oborů.
           </p>
         ))}
 
