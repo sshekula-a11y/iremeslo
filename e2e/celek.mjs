@@ -219,11 +219,7 @@ async function inquiryFormChecks(page) {
   await page.fill("#category", "prevodofka");
   await page.locator("[role=option]", { hasText: /převodovk/i }).first().waitFor({ timeout: 15000 });
   await page.fill("#category", "");
-  await page.click("button:has-text('Vybrat ze seznamu oborů')");
-  const browse = page.locator("[data-testid=prochazeni-oboru]");
-  await browse.locator("button", { hasText: "Auto-moto" }).first().waitFor({ timeout: 15000 });
-  expect(await browse.locator("ul > li").count() >= 20, "v seznamu oborů není 20 hlavních oborů");
-  await page.click("button:has-text('Skrýt seznam oborů')");
+  expect(await page.locator("button:has-text('Vybrat ze seznamu oborů'), [data-testid=prochazeni-oboru]").count() === 0, "výběr ze seznamu oborů má být odstraněný");
   await page.fill("#title", "");
   // „do“ pod „od“ → chyba; pevný rozpočet = jedno pole
   await fillInquiryStep1(page, "Kontrola formuláře – test");
