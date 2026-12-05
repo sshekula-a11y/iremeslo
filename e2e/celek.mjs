@@ -194,6 +194,9 @@ async function katalog(page, errors) {
   // administrace katalogu a zápis přes API jen pro provozovatele
   expect((await fetch(`${base}/api/admin/categories`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Hack" }) })).status >= 400, "anonym nesmí zakládat kategorie");
   expect((await fetch(`${base}/ssh/katalog`, { redirect: "manual" })).status !== 200, "/ssh/katalog bez přihlášení");
+  for (const p of ["/ssh/katalog/formulare", "/ssh/katalog/nova?typ=pod", "/ssh/katalog/export?format=csv"]) {
+    expect((await fetch(`${base}${p}`, { redirect: "manual" })).status !== 200, `${p} bez přihlášení`);
+  }
 }
 
 /** Formulář poptávky: Pokračovat nesmí nic odeslat, na kroku Kontakt nejsou chyby, Odeslat bez kontaktu chyby ukáže. */

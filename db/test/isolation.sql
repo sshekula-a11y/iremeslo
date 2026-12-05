@@ -2048,6 +2048,9 @@ select t_eq((select count(*)::int from search_categories('mytí fasady', 5) wher
 select t_eq((select count(*)::int from search_categories('x', 5)), 0, 'hledání: jeden znak nic nevrací');
 select t_text((select classify_text('Cuká mi převodovka DSG na Octavii, prosím o opravu') -> 0 ->> 'path'), 'auto-moto/automaticke-prevodovky/oprava-dsg', 'rozpoznání oboru z textu poptávky');
 select t_eq(((classify_text('Cuká mi převodovka DSG na Octavii') -> 0 ->> 'confidence')::numeric between 0 and 1)::int, 1, 'rozpoznání vrací jistotu 0–1');
+select t_text((select classify_text('potřebuju umýt zelenou fasádu domu') -> 0 ->> 'path'), 'cisteni-uklid/cisteni-fasad', 'rozpoznání se skloňováním (fasádu, zelenou)');
+select t_text(case when (select classify_text('Chtěl bych vymalovat byt 3+1') -> 0 ->> 'path') like 'remeslne-prace/maliri-naterace%' then 'ok' else 'x' end, 'ok', 'rozpoznání: vymalovat byt → malíři');
+select t_eq(jsonb_array_length(classify_text('dobrý den, děkuji')), 0, 'rozpoznání: běžný text bez oboru nic nevrátí');
 select t_text((select string_agg(f ->> 'key', ',') from jsonb_array_elements(category_form(:'cat_dsg')) f where f ->> 'key' in ('znacka', 'typ_prevodovky', 'odtah')), 'znacka,typ_prevodovky,odtah', 'formulář služby zdědí pole nadřazené kategorie');
 select t_eq((jsonb_array_length(catalog_tree()) > 250)::int, 1, 'veřejný strom katalogu');
 select t_text(catalog_node('auto-moto/automaticke-prevodovky/oprava-dsg') -> 'breadcrumbs' -> 0 ->> 'name', 'Auto-moto a doprava vozidel', 'detail: drobečková navigace');
