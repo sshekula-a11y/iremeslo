@@ -778,12 +778,13 @@ async function moduly(page, errors, jobUrl, run) {
   await step("vzhled dokladů: 9 barev (i červená) + odstín, výběr se hned uloží a projeví v náhledu", async () => {
     await page.goto(base + "/app/nastaveni/faktura", { waitUntil: "networkidle" });
     const radios = page.locator("[role=radiogroup][aria-labelledby=barva] [role=radio]");
+    const checked = page.locator("[role=radiogroup][aria-labelledby=barva] [role=radio][aria-checked=true]");
     expect((await radios.count()) === 9, `barev dokladů je ${await radios.count()}, ne 9`);
     expect((await page.locator("[role=radio]", { hasText: "Červená" }).count()) === 1, "chybí červená barva");
     await page.locator("[role=radio]", { hasText: "Vínová" }).click();
     await page.waitForSelector("[role=status]:has-text('Uloženo')", { timeout: 15000 });
     await page.reload({ waitUntil: "networkidle" });
-    expect((await radios.locator("[aria-checked=true]").innerText()).includes("Vínová"), "vínová se neuložila");
+    expect((await checked.innerText()).includes("Vínová"), "vínová se neuložila");
     const preview = page.locator("section[aria-label='Náhled faktury']");
     expect(/#a4262c|rgb\(164, 38, 44\)/i.test(await preview.innerHTML()), "náhled faktury nemá vínovou barvu");
     // Tónování odstínu: 5 stupňů od nejsvětlejšího po nejtmavší, uloží se a ztmaví náhled.
@@ -794,7 +795,7 @@ async function moduly(page, errors, jobUrl, run) {
     await page.waitForSelector("[role=status]:has-text('Uloženo')", { timeout: 15000 });
     await page.reload({ waitUntil: "networkidle" });
     expect((await shades.last().getAttribute("aria-checked")) === "true", "nejtmavší odstín se neuložil");
-    expect((await radios.locator("[aria-checked=true]").innerText()).includes("Vínová"), "změna odstínu změnila barvu");
+    expect((await checked.innerText()).includes("Vínová"), "změna odstínu změnila barvu");
     const dark = await preview.innerHTML();
     expect(/#5f161a|rgb\(95, 22, 26\)/i.test(dark) && !/rgb\(164, 38, 44\)/.test(dark), "náhled nemá nejtmavší vínovou");
     await page.locator("[data-testid=odstin] [role=radio][aria-label='Základní']").click();
@@ -802,7 +803,7 @@ async function moduly(page, errors, jobUrl, run) {
     await page.locator("[role=radio]", { hasText: "Oranžová" }).click();
     await page.waitForSelector("[role=status]:has-text('Uloženo')", { timeout: 15000 });
     await page.reload({ waitUntil: "networkidle" });
-    expect((await shades.nth(2).getAttribute("aria-checked")) === "true" && (await radios.locator("[aria-checked=true]").innerText()).includes("Oranžová"), "vzhled se nevrátil na oranžovou");
+    expect((await shades.nth(2).getAttribute("aria-checked")) === "true" && (await checked.innerText()).includes("Oranžová"), "vzhled se nevrátil na oranžovou");
   }, page);
 
   await step("nastavení: bankovní účet (pro QR Platbu)", async () => {
