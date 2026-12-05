@@ -11,7 +11,7 @@ export function SiteFooter() {
         <Col title="Řešení iRemeslo">
           <Link href="/pro-remeslniky" className={link}>Pro řemeslníky</Link>
           <Link href="/firmy" className={link}>Pro firmy</Link>
-          <Link href="/svj" className={link}>Pro SVJ (připravujeme)</Link>
+          <Link href="/svj" className={link}>Pro SVJ (beta zdarma)</Link>
           <Link href="/funkce" className={link}>Přehled funkcí</Link>
           <Link href="/cenik" className={link}>Ceník</Link>
           <Link href="/o-nas" className={link}>O nás</Link>

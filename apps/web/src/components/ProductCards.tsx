@@ -20,6 +20,7 @@ export function ProductCards({ headingLevel = 2, except }: { headingLevel?: 2 | 
             {p.status === "planned" && (
               <span className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-bold text-muted ring-1 ring-line">Připravujeme</span>
             )}
+            {p.badge && <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-bold text-accent-ink">{p.badge}</span>}
           </div>
           <H className="mt-4 font-display text-[21px] font-extrabold leading-tight">{p.name}</H>
           <p className="mt-2 text-[15px] leading-relaxed text-muted">{p.description}</p>

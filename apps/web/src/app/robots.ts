@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/app", "/ssh", "/auth", "/overeni", "/podpis", "/nabidka", "/poptavky/sprava", "/poptavky/odeslano", "/registrace-firmy", "/api"],
+      disallow: ["/app", "/ssh", "/auth", "/overeni", "/podpis", "/nabidka", "/poptavky/sprava", "/poptavky/odeslano", "/registrace-firmy", "/api", "/dum", "/zavada"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,

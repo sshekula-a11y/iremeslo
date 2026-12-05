@@ -1,0 +1,65 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { formatCzk } from "@iremeslo/core";
+import { requireSvj, svjBuildings } from "@/lib/svj";
+import { createClient } from "@/lib/supabase/server";
+import { toHundredths } from "@/lib/money";
+import { SITE_URL } from "@/lib/site";
+import { CopyLink } from "../CopyLink";
+
+export const metadata: Metadata = { title: "Přehled" };
+
+type Overview = { units: number; people: number; defects_open: number; defects_new: number; repairs_active: number; repairs_unpaid: string; revisions_overdue: number; revisions_soon: number };
+
+export default async function DumHome({ searchParams }: { searchParams: Promise<{ vitejte?: string }> }) {
+  const svj = await requireSvj();
+  const supabase = await createClient();
+  const [{ data }, buildings, sp] = await Promise.all([supabase.rpc("svj_overview", { p_svj: svj.id }), svjBuildings(svj.id), searchParams]);
+  const o = data as Overview;
+  const tiles = [
+    { href: "/dum/zavady", label: "Otevřené závady", value: o.defects_open, note: o.defects_new ? `${o.defects_new} nových` : "žádná nová", hot: o.defects_new > 0 },
+    { href: "/dum/opravy", label: "Rozběhnuté opravy", value: o.repairs_active, note: toHundredths(o.repairs_unpaid) ? `k zaplacení ${formatCzk(toHundredths(o.repairs_unpaid))}` : "nic k zaplacení", hot: false },
+    { href: "/dum/revize", label: "Revize do 60 dní", value: o.revisions_soon, note: o.revisions_overdue ? `${o.revisions_overdue} po termínu!` : "nic po termínu", hot: o.revisions_overdue > 0 },
+    { href: "/dum/jednotky", label: "Jednotky", value: o.units, note: `${o.people} vlastníků a nájemníků`, hot: false },
+  ];
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-display text-[26px] font-extrabold">{svj.name}</h1>
+        <p className="text-[14px] text-muted">Betaverze zdarma · cenu oznámíme dopředu, než začne platit.</p>
+      </div>
+      {sp.vitejte && (
+        <div className="card border-accent/40 bg-accent-soft/40 p-5" data-testid="svj-vitejte">
+          <h2 className="font-display text-[18px] font-extrabold">Společenství je založené. Co dál:</h2>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px]">
+            <li>Vyvěste ve vchodu <strong>plakát s QR kódem</strong> – vlastníci a nájemníci přes něj hlásí závady i s fotkou, bez registrace.</li>
+            <li>Doplňte <Link href="/dum/jednotky" className="font-semibold text-accent-ink underline">jednotky a vlastníky</Link>.</li>
+            <li>Zapište <Link href="/dum/revize" className="font-semibold text-accent-ink underline">revize</Link> – upozorníme vás e-mailem 30 a 7 dní předem.</li>
+          </ol>
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {tiles.map((x) => (
+          <Link key={x.href} href={x.href} className="card p-4 hover:border-ink/30">
+            <span className="block text-[13px] font-semibold text-muted">{x.label}</span>
+            <span className="num block font-display text-[30px] font-extrabold">{x.value}</span>
+            <span className={`block text-[13px] ${x.hot ? "font-semibold text-warn" : "text-muted"}`}>{x.note}</span>
+          </Link>
+        ))}
+      </div>
+      <section className="card p-5">
+        <h2 className="font-display text-[18px] font-extrabold">Hlášení závad bez registrace</h2>
+        <p className="mt-1 text-[14px] text-muted">Odkaz pošlete vlastníkům e-mailem nebo vytiskněte plakát s QR kódem do vchodu. Každé hlášení vám přijde e-mailem.</p>
+        <div className="mt-3 space-y-4">
+          {buildings.map((b) => (
+            <div key={b.id}>
+              <p className="mb-1 text-[14px] font-semibold">{b.name}{b.name !== b.street ? ` – ${b.street}` : ""}, {b.city}{!b.report_enabled && <span className="ml-2 text-warn">(hlášení vypnuto)</span>}</p>
+              <CopyLink url={`${SITE_URL}/zavada/${b.report_token}`} />
+              <Link href={`/dum/plakat/${b.id}`} className="mt-2 inline-block text-[14px] font-semibold text-accent-ink">Vytisknout plakát s QR kódem →</Link>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

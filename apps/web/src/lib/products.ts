@@ -1,6 +1,6 @@
 /**
- * Tři řešení platformy iRemeslo. Slibovat smí jen to, co aplikace opravdu umí; SVJ je zatím připravované
- * (status "planned") – jeho body se na webu vždy uvádějí jako plán, ne jako hotové funkce.
+ * Tři řešení platformy iRemeslo. Slibovat smí jen to, co aplikace opravdu umí; připravované řešení
+ * (status "planned") se na webu vždy uvádí jako plán, ne jako hotové funkce. SVJ běží jako betaverze zdarma.
  */
 export type ProductId = "remeslnici" | "firmy" | "svj";
 
@@ -13,6 +13,8 @@ export interface Product {
   description: string;
   points: string[];
   status: "available" | "planned";
+  /** štítek u karty, např. „Beta zdarma“ */
+  badge?: string;
 }
 
 export const PRODUCTS: Product[] = [
@@ -42,8 +44,9 @@ export const PRODUCTS: Product[] = [
     short: "SVJ",
     href: "/svj",
     cta: "Řešení pro SVJ",
-    description: "Spravujte bytové domy, vlastníky, závady, opravy, revize, dodavatele a náklady jednoduše a přehledně z jednoho místa.",
-    points: ["Správa bytových domů a jednotek", "Evidence vlastníků", "Hlášení závad a požadavků", "Opravy a údržba", "Poptávání řemeslníků a dodavatelů", "Revize a dokumentace", "Rozpočty a náklady domu"],
-    status: "planned",
+    description: "Spravujte bytové domy, vlastníky, závady, opravy, revize a dodavatele jednoduše a přehledně z jednoho místa.",
+    points: ["Správa bytových domů a jednotek", "Evidence vlastníků", "Hlášení závad s fotkou přes QR kód", "Opravy od závady po fakturu", "Poptávání řemeslníků a dodavatelů", "Revize s upozorněním a revizní zprávy"],
+    status: "available",
+    badge: "Beta zdarma",
   },
 ];

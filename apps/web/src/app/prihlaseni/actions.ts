@@ -45,6 +45,8 @@ export async function completeSignUp(_prev: AuthState, form: FormData): Promise<
   // Pozvaný zaměstnanec firmu nezakládá – vrátí se k pozvánce a připojí se k firmě.
   const invite = safeNext(form.get("next"), "");
   if (/^\/pozvanka\?t=[0-9a-f]{40,64}$/.test(invite)) redirect(invite);
+  // Výbor SVJ / správce: rovnou k založení společenství (iRemeslo SVJ), ne k IČO firmy.
+  if (invite === "/dum" || invite.startsWith("/dum/")) redirect("/dum/novy");
   const back = inquiryReturn(form.get("next"));
   redirect(back ? `/registrace-firmy?vitejte=1&next=${encodeURIComponent(back)}` : "/registrace-firmy?vitejte=1");
 }

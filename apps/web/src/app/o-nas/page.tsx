@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 const PRINCIPLES = [
-  { title: "Slibujeme jen to, co funguje", text: "Na webu popisujeme funkce, které aplikace opravdu má. Co teprve připravujeme, tak i označujeme – například iRemeslo SVJ." },
+  { title: "Slibujeme jen to, co funguje", text: "Na webu popisujeme funkce, které aplikace opravdu má. Co teprve připravujeme, tak i označujeme – například rozpočet domu v iRemeslo SVJ." },
   { title: "Vaše data jsou vaše", text: "Do zakázek a dokladů firem nenahlížíme. Faktury i kontakty si kdykoli stáhnete a odnesete." },
   { title: "Česky a podle českých pravidel", text: "Faktury podle zákona o DPH, ověření firem v ARES, podpora v češtině." },
   { title: "Bez skrytých poplatků", text: "Zákazníci zadávají poptávky zdarma. Řemeslníci a firmy platí jen tarif – zkušební období se samo nezmění v placené." },
@@ -38,7 +38,7 @@ export default function AboutPage() {
             </p>
             <p>
               iRemeslo řeší obojí: zákazník zadá poptávku zdarma, řemeslník nebo firma spočítá cenu i marži, pošle nabídku ke schválení
-              a celou zakázku dovede až k faktuře a vyhodnocení zisku. Pro společenství vlastníků a správce domů připravujeme iRemeslo SVJ.
+              a celou zakázku dovede až k faktuře a vyhodnocení zisku. Pro společenství vlastníků a správce domů je tu iRemeslo SVJ (betaverze zdarma).
             </p>
           </div>
         </Section>

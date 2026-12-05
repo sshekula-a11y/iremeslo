@@ -1812,5 +1812,137 @@ select t_login('00000000-0000-0000-0000-00000000000b');
 select t_eq((select count(*)::int from company_industries where company_id = :'company_a'), 0, 'průmysly cizí firmy nejsou vidět');
 reset role;
 
+-- ---------- SVJ (069) ----------
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000005a1', 'vybor-a@test.cz'),
+  ('00000000-0000-0000-0000-0000000005b1', 'vybor-b@test.cz');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000005a1');
+select svj_create('SVJ Testovací 1', '', 'Dům A', 'Testovací 1', 'Brno', '602 00', 'spravce') as svj_a \gset
+select id as bld_a, report_token as tok_a from svj_buildings where svj_id = :'svj_a' \gset
+select t_eq((select count(*) from svj_members where svj_id = :'svj_a'), 1, 'SVJ: zakladatel je člen');
+select t_fails($q$select svj_create('XY', '123', 'D', 'Ulice 1', 'Brno', '', 'vybor')$q$, 'SVJ: IČO musí mít 8 číslic');
+insert into svj_units (svj_id, building_id, label, share_num, share_den) values (:'svj_a', :'bld_a', 'Byt 1', 60, 1000) returning id as unit_a \gset
+insert into svj_people (svj_id, unit_id, name, email) values (:'svj_a', :'unit_a', 'Jana Vlastníková', 'jana@test.cz');
+select t_fails(format($q$insert into svj_units (svj_id, building_id, label, share_num, share_den) values (%L, %L, 'Byt 2', 10, null)$q$, :'svj_a', :'bld_a'), 'SVJ: podíl musí mít čitatel i jmenovatel');
+update svj_buildings set report_token = 'aaaa' where id = :'bld_a';
+select t_text((select report_token from svj_buildings where id = :'bld_a'), :'tok_a', 'SVJ: odkaz pro hlášení nejde přepsat ručně');
+select svj_new_report_link(:'bld_a') as tok_a2 \gset
+select t_eq((select count(*) from svj_buildings where id = :'bld_a' and report_token = :'tok_a2' and report_token <> :'tok_a'), 1, 'SVJ: nový odkaz pro hlášení');
+insert into svj_defects (svj_id, building_id, title, source, reporter_email) values (:'svj_a', :'bld_a', 'Kape kohoutek', 'odkaz', 'cizi@spam.cz') returning id as def_app, number as def_app_no \gset
+select t_text((select source || '|' || coalesce(reporter_email, '-') || '|' || number from svj_defects where id = :'def_app'), 'aplikace|-|1', 'SVJ: člen nezapíše falešné hlášení odkazem');
+select t_eq((select count(*) from svj_defect_events where defect_id = :'def_app'), 1, 'SVJ: historie závady začíná zápisem');
+update svj_defects set status = 'resi_se', number = 99 where id = :'def_app';
+select t_text((select status || '|' || number from svj_defects where id = :'def_app'), 'resi_se|1', 'SVJ: stav se změní, číslo ne');
+select t_eq((select count(*) from svj_defect_events where defect_id = :'def_app' and kind = 'stav'), 1, 'SVJ: změna stavu je v historii');
+select t_eq(svj_tell_reporter(:'def_app', 'x')::int, 0, 'SVJ: závada z aplikace nemá komu psát');
+reset role;
+
+-- hlášení bez přihlášení
+set role anon;
+select from set_config('request.headers', '{"cf-connecting-ip":"10.0.0.9"}', false);
+select t_eq((svj_report_info(:'tok_a2') ->> 'svj' = 'SVJ Testovací 1')::int, 1, 'SVJ: veřejný formulář zná dům podle odkazu');
+select t_eq((svj_report_info(:'tok_a') is null)::int, 1, 'SVJ: starý odkaz neplatí');
+select t_fails(format($q$select svj_report_defect(%L, '{"title":"Teče voda","name":"Petr","email":"petr@test.cz"}')$q$, :'tok_a'), 'SVJ: hlášení starým odkazem neprojde');
+select t_fails(format($q$select svj_report_defect(%L, '{"title":"Teče voda","name":"Petr"}')$q$, :'tok_a2'), 'SVJ: hlášení bez kontaktu neprojde');
+select t_fails(format($q$select svj_report_defect(%L, '{"title":"Teče voda","name":"Petr","email":"p@test.cz","website":"x"}')$q$, :'tok_a2'), 'SVJ: past na roboty');
+select (svj_report_defect(:'tok_a2', '{"title":"Teče voda ve sklepě","name":"Petr Soused","email":"petr@test.cz","priority":"havarie","photos_folder":"11111111-2222-4333-8444-555555555555"}') ->> 'number') as rep_no \gset
+select t_text(:'rep_no', '2', 'SVJ: hlášení odkazem dostane číslo');
+select t_fails('select count(*) from svj_defects', 'SVJ: nepřihlášený závady nečte');
+select from svj_report_defect(:'tok_a2', '{"title":"Druhé hlášení","name":"Petr","phone":"777"}');
+select from svj_report_defect(:'tok_a2', '{"title":"Třetí hlášení","name":"Petr","phone":"777"}');
+select from svj_report_defect(:'tok_a2', '{"title":"Čtvrté hlášení","name":"Petr","phone":"777"}');
+select from svj_report_defect(:'tok_a2', '{"title":"Páté hlášení","name":"Petr","phone":"777"}');
+select t_fails(format($q$select svj_report_defect(%L, '{"title":"Šesté hlášení","name":"Petr","phone":"777"}')$q$, :'tok_a2'), 'SVJ: limit hlášení z jedné adresy');
+select from set_config('request.headers', '', false);
+reset role;
+select t_eq((select count(*) from app.email_log where kind = 'svj_defect' and to_email = 'vybor-a@test.cz'), 5, 'SVJ: výbor dostal e-mail o každém hlášení');
+select t_text((select priority || '|' || source || '|' || reporter_email from svj_defects where svj_id = :'svj_a' and number = 2), 'havarie|odkaz|petr@test.cz', 'SVJ: havárie z odkazu se uloží');
+select id as def_rep from svj_defects where svj_id = :'svj_a' and number = 2 \gset
+
+-- fotky závad: soukromé
+insert into storage.objects (bucket_id, name) values ('svj-photos', '11111111-2222-4333-8444-555555555555/abcdef0123456789.jpg');
+set role anon;
+select t_eq((select count(*) from storage.objects where bucket_id = 'svj-photos'), 0, 'SVJ: nepřihlášený fotky závad nevidí');
+select t_eq(t_affected($q$delete from storage.objects where bucket_id = 'svj-photos'$q$), 0, 'SVJ: nepřihlášený fotky uložené závady nesmaže');
+select t_eq(public.svj_photo_upload_ok('99999999-2222-4333-8444-555555555555/abcdef0123456789.jpg')::int, 1, 'SVJ: fotku k novému hlášení nahrát jde');
+select t_eq(public.svj_photo_upload_ok('99999999-2222-4333-8444-555555555555/../x.jpg')::int, 0, 'SVJ: divný název fotky neprojde');
+reset role;
+
+-- druhé SVJ nevidí nic z prvního
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000005b1');
+select svj_create('SVJ Druhé', '12345678', '', 'Jiná 2', 'Praha', '', 'vybor') as svj_b \gset
+select id as bld_b from svj_buildings where svj_id = :'svj_b' \gset
+select t_eq((select count(*) from svj where id = :'svj_a'), 0, 'SVJ: B nevidí SVJ A');
+select t_eq((select count(*) from svj_units where svj_id = :'svj_a') + (select count(*) from svj_people where svj_id = :'svj_a')
+          + (select count(*) from svj_defects where svj_id = :'svj_a') + (select count(*) from svj_defect_events where svj_id = :'svj_a'), 0, 'SVJ: B nevidí jednotky, lidi ani závady A');
+select t_eq((select count(*) from storage.objects where bucket_id = 'svj-photos'), 0, 'SVJ: B nevidí fotky A');
+select t_fails(format($q$insert into svj_units (svj_id, building_id, label) values (%L, %L, 'X')$q$, :'svj_b', :'bld_a'), 'SVJ: jednotka do cizího domu nejde');
+select t_fails(format($q$insert into svj_units (svj_id, building_id, label) values (%L, %L, 'X')$q$, :'svj_a', :'bld_a'), 'SVJ: zápis do cizího SVJ nejde');
+select t_eq(t_affected(format($q$update svj_defects set title = 'hack' where id = %L$q$, :'def_rep')), 0, 'SVJ: B nezmění závadu A');
+select t_fails(format($q$select svj_new_report_link(%L)$q$, :'bld_a'), 'SVJ: B nezmění odkaz domu A');
+select t_fails(format($q$select svj_overview(%L)$q$, :'svj_a'), 'SVJ: B nevidí přehled A');
+select t_eq(coalesce(svj_tell_reporter(:'def_rep', 'x'), false)::int, 0, 'SVJ: B nepíše nahlašovatelům A');
+select t_fails(format($q$insert into svj_repairs (svj_id, building_id, defect_id, title) values (%L, %L, %L, 'Oprava')$q$, :'svj_b', :'bld_b', :'def_rep'), 'SVJ: oprava k cizí závadě nejde');
+reset role;
+
+-- opravy, poptávka a nabídky
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000005a1');
+select t_eq((select count(*) from storage.objects where bucket_id = 'svj-photos'), 1, 'SVJ: výbor fotky své závady vidí');
+select t_eq(svj_tell_reporter(:'def_rep', 'Opraveno.')::int, 1, 'SVJ: výbor oznámí vyřízení nahlašovateli');
+insert into svj_repairs (svj_id, building_id, defect_id, title, inquiry_id) values (:'svj_a', :'bld_a', :'def_rep', 'Oprava potrubí ve sklepě', '00000000-0000-0000-0000-000000000000') returning id as rep_a \gset
+select t_text((select coalesce(inquiry_id::text, '-') from svj_repairs where id = :'rep_a'), '-', 'SVJ: poptávku k opravě nejde připojit ručně');
+select from set_config('request.headers', '{"cf-connecting-ip":"10.0.0.10"}', false);
+select (svj_repair_inquiry(:'rep_a', jsonb_build_object('budget_min','10000','budget_max','30000','category','instalace','title','Oprava potrubí ve sklepě',
+  'description','Prasklé odpadní potrubí ve sklepě bytového domu, nutná výměna cca 3 m.','city','Brno','zip','602 00','term','flexible',
+  'contact_name','Výbor SVJ','contact_phone','777 111 222','contact_email','vybor-a@test.cz')) ->> 'id') as inq_svj \gset
+select from set_config('request.headers', '', false);
+select t_text((select status || '|' || inquiry_id from svj_repairs where id = :'rep_a'), 'poptavka|' || :'inq_svj', 'SVJ: oprava je propojená s poptávkou');
+select t_fails(format($q$select svj_repair_inquiry(%L, '{}')$q$, :'rep_a'), 'SVJ: druhá poptávka k téže opravě nejde');
+select t_text(svj_repair_offers(:'rep_a') -> 'inquiry' ->> 'status', 'pending', 'SVJ: u opravy je vidět stav poptávky');
+reset role;
+update app.inquiries set status = 'open', confirmed_at = now(), expires_at = now() + interval '60 days', is_demo = true where id = :'inq_svj';
+insert into app.inquiry_offers (inquiry_id, company_id, price, vat_note, valid_until, message) values (:'inq_svj', :'company_a', 24500, 'non_payer', current_date + 14, 'Výměna potrubí do týdne.') returning id as off_svj \gset
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000005b1');
+select t_eq((svj_repair_offers(:'rep_a') is null)::int, 1, 'SVJ: B nevidí nabídky k opravě A');
+select t_fails(format($q$select svj_repair_accept_offer(%L, %L)$q$, :'rep_a', :'off_svj'), 'SVJ: B nevybere dodavatele za A');
+select t_login('00000000-0000-0000-0000-0000000005a1');
+select t_eq(jsonb_array_length(svj_repair_offers(:'rep_a') -> 'offers'), 1, 'SVJ: výbor vidí nabídku firmy');
+select from svj_repair_accept_offer(:'rep_a', :'off_svj');
+select t_text((select status || '|' || price_estimate::int || '|' || (supplier_name is not null) from svj_repairs where id = :'rep_a'), 'objednano|24500|true', 'SVJ: výběrem nabídky je dodavatel objednán');
+reset role;
+select t_text((select o.status || '|' || i.status from app.inquiry_offers o join app.inquiries i on i.id = o.inquiry_id where o.id = :'off_svj'), 'accepted|closed', 'SVJ: nabídka přijata, poptávka uzavřena');
+select t_eq((select count(*) from app.inquiry_tokens where inquiry_id = :'inq_svj'), 0, 'SVJ: dočasný odkaz pro výběr nezůstal');
+
+-- revize a upozornění
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000005a1');
+insert into svj_revisions (svj_id, building_id, kind, title, last_on, interval_months)
+values (:'svj_a', :'bld_a', 'elektro', 'Revize elektroinstalace', ((now() at time zone 'Europe/Prague')::date - interval '60 months' + interval '20 days')::date, 60) returning id as rev_a \gset
+select t_eq((select next_on - (now() at time zone 'Europe/Prague')::date from svj_revisions where id = :'rev_a'), 20, 'SVJ: příští revize = poslední + interval');
+update svj_revisions set reminded_for = next_on, reminded_stage = 'po' where id = :'rev_a';
+select t_text((select coalesce(reminded_stage, '-') from svj_revisions where id = :'rev_a'), '-', 'SVJ: stav upozornění nejde změnit ručně');
+reset role;
+select from app.process_svj_revision_reminders();
+select from app.process_svj_revision_reminders();
+select t_eq((select count(*) from app.email_log where kind = 'svj_revision'), 1, 'SVJ: upozornění 30 dní předem odejde jednou');
+update svj_revisions set last_on = last_on + 14 where id = :'rev_a'; -- termín za 34 dní → zatím nic
+update svj_revisions set last_on = last_on - 30 where id = :'rev_a'; -- termín za 4 dny → stupeň 7 dní
+select from app.process_svj_revision_reminders();
+select t_eq((select count(*) from app.email_log where kind = 'svj_revision'), 2, 'SVJ: po změně termínu přijde upozornění znovu');
+select t_text((select reminded_stage from svj_revisions where id = :'rev_a'), '7', 'SVJ: blízký termín = stupeň 7 dní');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000005a1');
+select t_eq((svj_overview(:'svj_a') ->> 'revisions_soon')::int, 1, 'SVJ: přehled hlídá blížící se revize');
+-- přílohy jen do vlastní složky SVJ
+select t_eq(public.svj_file_ok(:'svj_a' || '/0123456789abcdef.pdf')::int, 1, 'SVJ: příloha do vlastní složky');
+select t_eq(public.svj_file_ok(:'svj_b' || '/0123456789abcdef.pdf')::int, 0, 'SVJ: příloha do cizí složky nejde');
+reset role;
+delete from app.inquiry_offers where id = :'off_svj';
+delete from app.inquiries where id = :'inq_svj';
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

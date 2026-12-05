@@ -121,7 +121,7 @@ export default function TradesmenPage() {
 
         <section className="pt-12" aria-labelledby="dalsi-reseni">
           <h2 id="dalsi-reseni" className="font-display text-[22px] font-extrabold">Máte partu nebo spravujete domy?</h2>
-          <p className="mt-1 text-[15px] text-muted">Stejná platforma má řešení i pro firmy s více lidmi a připravované řešení pro SVJ.</p>
+          <p className="mt-1 text-[15px] text-muted">Stejná platforma má řešení i pro firmy s více lidmi a řešení pro SVJ (betaverze zdarma).</p>
           <div className="mt-4"><ProductCards headingLevel={3} except="remeslnici" /></div>
         </section>
 

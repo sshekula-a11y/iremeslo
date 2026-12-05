@@ -108,10 +108,25 @@ export default function PrivacyPage() {
           </p>
         </Part>
 
+        <Part id="svj-aplikace" title="iRemeslo SVJ – vlastníci, nájemníci a hlášení závad">
+          <p>
+            Údaje o domě, jednotkách, vlastnících a nájemnících (jméno, vztah k jednotce, telefon, e-mail) zapisuje do iRemeslo SVJ
+            výbor společenství nebo správce. Správcem těchto osobních údajů je dané společenství vlastníků; iRemeslo je zpracovává
+            jen jako zpracovatel podle jeho pokynů (čl. 28 GDPR) – ukládá je, zobrazuje členům výboru a správci tohoto SVJ a nikomu
+            jinému je nepředává. Práva subjektu údajů (přístup, oprava, výmaz) uplatněte u svého SVJ; rádi pomůžeme na info@iremeslo.cz.
+          </p>
+          <p>
+            Když nahlásíte závadu odkazem nebo QR kódem z vchodu, uložíme popis, fotky, vaše jméno a e-mail nebo telefon a pošleme je
+            výboru vašeho SVJ. Fotky jsou v soukromém úložišti, vidí je jen výbor; údaje o poloze z nich odstraňujeme. Kontakt výbor
+            použije k vyřízení závady a může vám e-mailem oznámit, jak je vyřízená. Pro ochranu proti zneužití ukládáme otisk
+            (hash) IP adresy, ne adresu samotnou. Údaje zůstávají u závady, dokud ji SVJ nesmaže nebo nezruší účet.
+          </p>
+        </Part>
+
         <Part id="svj" title="Zájemci o iRemeslo SVJ">
           <p>
-            Když se přihlásíte k odběru zprávy o spuštění iRemeslo SVJ, uložíme e-mail, vaši roli (výbor, správce, vlastník),
-            případně počet bytů, obec a vaši poznámku. Použijeme je jen k tomu, abychom vám napsali o spuštění, a k přípravě
+            Když se přihlásíte k odběru zpráv o iRemeslo SVJ (spuštění, nové funkce, cena), uložíme e-mail, vaši roli (výbor, správce, vlastník),
+            případně počet bytů, obec a vaši poznámku. Použijeme je jen k tomu, abychom vám napsali o spuštění a nových funkcích, a k přípravě
             aplikace podle toho, co zájemci potřebují. Základem je váš souhlas (čl. 6 odst. 1 písm. a GDPR), který můžete kdykoli
             odvolat e-mailem. Údaje smažeme nejpozději 12 měsíců od přihlášení.
           </p>

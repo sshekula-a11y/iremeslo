@@ -1,6 +1,7 @@
 -- Celkový test: úklid po běhu. Smaže VŠECHNY zkušební firmy a účty z testů:
 --   firmy s názvem „TEST e2e (smazat)“ nebo „… (TEST, smazat)“, jejichž všichni členové mají e-mail test-e2e-*@example.com,
---   účty test-e2e-*@example.com a delivered+e2e-*@resend.dev a poptávky od delivered+e2e-*@resend.dev.
+--   účty test-e2e-*@example.com a delivered+e2e-*@resend.dev a poptávky od delivered+e2e-*@resend.dev,
+--   SVJ „TEST e2e SVJ (smazat)“, jejichž všichni členové jsou zkušební účty (soubory SVJ smaže už test přes úložiště).
 -- Skutečných uživatelů se nedotkne (firma se smaže, jen když v ní není nikdo jiný než zkušební účet).
 do $$
 declare
@@ -28,6 +29,9 @@ begin
   end loop;
   -- Zbytek zase s triggery a cizími klíči (smazání účtu smaže i jeho přihlášení, relace atd.).
   set local session_replication_role = origin;
+  delete from public.svj s where s.name = 'TEST e2e SVJ (smazat)'
+    and not exists (select 1 from public.svj_members m join auth.users u on u.id = m.user_id
+                    where m.svj_id = s.id and u.email not like 'test-e2e-%@example.com' and u.email not like 'delivered+%@resend.dev');
   delete from app.inquiries where contact_email like 'delivered+e2e-%@resend.dev';
   delete from auth.users where (email like 'test-e2e-%@example.com' or email like 'delivered+e2e-%@resend.dev')
     and not exists (select 1 from public.memberships m where m.user_id = auth.users.id);
@@ -37,4 +41,7 @@ end $$;
 select
   (select count(*) from public.companies where name = 'TEST e2e (smazat)' or name like '%(TEST, smazat)') as zbyle_firmy,
   (select count(*) from auth.users where email like 'test-e2e-%@example.com' or email like 'delivered+e2e-%@resend.dev') as zbyle_ucty,
-  (select count(*) from app.inquiries where contact_email like 'delivered+e2e-%@resend.dev') as zbyle_poptavky;
+  (select count(*) from app.inquiries where contact_email like 'delivered+e2e-%@resend.dev') as zbyle_poptavky,
+  (select count(*) from public.svj where name = 'TEST e2e SVJ (smazat)') as zbyla_svj,
+  (select count(*) from storage.objects where bucket_id in ('svj-files', 'svj-photos')
+     and split_part(name, '/', 1) not in (select id::text from public.svj union all select photos_folder::text from public.svj_defects where photos_folder is not null)) as sirotci_soubory_svj;

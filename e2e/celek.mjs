@@ -5,9 +5,10 @@
 //   node e2e/celek.mjs priprava <url>   – registrace řemeslníka + firma, zadání poptávky → e2e/out/stav.json
 //   → e2e/sql/priprava.sql (ověří e-mail účtu, poptávku označí jako ukázkovou = žádná upozornění firmám, nastaví známý token)
 //   node e2e/celek.mjs testy <url>      – přihlášení, všechny stránky aplikace, zakázka → nabídka → přijetí odkazem
-//                                         → faktura → zaplaceno → přehledy, potvrzení poptávky, předplatné, odhlášení
+//                                         → faktura → zaplaceno → přehledy, SVJ (závada odkazem → oprava → revize),
+//                                         potvrzení poptávky, předplatné, odhlášení
 //   → e2e/sql/kontrola.sql (všechny e-maily z běhu Resend přijal: ověření účtu, poptávka, přijetí nabídky)
-//   → e2e/sql/uklid.sql (smaže zkušební firmu, účet i poptávku)
+//   → e2e/sql/uklid.sql (smaže zkušební firmu, účet, poptávky a zkušební SVJ)
 //
 // Výstup: řádek ✓/✗ za každý krok, na konci souhrn; při chybě snímek do e2e/out/. Kód 1 = něco selhalo.
 import { createRequire } from "node:module";
@@ -88,6 +89,13 @@ async function verejne() {
     await page.setViewportSize({ width: 1280, height: 800 });
     await checkPage(page, p, errors, { width: 1280 });
     await page.setViewportSize({ width: 390, height: 844 });
+  }, page);
+  await step("SVJ: stránka /svj vede na registraci, /dum bez přihlášení vede na přihlášení", async () => {
+    await checkPage(page, "/svj", errors);
+    const a = page.locator("main a[href*='next=/dum/novy']").first();
+    expect(await a.count() === 1, "na /svj chybí odkaz na založení SVJ");
+    await page.goto(base + "/dum/zavady", { waitUntil: "networkidle" });
+    expect(/\/prihlaseni/.test(page.url()), `/dum bez přihlášení: ${page.url()}`);
   }, page);
   await step("úvodní stránka: až 15 nejnovějších poptávek z různých oborů", async () => {
     await page.goto(base + "/", { waitUntil: "networkidle" });
@@ -424,6 +432,8 @@ async function testy() {
     expect(/Profi/.test(await page.locator("main").innerText()), "chybí tarify");
   }, page);
 
+  await svj(page, errors, st, tag);
+
   await step("úklid: smazat soubory zkušební firmy z úložiště", async () => {
     const sb = await supabaseAs(st.email);
     const { data: m } = await sb.from("memberships").select("company_id").limit(1).single();
@@ -439,6 +449,243 @@ async function testy() {
     await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/app"), { timeout: 30000 }), visible(page, "button", /Odhlásit/).click()]);
     await page.goto(base + "/app", { waitUntil: "networkidle" });
     expect(/prihlaseni/.test(page.url()), "po odhlášení jde dál otevřít aplikace");
+  }, page);
+}
+
+/**
+ * iRemeslo SVJ: založení společenství, jednotka a vlastník, hlášení závady odkazem bez přihlášení (s fotkou),
+ * stav a historie, oznámení nahlašovateli, oprava ze závady → poptávka přes iRemeslo → příloha → zaplaceno,
+ * revize s výpočtem příštího termínu, plakát s QR. Na konci smaže soubory SVJ z úložiště (záznamy smaže uklid.sql).
+ */
+const SVJ_NAME = "TEST e2e SVJ (smazat)";
+const isoDate = (d) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Prague" });
+const fmtIso = (iso) => { const [y, m, d] = iso.split("-"); return `${Number(d)}. ${Number(m)}. ${y}`; };
+const flat = (t) => t.replace(/[\s ]+/g, " ");
+
+async function svj(page, errors, st, tag) {
+  const today = isoDate(new Date());
+  const reporter = `delivered+e2e-${st.run}-hlaseni@resend.dev`;
+  const defectTitle = `Kape voda ve sklepě ${tag}`;
+  let reportPath = null, defectUrl = null, repairUrl = null;
+
+  await step("SVJ: založení společenství (bez SVJ přesměruje na /dum/novy)", async () => {
+    await page.goto(base + "/dum", { waitUntil: "networkidle", timeout: 90000 });
+    expect(new URL(page.url()).pathname === "/dum/novy", `bez SVJ vede /dum na ${page.url()}`);
+    const f = page.locator("[data-testid=svj-novy]");
+    await f.locator("input[name=name]").fill(SVJ_NAME);
+    await f.locator("input[name=street]").fill("Zkušební 12");
+    await f.locator("input[name=city]").fill("Brno");
+    await f.locator("input[name=zip]").fill("602 00");
+    await Promise.all([page.waitForURL(/\/dum\?vitejte=1/, { timeout: 60000 }), f.locator("button.btn-primary").click()]);
+    await page.locator("[data-testid=svj-vitejte]").waitFor({ timeout: 15000 });
+    const link = await page.inputValue("[data-testid=report-link]");
+    expect(/\/zavada\/[0-9a-f]{32}$/.test(link), `odkaz pro hlášení: ${link}`);
+    reportPath = new URL(link).pathname;
+  }, page);
+
+  for (const p of ["/dum", "/dum/zavady", "/dum/opravy", "/dum/revize", "/dum/jednotky", "/dum/nastaveni"]) {
+    await step(`SVJ: stránka ${p}`, () => checkPage(page, p, errors), page);
+  }
+
+  await step("SVJ: plakát s QR kódem pro vchod", async () => {
+    await checkPage(page, "/dum", errors);
+    await Promise.all([page.waitForURL(/\/dum\/plakat\//, { timeout: 30000 }), page.click("a:has-text('Vytisknout plakát')")]);
+    const p = page.locator("[data-testid=plakat]");
+    expect(await p.locator("svg").count() > 0, "plakát bez QR kódu");
+    expect(flat(await p.innerText()).includes("Zkušební 12"), "plakát bez adresy domu");
+  }, page);
+
+  await step("SVJ: jednotka a vlastník", async () => {
+    await checkPage(page, "/dum/jednotky", errors);
+    const f = page.locator("[data-testid=nova-jednotka]");
+    await f.locator("input[name=label]").fill("12");
+    await f.locator("input[name=floor]").fill("3");
+    await f.locator("input[name=area]").fill("68,5");
+    await f.locator("input[name=share]").fill("685/10000");
+    await f.locator("button.btn-primary").click();
+    await f.locator("[role=status]").waitFor({ timeout: 30000 });
+    const row = page.locator("[data-testid=jednotky-seznam] details").filter({ hasText: "68,5 m²" }).first();
+    await row.waitFor({ timeout: 15000 });
+    await row.locator("summary").first().click();
+    const pf = row.locator("[data-testid=pridat-osobu]");
+    await pf.locator("input[name=name]").fill("Jana Zkušební");
+    await pf.locator("input[name=email]").fill(`test-e2e-${st.run}-vlastnik@example.com`);
+    await pf.locator("button.btn-primary").click();
+    await pf.locator("[role=status]").waitFor({ timeout: 30000 });
+    await page.reload({ waitUntil: "networkidle" });
+    const text = flat(await page.locator("[data-testid=jednotky-seznam]").innerText());
+    expect(text.includes("Jana Zkušební (vlastník)") && text.includes("685/10000"), `seznam jednotek: ${text.slice(0, 200)}`);
+  }, page);
+
+  await step("SVJ: neplatný odkaz pro hlášení ukáže srozumitelnou zprávu", async () => {
+    const { page: z } = await newPage();
+    const r = await z.goto(base + "/zavada/" + "0".repeat(32), { waitUntil: "networkidle" });
+    expect((r?.status() ?? 0) < 500, `HTTP ${r?.status()}`);
+    expect(await z.locator("[data-testid=zavada-form]").count() === 0 && /neplatí|neplatný|nefunguje/i.test(await z.locator("main").innerText()), "neplatný odkaz ukazuje formulář");
+    await z.context().close();
+  }, page);
+
+  await step("SVJ: hlášení závady odkazem bez přihlášení, s fotkou", async () => {
+    expect(reportPath, "chybí odkaz z předchozího kroku");
+    const { page: z, errors: ze } = await newPage();
+    await checkPage(z, reportPath, ze);
+    expect(flat(await z.locator("main").innerText()).includes("Zkušební 12"), "formulář neukazuje adresu domu");
+    const f = z.locator("[data-testid=zavada-form]");
+    await f.locator("input[name=title]").fill(defectTitle);
+    await f.locator("input[name=location]").fill("sklep, kóje 12");
+    await f.locator("textarea[name=description]").fill("Ze stropu ve sklepě kape voda na regály, asi od stoupačky. Trvá to od včerejška.");
+    await z.locator("[data-testid=defect-photos]").setInputFiles([await pngFile(z, "zavada.png", "Kape voda")]);
+    await z.locator("button[aria-label='Odebrat fotku']").waitFor({ timeout: 60000 });
+    await f.locator("input[name=name]").fill("Petr Zkušební, byt 12");
+    await f.locator("input[name=email]").fill(reporter);
+    await f.locator("button.btn-primary").click();
+    const ok = z.locator("[data-testid=zavada-odeslano]");
+    await ok.waitFor({ timeout: 30000 });
+    expect(/závada č\. \d+ je nahlášená/.test(flat(await ok.innerText())), `potvrzení: ${await ok.innerText()}`);
+    expect(ze.length === 0, `chyba v prohlížeči – ${ze[0]}`);
+    await z.context().close();
+  }, page);
+
+  await step("SVJ: závada v seznamu, detail s fotkou a historií", async () => {
+    await checkPage(page, "/dum/zavady", errors);
+    const list = page.locator("[data-testid=zavady-seznam]");
+    await Promise.all([page.waitForURL(/\/dum\/zavady\/[0-9a-f-]{36}$/, { timeout: 30000 }), list.locator("a", { hasText: defectTitle }).first().click()]);
+    defectUrl = page.url();
+    await checkPage(page, new URL(defectUrl).pathname, errors);
+    const img = page.locator("[data-testid=zavada-fotky] img").first();
+    await img.waitFor({ timeout: 15000 });
+    await img.scrollIntoViewIfNeeded();
+    await img.evaluate((i) => i.complete && i.naturalWidth > 0 ? null : new Promise((ok, ko) => { i.onload = ok; i.onerror = () => ko(new Error("fotka závady se nenačetla")); }));
+    const hist = flat(await page.locator("[data-testid=zavada-historie]").innerText());
+    expect(hist.includes("Nahlášeno odkazem – Petr Zkušební"), `historie: ${hist.slice(0, 200)}`);
+    expect(flat(await page.locator("main").innerText()).includes(reporter), "detail neukazuje e-mail nahlašovatele");
+  }, page);
+
+  await step("SVJ: změna stavu závady a oznámení nahlašovateli e-mailem", async () => {
+    expect(defectUrl, "chybí detail závady");
+    await page.goto(defectUrl, { waitUntil: "networkidle" });
+    const sf = page.locator("[data-testid=zavada-stav-form]");
+    await sf.locator("select[name=status]").selectOption("resi_se");
+    await sf.locator("button").click();
+    await page.waitForFunction(() => document.querySelector("[data-testid=zavada-stav]")?.textContent?.includes("Řeší se"), null, { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector("[data-testid=zavada-historie]")?.textContent?.includes("Stav: Řeší se"), null, { timeout: 30000 });
+    const tf = page.locator("[data-testid=oznamit-nahlasovateli]");
+    await tf.locator("textarea[name=message]").fill("Instalatér přijde v pondělí dopoledne.");
+    await tf.locator("button.btn-primary").click();
+    await tf.locator("[role=status]").waitFor({ timeout: 30000 });
+  }, page);
+
+  await step("SVJ: oprava ze závady převezme popis", async () => {
+    expect(defectUrl, "chybí detail závady");
+    await page.goto(defectUrl, { waitUntil: "networkidle" });
+    await Promise.all([page.waitForURL(/\/dum\/opravy\/[0-9a-f-]{36}$/, { timeout: 30000 }), page.locator("[data-testid=zalozit-opravu] button.btn-primary").click()]);
+    repairUrl = page.url();
+    await checkPage(page, new URL(repairUrl).pathname, errors);
+    const t = await page.inputValue("[data-testid=oprava-form] input[name=title]");
+    expect(t === `Oprava: ${defectTitle}`, `oprava nepřevzala název závady: ${t}`);
+    expect((await page.inputValue("[data-testid=oprava-form] textarea[name=description]")).includes("kape voda"), "oprava nepřevzala popis závady");
+  }, page);
+
+  await step("SVJ: poptávka dodavatelům z opravy (čeká na potvrzení e-mailem)", async () => {
+    expect(repairUrl, "chybí oprava");
+    await page.goto(repairUrl, { waitUntil: "networkidle" });
+    const f = page.locator("[data-testid=oprava-poptavka]");
+    await f.locator("select[name=category]").selectOption("instalace");
+    await f.locator("input[name=budget_min]").fill("5000");
+    await f.locator("input[name=budget_max]").fill("15000");
+    await f.locator("input[name=contact_phone]").fill("777 123 456");
+    await f.locator("input[name=contact_email]").fill(`delivered+e2e-${st.run}-svj@resend.dev`);
+    await f.locator("button.btn-primary").click();
+    const box = page.locator("[data-testid=oprava-nabidky]");
+    await box.waitFor({ timeout: 30000 });
+    expect(/Čeká na potvrzení/.test(await box.innerText()), `stav poptávky: ${await box.innerText()}`);
+    await page.waitForFunction(() => document.querySelector("[data-testid=oprava-stav]")?.textContent?.includes("Poptávka"), null, { timeout: 15000 });
+  }, page);
+
+  await step("SVJ: faktura k opravě jako příloha (PDF), otevře se", async () => {
+    await page.goto(repairUrl, { waitUntil: "networkidle" });
+    await page.locator("[data-testid=oprava-priloha]").setInputFiles(await pdfFile(`faktura-svj-${tag}.pdf`, `<h1>Faktura SVJ ${tag}</h1>`));
+    const a = page.locator("[data-testid=prilohy] a", { hasText: `faktura-svj-${tag}.pdf` });
+    await a.waitFor({ timeout: 60000 });
+    const res = await page.request.get(base + (await a.getAttribute("href")));
+    expect(res.ok() && /pdf/.test(res.headers()["content-type"] ?? ""), `příloha: HTTP ${res.status()} ${res.headers()["content-type"]}`);
+  }, page);
+
+  await step("SVJ: oprava zaplacena → stav Zaplaceno a závada Vyřešeno", async () => {
+    await page.goto(repairUrl, { waitUntil: "networkidle" });
+    const f = page.locator("[data-testid=oprava-form]");
+    await f.locator("input[name=supplier_name]").fill("Instalatér Zkušební");
+    await f.locator("input[name=price_final]").fill("12 400");
+    await f.locator("input[name=invoice_number]").fill(`FV-${tag}`);
+    await f.locator("input[name=handed_over_on]").fill(today);
+    await f.locator("input[name=paid_on]").fill(today);
+    await f.locator("button.btn-primary").click();
+    await f.locator("[role=status]").waitFor({ timeout: 30000 });
+    await page.reload({ waitUntil: "networkidle" });
+    expect((await page.locator("[data-testid=oprava-stav]").innerText()).includes("Zaplaceno"), `stav opravy: ${await page.locator("[data-testid=oprava-stav]").innerText()}`);
+    await page.goto(defectUrl, { waitUntil: "networkidle" });
+    expect((await page.locator("[data-testid=zavada-stav]").innerText()).includes("Vyřešeno"), "závada po zaplacení opravy není vyřešená");
+  }, page);
+
+  await step("SVJ: revize – příští termín z intervalu, zapsání provedení, revizní zpráva", async () => {
+    const d = new Date(Date.now() + 10 * 86400000); d.setFullYear(d.getFullYear() - 5);
+    const last = isoDate(d);
+    await checkPage(page, "/dum/revize", errors);
+    const f = page.locator("[data-testid=nova-revize]");
+    await f.locator("select[name=kind]").selectOption("elektro");
+    expect(await f.locator("input[name=interval_months]").inputValue() === "60", "u elektro se nepředvyplnilo 60 měsíců");
+    await f.locator("input[name=last_on]").fill(last);
+    await f.locator("button.btn-primary").click();
+    await f.locator("[role=status]").waitFor({ timeout: 30000 });
+    await page.reload({ waitUntil: "networkidle" });
+    const row = page.locator("[data-testid=revize-seznam] details").filter({ hasText: "Revize elektroinstalace" }).first();
+    const sum = flat(await row.locator("summary").innerText());
+    expect(/za (9|10|11) dní/.test(sum), `termín revize: ${sum}`);
+    await row.locator("summary").click();
+    const done = row.locator("[data-testid=revize-provedena]");
+    await done.locator("button.btn-primary").click();
+    await done.locator("[role=status]").waitFor({ timeout: 30000 });
+    const n = new Date(); n.setFullYear(n.getFullYear() + 5);
+    await page.reload({ waitUntil: "networkidle" });
+    const row2 = page.locator("[data-testid=revize-seznam] details").filter({ hasText: "Revize elektroinstalace" }).first();
+    const sum2 = flat(await row2.locator("summary").innerText());
+    expect(sum2.includes(fmtIso(isoDate(n))) && sum2.includes(`naposledy ${fmtIso(today)}`), `po zapsání provedení: ${sum2}`);
+    await row2.locator("summary").click();
+    await row2.locator("[data-testid=revize-priloha]").setInputFiles(await pdfFile(`revize-${tag}.pdf`, "<h1>Revizní zpráva</h1>"));
+    await row2.locator("[data-testid=prilohy] a", { hasText: `revize-${tag}.pdf` }).waitFor({ timeout: 60000 });
+  }, page);
+
+  await step("SVJ: přehled s daty", async () => {
+    await checkPage(page, "/dum", errors);
+    const t = flat(await page.locator("main").innerText());
+    expect(/Jednotky 1 /.test(t) || /Jednotky\s*1/.test(t), `přehled: ${t.slice(0, 300)}`);
+  }, page);
+  for (const p of ["/dum/zavady?vse=1", "/dum/opravy", "/dum/revize", "/dum/jednotky"]) {
+    await step(`SVJ: stránka s daty ${p}`, () => checkPage(page, p, errors), page);
+  }
+
+  await step("SVJ úklid: smazat fotky a přílohy z úložiště", async () => {
+    const sb = await supabaseAs(st.email);
+    const { data: list, error } = await sb.from("svj").select("id").eq("name", SVJ_NAME);
+    if (error) throw error;
+    for (const s of list ?? []) {
+      const { data: ds, error: e2 } = await sb.from("svj_defects").select("photos_folder").eq("svj_id", s.id);
+      if (e2) throw e2;
+      s.svj_defects = ds ?? [];
+    }
+    let left = 0;
+    for (const s of list ?? []) {
+      for (const [bucket, prefixes] of [["svj-files", [s.id]], ["svj-photos", s.svj_defects.map((d) => d.photos_folder).filter(Boolean)]]) {
+        for (const pre of prefixes) {
+          const ls = async () => ((await sb.storage.from(bucket).list(pre, { limit: 1000 })).data ?? []).filter((f) => f.id).map((f) => `${pre}/${f.name}`);
+          const names = await ls();
+          if (names.length) { const { error: e } = await sb.storage.from(bucket).remove(names); if (e) throw e; }
+          left += (await ls()).length;
+        }
+      }
+    }
+    expect((list ?? []).length > 0, "zkušební SVJ nenalezeno");
+    expect(left === 0, `v úložišti SVJ zůstalo ${left} souborů`);
   }, page);
 }
 

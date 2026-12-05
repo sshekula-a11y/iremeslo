@@ -158,7 +158,7 @@ export default async function Home() {
                 a všechna tři do sebe zapadají: poptávka na opravu se dostane k řemeslníkům z oboru, ti pošlou nabídku
                 a celá zakázka až po fakturu zůstane na jednom místě.
               </p>
-              <p className="mt-3 text-[14px] text-muted">iRemeslo SVJ připravujeme. Už dnes ale může SVJ i správce zadat poptávku na opravu zdarma.</p>
+              <p className="mt-3 text-[14px] text-muted">iRemeslo SVJ je v betaverzi zdarma: závady přes QR kód, opravy, poptávky a revize s upozorněním.</p>
             </div>
             <ol className="grid gap-3 sm:grid-cols-3" aria-label="Jak řešení spolupracují">
               {ECOSYSTEM.map((e, i) => (

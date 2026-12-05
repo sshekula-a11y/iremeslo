@@ -42,7 +42,11 @@ export async function requireCompany(): Promise<ActiveCompany> {
     .eq("user_id", user.id);
   if (error) throw new Error(error.message);
   const rows = (data ?? []).filter((r) => r.companies);
-  if (rows.length === 0) redirect("/registrace-firmy");
+  if (rows.length === 0) {
+    // Člen výboru SVJ bez firmy patří do iRemeslo SVJ.
+    const { count } = await supabase.from("svj_members").select("svj_id", { count: "exact", head: true }).eq("user_id", user.id);
+    redirect(count ? "/dum" : "/registrace-firmy");
+  }
 
   const wanted = (await cookies()).get(COMPANY_COOKIE)?.value;
   const row = rows.find((r) => (r.companies as unknown as { id: string }).id === wanted) ?? rows[0]!;
