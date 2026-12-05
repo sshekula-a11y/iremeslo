@@ -32,7 +32,9 @@ export default async function AdminCatalog({ searchParams }: PageProps<"/ssh/kat
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/ssh/katalog/nova" className="btn-primary min-h-10">Přidat obor</Link>
+          <Link href="/ssh/katalog/nova" className="btn-primary min-h-10">Přidat hlavní kategorii</Link>
+          <Link href="/ssh/katalog/nova?typ=pod" className="btn-ghost min-h-10">Přidat podkategorii nebo službu</Link>
+          <Link href="/ssh/katalog/formulare" className="btn-ghost min-h-10">Formuláře a synonyma</Link>
           <Link href="/ssh/katalog/import" className="btn-ghost min-h-10">Import</Link>
           <a href="/ssh/katalog/export?format=json" className="btn-ghost min-h-10" download>Export JSON</a>
           <a href="/ssh/katalog/export?format=csv" className="btn-ghost min-h-10" download>Export CSV</a>

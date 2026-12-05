@@ -71,6 +71,49 @@ export async function moveCategory(id: string, parent: string | null): Promise<A
   return { ok: true, message: `Přesunuto: /obory/${data.path}` };
 }
 
+/**
+ * Pořadí přetažením: položku dá před `before` (nebo na konec) pod rodiče `parent` a sourozence přečísluje po 10.
+ * Když se mění rodič, jde o přesun (stará adresa se přesměruje).
+ */
+export async function reorderCategory(id: string, parent: string | null, before: string | null): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  if (!ID.test(id) || (parent !== null && !ID.test(parent)) || (before !== null && !ID.test(before))) return { error: "Neplatné ID." };
+  if (id === before) return { ok: true, message: "Beze změny." };
+  const { data: cur } = await supabase.from("categories").select("parent_id").eq("id", id).maybeSingle();
+  if (!cur) return { error: "Kategorie neexistuje." };
+  if (cur.parent_id !== parent) {
+    const { error } = await supabase.from("categories").update({ parent_id: parent }).eq("id", id);
+    if (error) return fail(error, "Přesun se nepodařil.");
+  }
+  const sib = supabase.from("categories").select("id, sort_order, name");
+  const { data: list, error: e2 } = await (parent ? sib.eq("parent_id", parent) : sib.is("parent_id", null)).order("sort_order").order("name");
+  if (e2 || !list) return { error: "Pořadí se nepodařilo načíst." };
+  const order = list.map((x) => x.id as string).filter((x) => x !== id);
+  const at = before ? order.indexOf(before) : -1;
+  order.splice(at >= 0 ? at : order.length, 0, id);
+  const old = new Map(list.map((x) => [x.id as string, x.sort_order as number]));
+  for (const [i, cid] of order.entries()) {
+    if (old.get(cid) === (i + 1) * 10) continue;
+    const { error } = await supabase.from("categories").update({ sort_order: (i + 1) * 10 }).eq("id", cid);
+    if (error) return fail(error, "Pořadí se nepodařilo uložit.");
+  }
+  const { data } = await supabase.from("categories").select("path").eq("id", id).maybeSingle();
+  refresh(data?.path);
+  return { ok: true, message: "Pořadí uloženo." };
+}
+
+/** Rychlé přepnutí ve stromu: aktivní / doporučená. */
+export async function toggleCategory(id: string, field: "is_active" | "is_featured", value: boolean): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  if (!ID.test(id) || !["is_active", "is_featured"].includes(field)) return { error: "Neplatné údaje." };
+  const { data, error } = await supabase.from("categories").update({ [field]: value }).eq("id", id).select("path, name").maybeSingle();
+  if (error) return fail(error, "Změnu se nepodařilo uložit.");
+  if (!data) return { error: "Kategorie neexistuje." };
+  refresh(data.path);
+  const what = field === "is_active" ? (value ? "aktivována" : "deaktivována (zmizí z webu i našeptávače)") : (value ? "označena jako doporučená" : "už není doporučená");
+  return { ok: true, message: `„${data.name}“ ${what}.` };
+}
+
 export async function deleteCategory(_: AdminState, f: FormData): Promise<AdminState> {
   const { supabase } = await requireAdmin();
   const id = String(f.get("id") ?? "");

@@ -7,7 +7,9 @@ export type CategoryRow = {
 };
 
 /** Pole kategorie (vytvoření i úprava). Rodiče nabízí bez sebe a svých podkategorií – cyklus hlídá i databáze. */
-export function CategoryFields({ c, parents, parentId }: { c?: CategoryRow; parents: { id: string; path: string; name: string; level: number }[]; parentId?: string | null }) {
+export function CategoryFields({ c, parents, parentId, requireParent = false }: {
+  c?: CategoryRow; parents: { id: string; path: string; name: string; level: number }[]; parentId?: string | null; requireParent?: boolean;
+}) {
   const options = c ? parents.filter((p) => p.id !== c.id && !p.path.startsWith(c.path + "/")) : parents;
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -20,8 +22,8 @@ export function CategoryFields({ c, parents, parentId }: { c?: CategoryRow; pare
       </div>
       <div className="sm:col-span-2">
         <label className="label" htmlFor="parent_id">Nadřazená položka</label>
-        <select className="field" id="parent_id" name="parent_id" defaultValue={c ? c.parent_id ?? "" : parentId ?? ""}>
-          <option value="">— hlavní obor (nejvyšší úroveň) —</option>
+        <select className="field" id="parent_id" name="parent_id" defaultValue={c ? c.parent_id ?? "" : parentId ?? ""} required={requireParent}>
+          <option value="">{requireParent ? "— vyberte, pod co položka patří —" : "— hlavní obor (nejvyšší úroveň) —"}</option>
           {options.map((p) => <option key={p.id} value={p.id}>{"  ".repeat(p.level - 1)}{p.name} ({p.path})</option>)}
         </select>
       </div>

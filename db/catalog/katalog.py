@@ -634,37 +634,46 @@ def q(v):
 
 
 def sql(rows, prof_map):
+    # Data jako jeden kompaktní JSON a jeden načítací blok (soubor je pak malý a jde nahrát i přes API).
+    slim = []
+    for r in rows:
+        x = {k: v for k, v in r.items() if v not in (None, [], {}, False) and k not in ("is_active",)}
+        x["sort_order"] = r["sort_order"]
+        slim.append(x)
+    data = json.dumps(slim, ensure_ascii=False, separators=(",", ":")).replace("$", "\\u0024")
     out = [
         "-- iŘemeslo – výchozí naplnění katalogu oborů (vygenerováno: python3 db/catalog/katalog.py; neupravovat ručně).",
         "-- Přidá jen chybějící položky (podle cesty); nic nepřepisuje, takže úpravy z administrace zůstanou.",
         "",
-        "do $$",
+        "do $seed$",
         "declare",
-        "  v_parent uuid;",
+        "  r jsonb;",
+        "  f jsonb;",
         "  v_id uuid;",
+        "  v_parent uuid;",
         "begin",
+        "  for r in select e from jsonb_array_elements($json$" + data + "$json$::jsonb) with ordinality t(e, n) order by n loop",
+        "    continue when exists (select 1 from public.categories where path = r ->> 'path');",
+        "    v_parent := (select id from public.categories where path = nullif(regexp_replace(r ->> 'path', '/?[^/]*$', ''), ''));",
+        "    insert into public.categories (parent_id, name, slug, description, sort_order, is_featured, icon, seo_title, seo_description, legacy_category)",
+        "    values (v_parent, r ->> 'name', regexp_replace(r ->> 'path', '^.*/', ''), r ->> 'description', (r ->> 'sort_order')::int,",
+        "            coalesce((r ->> 'is_featured')::boolean, false), r ->> 'icon', r ->> 'seo_title', r ->> 'seo_description', r ->> 'legacy_category')",
+        "    returning id into v_id;",
+        "    insert into public.category_synonyms (category_id, synonym)",
+        "      select v_id, x from jsonb_array_elements_text(coalesce(r -> 'synonyms', '[]')) x on conflict do nothing;",
+        "    insert into public.category_keywords (category_id, keyword)",
+        "      select v_id, x from jsonb_array_elements_text(coalesce(r -> 'keywords', '[]')) x on conflict do nothing;",
+        "    for f in select * from jsonb_array_elements(coalesce(r -> 'fields', '[]')) loop",
+        "      insert into public.category_form_fields (category_id, key, label, type, placeholder, help, required, sort_order, options, validation, show_if, repeatable)",
+        "      values (v_id, f ->> 'key', f ->> 'label', f ->> 'type', f ->> 'placeholder', f ->> 'help', coalesce((f ->> 'required')::boolean, false),",
+        "              coalesce((f ->> 'sort_order')::int, 0), coalesce(f -> 'options', '[]'), coalesce(f -> 'validation', '{}'),",
+        "              case when jsonb_typeof(f -> 'show_if') = 'object' then f -> 'show_if' end, coalesce((f ->> 'repeatable')::boolean, false))",
+        "      on conflict do nothing;",
+        "    end loop;",
+        "  end loop;",
+        "end $seed$;",
+        "",
     ]
-    for r in rows:
-        parent = r["path"].rsplit("/", 1)[0] if "/" in r["path"] else None
-        slug = r["path"].rsplit("/", 1)[-1]
-        out.append(f"  v_parent := {('(select id from public.categories where path = ' + q(parent) + ')') if parent else 'null'};")
-        out.append(f"  select id into v_id from public.categories where path = {q(r['path'])};")
-        out.append("  if v_id is null then")
-        out.append("    insert into public.categories (parent_id, name, slug, description, sort_order, is_featured, icon, seo_title, seo_description, legacy_category)")
-        out.append(f"    values (v_parent, {q(r['name'])}, {q(slug)}, {q(r['description'])}, {r['sort_order']}, {q(r['is_featured'])}, {q(r['icon'])}, "
-                   f"{q(r.get('seo_title'))}, {q(r.get('seo_description'))}, {q(r['legacy_category'])}) returning id into v_id;")
-        for s in r["synonyms"]:
-            out.append(f"    insert into public.category_synonyms (category_id, synonym) values (v_id, {q(s)}) on conflict do nothing;")
-        for k in r["keywords"]:
-            out.append(f"    insert into public.category_keywords (category_id, keyword) values (v_id, {q(k)}) on conflict do nothing;")
-        for f in r["fields"]:
-            out.append("    insert into public.category_form_fields (category_id, key, label, type, placeholder, help, required, sort_order, options, validation, show_if, repeatable)")
-            out.append(f"    values (v_id, {q(f['key'])}, {q(f['label'])}, {q(f['type'])}, {q(f.get('placeholder'))}, {q(f.get('help'))}, "
-                       f"{q(bool(f.get('required')))}, {f.get('sort_order', 0)}, {q(f.get('options', []))}, {q(f.get('validation', {}))}, "
-                       f"{q(f.get('show_if'))}, {q(bool(f.get('repeatable')))}) on conflict do nothing;")
-        out.append("  end if;")
-    out.append("end $$;")
-    out.append("")
     out.append("-- Vazba profesí (/remeslnici) na katalog – jen u existujících profesí.")
     for path, prof in prof_map:
         out.append(f"insert into public.category_professions (category_id, profession_slug) select c.id, p.slug from public.categories c, public.professions p "
