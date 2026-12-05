@@ -1442,6 +1442,15 @@ async function zivnosti(page) {
 }
 
 /** Specializace a kraje v nastavení (katalog služeb), upozornění, filtr „Moje obory“; dřívější profese a průmysl jsou odstraněné. */
+/** Klik do mapy krajů na bod v souřadnicích viewBoxu (0 0 1000 569). */
+async function clickMapPoint(page, svg, x, y) {
+  const pt = await svg.evaluate((el, [x, y]) => {
+    el.scrollIntoView({ block: "center" });
+    const m = el.getScreenCTM(); return { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f };
+  }, [x, y]);
+  await page.mouse.click(pt.x, pt.y);
+}
+
 async function obor(page) {
   await step("Nastavení: specializace z katalogu s kraji, upozornění, Moje obory", async () => {
     await page.goto(base + "/app/nastaveni#specializace", { waitUntil: "networkidle" });
@@ -1452,7 +1461,11 @@ async function obor(page) {
       const up = page.locator("#upozorneni");
       const um = up.locator("[data-testid=mapa-kraju-upozorneni]");
       expect(await up.locator("button", { hasText: /^Jihočeský$/ }).count() === 0, "pod mapou zůstala tlačítka krajů");
-      for (const k of ["praha", "stredocesky", "jihocesky", "plzensky", "karlovarsky"]) { await um.locator(`[data-region=${k}]`).click(); await page.waitForTimeout(150); }
+      // Středočeský má uprostřed díru pro Prahu – klikáme na místo jeho popisku, jako člověk
+      for (const k of ["praha", "stredocesky", "jihocesky", "plzensky", "karlovarsky"]) {
+        if (k === "stredocesky") await clickMapPoint(page, um, 400, 318); else await um.locator(`[data-region=${k}]`).click();
+        await page.waitForTimeout(150);
+      }
       expect(await um.locator("[aria-checked=true]").count() === 5, "mapa neukazuje vybraných 5 krajů (Praha jde vybrat klepnutím)");
       expect(/Praha, Středočeský, Jihočeský, Plzeňský, Karlovarský/.test(await up.locator("[data-testid=kraje-vybrano]").innerText()), "pod mapou chybí výčet vybraných krajů");
       expect(await um.locator("[data-region=vysocina]").getAttribute("aria-disabled") === "true", "šestý kraj na mapě má být zablokovaný");
