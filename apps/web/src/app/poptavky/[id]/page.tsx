@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
 import { DemoBadge } from "@/components/InquiryCard";
 import { photoUrl } from "@/lib/inquiry-photos";
+import { answerText, catalogHref } from "@/lib/catalog";
 import { requireCompany } from "@/lib/data";
 import { todayInPrague } from "@/lib/calendar";
 import { OfferPanel, type MyOffer } from "./OfferPanel";
@@ -94,6 +95,8 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
     }
   }
 
+  const { data: catData } = await supabase.rpc("inquiry_catalog_info", { p_id: q.id });
+  const catalog = (catData ?? { services: [], answers: [] }) as { services: { name: string; path: string; breadcrumb: string; primary: boolean }[]; answers: { label: string; value: unknown }[] };
   const qty = formatQuantity(q.quantity, q.unit);
   const budget = formatBudget(q);
   const back = inquiryHref(q);
@@ -119,6 +122,22 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
             <div><dt className="text-[13px] text-muted">Místo</dt><dd className="font-semibold">{q.city}{q.zip ? `, ${q.zip}` : ""}{q.region && REGION_LABEL[q.region] ? <span className="block text-[13px] font-normal text-muted">{REGION_LABEL[q.region]} kraj</span> : null}</dd></div>
             <div><dt className="text-[13px] text-muted">Termín</dt><dd className="font-semibold">{formatTerm(q.term, q.term_date, q.term_from)}</dd></div>
           </dl>
+
+          {catalog.services.length > 0 && (
+            <p className="mt-3 text-[14px]" data-testid="detail-sluzba">
+              Služba:{" "}
+              {catalog.services.map((x, i) => (
+                <span key={x.path}>{i > 0 && ", "}<Link href={catalogHref(x.path)} className="font-semibold underline" title={x.breadcrumb}>{x.name}</Link></span>
+              ))}
+            </p>
+          )}
+          {catalog.answers.length > 0 && (
+            <dl className="mt-3 grid gap-x-4 gap-y-2 text-[15px] sm:grid-cols-2" data-testid="detail-upresneni">
+              {catalog.answers.map((x) => (
+                <div key={x.label}><dt className="text-[13px] text-muted">{x.label}</dt><dd className="font-semibold">{answerText(x.value)}</dd></div>
+              ))}
+            </dl>
+          )}
 
           <h2 className="mt-5 font-display text-[17px] font-bold">Popis</h2>
           <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{q.description}</p>

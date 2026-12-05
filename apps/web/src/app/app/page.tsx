@@ -67,7 +67,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
     supabase.from("payments").select("paid_on, amount").eq("company_id", cid).gte("paid_on", `${firstMonth}-01`).lte("paid_on", lastDay(month)),
     supabase.from("expenses").select("issue_date, total").eq("company_id", cid).gte("issue_date", `${firstMonth}-01`).lte("issue_date", lastDay(month)),
     supabase.from("stock_items").select("qty, min_qty").eq("company_id", cid).not("min_qty", "is", null),
-    supabase.from("company_professions").select("profession_slug", { count: "exact", head: true }).eq("company_id", cid),
+    supabase.from("provider_categories").select("category_id", { count: "exact", head: true }).eq("company_id", cid),
     loadJobProfits(company, `${month}-01`, lastDay(month)),
     supabase.from("calendar_events").select("id, day, day_to, kind, time_from, time_to, title, note, jobs(title)").eq("company_id", cid)
       .lte("day", in14).or(`day_to.gte.${today},and(day_to.is.null,day.gte.${today})`).order("day").order("time_from", { nullsFirst: true }).limit(20),
@@ -150,10 +150,10 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
       </nav>
 
       {professionCount === 0 && company.role === "owner" && (
-        <Link href="/app/nastaveni#profese" className="card flex items-center justify-between gap-3 border-accent/40 bg-accent-soft p-4 hover:border-accent">
+        <Link href="/app/nastaveni#specializace" className="card flex items-center justify-between gap-3 border-accent/40 bg-accent-soft p-4 hover:border-accent">
           <span>
-            <span className="block font-display text-[17px] font-bold">Vyberte profese své firmy (až 5)</span>
-            <span className="block text-[14px] text-muted">Pak vám budeme posílat e-mailem nové poptávky z vašich oborů a v seznamu uvidíte jen ty své.</span>
+            <span className="block font-display text-[17px] font-bold">Nastavte specializace své firmy</span>
+            <span className="block text-[14px] text-muted">Vyberte služby, které děláte, a kraje – pošleme vám e-mailem poptávky přesně na ně a v seznamu uvidíte jen ty své.</span>
           </span>
           <span className="text-[20px] text-accent-ink" aria-hidden="true">→</span>
         </Link>

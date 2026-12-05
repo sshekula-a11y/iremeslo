@@ -4,11 +4,9 @@
  * Databáze stejná pravidla hlídá znovu (omezení tabulky a funkce submit_inquiry).
  */
 import { z } from "zod";
-import { CATEGORY_LABEL, REGION_LABEL, parseAmount } from "@/lib/inquiries";
+import { REGION_LABEL, parseAmount } from "@/lib/inquiries";
 
 const schema = z.object({
-  // obor řemesla, nebo „prumysl:<průmysl>“ u poptávky pro firmy
-  category: z.string().refine((v) => (v !== "prumysl" && !!CATEGORY_LABEL[v]) || /^prumysl:[a-z0-9]+(-[a-z0-9]+)*$/.test(v), "Vyberte obor."),
   title: z.string().trim().min(5, "Napište stručně, co poptáváte (alespoň 5 znaků).").max(120, "Název může mít nejvýše 120 znaků."),
   quantity: z.string().trim().transform((v) => v.replace(/\s/g, "").replace(",", "."))
     .refine((v) => v === "" || (/^\d+(\.\d{1,2})?$/.test(v) && Number(v) > 0), "Rozsah zadejte jako číslo, např. 500."),
@@ -31,9 +29,12 @@ const schema = z.object({
   contact_email: z.string().trim().toLowerCase().email("Zadejte platný e-mail – pošleme na něj odkaz k potvrzení."),
 });
 
-export type InquiryCheck = { error: string } | { payload: Record<string, string> };
+export type InquiryCheck = { error: string } | { payload: Record<string, unknown> & { contact_email: string } };
+/** Služba z katalogu (povinná), další obory a odpovědi dynamického formuláře služby. */
+export type CatalogPart = { category_id: string; extra_categories: string[]; answers: Record<string, unknown> };
 
-export function validateInquiry(form: FormData, today: string): InquiryCheck {
+export function validateInquiry(form: FormData, today: string, catalog: CatalogPart): InquiryCheck {
+  if (!/^[0-9a-f-]{36}$/.test(catalog.category_id)) return { error: "Vyberte obor nebo službu." };
   if (form.get("consent") !== "on") return { error: "Pro zveřejnění poptávky je potřeba souhlas s podmínkami." };
   const raw = Object.fromEntries(Object.keys(schema.shape).map((k) => [k, String(form.get(k) ?? "")]));
   const p = schema.safeParse(raw);
@@ -48,8 +49,7 @@ export function validateInquiry(form: FormData, today: string): InquiryCheck {
   }
   // Rozsah je nepovinný: bez něj se vybraná jednotka nepoužije (poptávka kvůli tomu nesmí neprojít).
   // Paušál se posílá bez rozsahu, rozsah bez jednotky zůstane jako číslo.
-  const [category, industry = ""] = v.category.split(":");
-  return { payload: { ...v, category: category!, industry, budget_min: String(budget.min), budget_max: String(budget.max),
+  return { payload: { ...v, ...catalog, extra_categories: catalog.extra_categories.slice(0, 3), budget_min: String(budget.min), budget_max: String(budget.max),
     quantity: v.unit === "pausal" ? "" : v.quantity, unit: v.quantity || v.unit === "pausal" ? v.unit : "" } };
 }
 
@@ -73,6 +73,8 @@ export function inquiryError(message: string): string {
   if (message.includes("telefon")) return "Vyplňte telefon – řemeslníci se ozývají nejčastěji telefonem.";
   if (message.includes("rozpočet")) return message.charAt(0).toUpperCase() + message.slice(1) + ".";
   if (message.includes("průmysl")) return "Vyberte průmysl.";
+  if (/^(vyplňte|přiložte|vyberte|zadejte číslo|zadejte datum|hodnota mimo|příliš dlouhý|neplatný tvar|neplatná hodnota):/.test(message)) return message.charAt(0).toUpperCase() + message.slice(1) + ".";
+  if (message.includes("službu z nabídky") || message.includes("obory z nabídky")) return "Vyberte obor nebo službu z nabídky.";
   if (message.includes("fotky")) return "Fotky se nepodařilo připojit. Odeberte je a přidejte znovu.";
   if (message.includes("termín") || message.includes("datum") || message.includes("dokončení")) return message.charAt(0).toUpperCase() + message.slice(1) + ".";
   return "Poptávku se nepodařilo odeslat. Zkontrolujte údaje a zkuste to znovu.";

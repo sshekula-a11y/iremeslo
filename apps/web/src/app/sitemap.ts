@@ -5,6 +5,8 @@ import { SITE_URL } from "@/lib/site";
 import { LANDINGS } from "@/lib/landings";
 import { inquiryHref, inquiryListHref, type InquiryList } from "@/lib/inquiries";
 import { listProfessions } from "@/lib/professions";
+import { catalogSitemap } from "@/lib/catalog/server";
+import { catalogHref } from "@/lib/catalog";
 
 // Mapa webu se obnovuje každou hodinu (nové poptávky), ne při každém dotazu robota.
 export const revalidate = 3600;
@@ -51,8 +53,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const professions = (await listProfessions()).map((p) => ({
       url: `${SITE_URL}/remeslnici/${p.slug}`, lastModified: p.updated_at, changeFrequency: "weekly" as const, priority: 0.7,
     }));
+    // katalog oborů: jen stránky s obsahem (tenké mají noindex)
+    const catalog = (await catalogSitemap()).map((c) => ({
+      url: `${SITE_URL}${catalogHref(c.path)}`, lastModified: c.updated_at, changeFrequency: "weekly" as const, priority: c.level === 1 ? 0.8 : 0.6,
+    }));
     const listPages = [...lists].map(([h, at]) => ({ url: `${SITE_URL}${h}`, lastModified: at, changeFrequency: "daily" as const, priority: 0.7 }));
-    return [...pages, { url: `${SITE_URL}/remeslnici`, changeFrequency: "weekly", priority: 0.7 }, ...professions, ...listPages, ...items];
+    return [...pages, { url: `${SITE_URL}/remeslnici`, changeFrequency: "weekly", priority: 0.7 }, ...professions,
+      { url: `${SITE_URL}/obory`, changeFrequency: "weekly", priority: 0.8 }, ...catalog, ...listPages, ...items];
   } catch {
     return pages;
   }

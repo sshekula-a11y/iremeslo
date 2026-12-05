@@ -19,6 +19,7 @@ export function SiteFooter() {
         <Col title="Pro zákazníky">
           <Link href="/poptavky/nova" className={link}>Zadat poptávku zdarma</Link>
           <Link href="/poptavky" className={link}>Všechny poptávky</Link>
+          <Link href="/obory" className={link}>Obory a služby</Link>
           <Link href="/remeslnici" className={link}>Řemeslníci podle oboru</Link>
           <Link href="/remeslnici/instalater" className={link}>Instalatér</Link>
           <Link href="/remeslnici/elektrikar" className={link}>Elektrikář</Link>

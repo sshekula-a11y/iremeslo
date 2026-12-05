@@ -13,3 +13,8 @@ with u as (
   returning 1
 )
 select (select count(*) from u) as overeno_uctu, (select count(*) from i) as pripraveno_poptavek;
+
+-- 3) zkušební přesměrování staré adresy oboru (test 301 v katalogu); smaže ho e2e/sql/uklid.sql
+insert into public.category_redirects (old_path, category_id)
+select 'e2e-test-presmerovani', id from public.categories where path = 'remeslne-prace/maliri-naterace/malovani-interieru'
+on conflict (old_path) do nothing;

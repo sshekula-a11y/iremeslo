@@ -525,6 +525,43 @@ end $$;
 revoke all on function public.catalog_node(text) from public;
 grant execute on function public.catalog_node(text) to anon, authenticated;
 
+/**
+ * Stránky katalogu do mapy webu: jen viditelné a „ne tenké“ (stejné pravidlo jako indexable() v apps/web/src/lib/catalog/server.ts:
+ * popis aspoň 150 znaků, nebo aspoň 3 podkategorie, nebo dodavatel či otevřená poptávka v podstromu).
+ */
+create or replace function public.catalog_sitemap() returns jsonb
+language sql stable security definer set search_path = public, pg_temp as $$
+  with recursive vis as (
+    select c.* from public.categories c where c.parent_id is null and c.is_active
+    union all
+    select c.* from public.categories c join vis on c.parent_id = vis.id where c.is_active
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('path', v.path, 'updated_at', v.updated_at, 'level', v.level) order by v.path), '[]'::jsonb)
+  from vis v
+  where length(coalesce(v.description, '')) >= 150
+     or (select count(*) from public.categories y where y.parent_id = v.id and y.is_active) >= 3
+     or exists (select 1 from public.provider_categories pc join public.categories d on d.id = pc.category_id
+                where d.path = v.path or d.path like v.path || '/%')
+     or exists (select 1 from app.inquiry_categories ic join app.inquiries i on i.id = ic.inquiry_id join public.categories d on d.id = ic.category_id
+                where (d.path = v.path or d.path like v.path || '/%') and i.status = 'open' and not i.is_demo and i.expires_at >= now())
+$$;
+revoke all on function public.catalog_sitemap() from public;
+grant execute on function public.catalog_sitemap() to anon, authenticated;
+
+/** Otevřené skutečné poptávky v kategorii a jejích podkategoriích (karty na stránce /obory/…). */
+create or replace function public.catalog_inquiries(p_path text, p_limit int default 6) returns jsonb
+language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(jsonb_agg(app.inquiry_public(x) order by x.created_at desc), '[]'::jsonb) from (
+    select i.* from app.inquiries i
+    where i.status = 'open' and not i.is_demo and i.expires_at >= now()
+      and exists (select 1 from app.inquiry_categories ic join public.categories d on d.id = ic.category_id
+                  where ic.inquiry_id = i.id and (d.path = p_path or d.path like p_path || '/%'))
+    order by i.created_at desc limit least(greatest(coalesce(p_limit, 6), 1), 24)
+  ) x
+$$;
+revoke all on function public.catalog_inquiries(text, int) from public;
+grant execute on function public.catalog_inquiries(text, int) to anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Odpovědi dynamického formuláře – kontrola na serveru
 -- ---------------------------------------------------------------------------
@@ -622,6 +659,20 @@ language sql stable security definer set search_path = public, pg_temp as $$
   where p_answers ? (f ->> 'key')
 $$;
 
+/** Služba z katalogu a odpovědi formuláře u zveřejněné poptávky (detail poptávky; jen otevřené a uzavřené). */
+create or replace function public.inquiry_catalog_info(p_id uuid) returns jsonb
+language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'services', coalesce((select jsonb_agg(jsonb_build_object('name', c.name, 'path', c.path, 'breadcrumb', app.category_breadcrumb(c.id), 'primary', ic.is_primary)
+                          order by ic.is_primary desc, c.path)
+                        from app.inquiry_categories ic join public.categories c on c.id = ic.category_id
+                        where ic.inquiry_id = i.id and app.category_visible(c.id)), '[]'::jsonb),
+    'answers', app.inquiry_answers_view(i.category_id, coalesce(i.form_answers, '{}'::jsonb)))
+  from app.inquiries i where i.id = p_id and i.status in ('open', 'closed')
+$$;
+revoke all on function public.inquiry_catalog_info(uuid) from public;
+grant execute on function public.inquiry_catalog_info(uuid) to anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Specializace dodavatelů
 -- ---------------------------------------------------------------------------
@@ -652,7 +703,8 @@ grant execute on function public.set_provider_categories(uuid, jsonb) to authent
 create or replace function public.provider_categories_list(p_company uuid) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
   select case when app.is_member(p_company) then coalesce(jsonb_agg(jsonb_build_object('category_id', c.id, 'name', c.name, 'path', c.path,
-           'breadcrumb', app.category_breadcrumb(c.id), 'regions', to_jsonb(pc.regions), 'active', app.category_visible(c.id))
+           'breadcrumb', app.category_breadcrumb(c.id), 'regions', to_jsonb(pc.regions), 'active', app.category_visible(c.id),
+           'legacy', app.category_legacy(c.id))
          order by c.path), '[]'::jsonb) end
   from public.provider_categories pc join public.categories c on c.id = pc.category_id
   where pc.company_id = p_company

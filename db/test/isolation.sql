@@ -2103,6 +2103,21 @@ delete from net._test_requests;
 select app.process_inquiry_alerts('instant') \g /dev/null
 select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a' and body ->> 'html' like '%Oprava DSG Octavia%' and body ->> 'html' like '%vaší specializace%'), 1, 'upozornění: specialista dostane e-mail s důvodem');
 select t_text((select reason from app.inquiry_matches where inquiry_id = :'inq_dsg' and company_id = :'company_a'), 'specialista', 'audit párování: důvod oslovení');
+-- veřejné zobrazení: služba a odpovědi na detailu, poptávky a mapa webu katalogu, starý obor specializace
+update app.inquiries set expires_at = now() + interval '30 days', is_demo = false where id = :'inq_dsg';
+set role anon;
+select t_text((inquiry_catalog_info(:'inq_dsg') -> 'services' -> 0 ->> 'path'), 'auto-moto/automaticke-prevodovky/oprava-dsg', 'detail poptávky: služba z katalogu');
+select t_eq((select count(*)::int from jsonb_array_elements(inquiry_catalog_info(:'inq_dsg') -> 'answers') a where a -> 'value' = to_jsonb('Škoda'::text)), 1, 'detail poptávky: odpovědi formuláře s popisky');
+select t_eq((select count(*)::int from jsonb_array_elements(catalog_inquiries('auto-moto', 6)) q where q ->> 'title' = 'Oprava DSG Octavia'), 1, 'stránka oboru: poptávky z podkategorií');
+select t_eq((select count(*)::int from jsonb_array_elements(catalog_inquiries('cisteni-uklid', 6))), 0, 'stránka oboru: cizí poptávky ne');
+select t_eq((select count(*)::int from jsonb_array_elements(catalog_sitemap()) x where x ->> 'path' = 'auto-moto/automaticke-prevodovky/oprava-dsg'), 1, 'mapa webu: služba s poptávkou a specialistou');
+select t_eq((select count(*)::int from jsonb_array_elements(catalog_sitemap()) x where x ->> 'path' = 'auto-moto'), 1, 'mapa webu: hlavní obor');
+select t_fails($q$select provider_categories_list('00000000-0000-0000-0000-000000000000') -> 0$q$, 'anonym nevidí specializace');
+reset role;
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_text((provider_categories_list(:'company_a') -> 0 ->> 'legacy'), 'auto', 'specializace: starý obor pro filtr Moje obory');
+reset role;
 -- starší poptávka bez katalogu se páruje přes pevnou kategorii
 select set_config('request.jwt.claim.sub', '', false) \g /dev/null
 insert into app.inquiries (status, confirmed_at, category, region, title, description, city, term, contact_name, contact_email, token_hash)

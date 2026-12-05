@@ -12,7 +12,7 @@ export interface AlertState { enabled: boolean; frequency: "instant" | "daily"; 
 /**
  * Upozornění na nové poptávky: zapnout/vypnout a z jakých krajů (nejvýš 5). Každá poptávka chodí
  * v samostatném e-mailu ihned po zveřejnění (bez volby frekvence a bez rozdílu tarifu) – ukládá se vždy „instant“.
- * Obory se berou z profesí a průmyslů firmy (sekce nad tím), aby se nic nezadávalo dvakrát.
+ * Obory se berou ze specializací firmy (sekce nad tím), aby se nic nezadávalo dvakrát. Kraje zde platí pro specializace bez vlastních krajů.
  */
 export function AlertSettings({ initial, professions, industries = [], verified, canEdit, received30d }: {
   initial: AlertState; professions: string[]; industries?: string[]; verified: boolean; canEdit: boolean; received30d: number;
@@ -39,7 +39,7 @@ export function AlertSettings({ initial, professions, industries = [], verified,
   };
 
   const blocker = !verified ? "Upozornění začnou chodit, jakmile se ověří IČO firmy v ARES."
-    : fields.length === 0 ? "Nejdřív vyberte výše profese (řemeslníci) nebo průmysl (firmy) – podle nich vybíráme poptávky." : null;
+    : fields.length === 0 ? "Nejdřív výše nastavte specializace – podle nich vybíráme poptávky." : null;
 
   return (
     <section id="upozorneni" className="card scroll-mt-20 space-y-4 p-4 sm:p-5" aria-labelledby="upozorneni-title">
@@ -48,7 +48,7 @@ export function AlertSettings({ initial, professions, industries = [], verified,
           <h2 id="upozorneni-title" className="font-display text-[17px] font-bold">Upozornění na nové poptávky</h2>
           <p className="text-[14px] text-muted">
             {s.enabled
-              ? <>Pošleme e-mail s odkazem na poptávku, když zákazník {allCz ? "kdekoli v ČR" : "ve vybraných krajích"} zadá poptávku, která se hodí k vašim profesím nebo průmyslu{fields.length ? <> (<strong className="text-ink">{fields.join(", ")}</strong>)</> : ""}.</>
+              ? <>Pošleme e-mail s odkazem na poptávku, když zákazník {allCz ? "kdekoli v ČR" : "ve vybraných krajích"} zadá poptávku, která se hodí k vašim specializacím{fields.length ? <> (<strong className="text-ink">{fields.join(", ")}</strong>)</> : ""}.</>
               : "Upozornění jsou vypnutá – nové poptávky najdete jen v seznamu poptávek."}
           </p>
         </div>

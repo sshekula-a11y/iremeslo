@@ -7,6 +7,8 @@ import { requireCompany } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { fromHundredths, parseInput } from "@/lib/money";
 import { parseTheme, themeValue } from "@/lib/documents/themes";
+import { REGIONS } from "@/lib/inquiries";
+import { MAX_SPECIALIZATIONS } from "@/lib/catalog";
 
 export type SettingsState = { ok?: boolean; error?: string };
 
@@ -160,5 +162,30 @@ export async function saveProfessions(slugs: string[]): Promise<SettingsState> {
   if (error) return { error: error.message.includes("nejvýše 5") ? "Vyberte nejvýše 5 profesí." : "Profese se nepodařilo uložit." };
   revalidatePath("/app/nastaveni");
   revalidatePath("/app");
+  return { ok: true };
+}
+
+/**
+ * Specializace firmy v katalogu služeb (nejvýš 30) a u každé volitelně kraje, kde ji nabízí.
+ * Podle nich párujeme poptávky (app.inquiry_candidates). Bez krajů platí kraje z upozornění, jinak celá ČR.
+ */
+export async function saveSpecializations(items: { category_id: string; regions: string[] }[]): Promise<SettingsState> {
+  const company = await requireCompany();
+  if (company.role !== "owner") return { error: "Specializace může měnit jen majitel firmy." };
+  const regionIds = new Set(REGIONS.map(([k]) => k));
+  const seen = new Set<string>();
+  const clean = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    if (typeof it?.category_id !== "string" || !/^[0-9a-f-]{36}$/.test(it.category_id) || seen.has(it.category_id)) continue;
+    seen.add(it.category_id);
+    clean.push({ category_id: it.category_id, regions: [...new Set((it.regions ?? []).filter((r) => regionIds.has(r as never)))] });
+  }
+  if (clean.length > MAX_SPECIALIZATIONS) return { error: `Vyberte nejvýše ${MAX_SPECIALIZATIONS} specializací.` };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_provider_categories", { p_company: company.id, p_items: clean });
+  if (error) return { error: error.message.includes("neaktivní") ? "Některá služba už v katalogu není – odeberte ji a vyberte jinou." : "Specializace se nepodařilo uložit." };
+  revalidatePath("/app/nastaveni");
+  revalidatePath("/app");
+  revalidatePath("/poptavky");
   return { ok: true };
 }

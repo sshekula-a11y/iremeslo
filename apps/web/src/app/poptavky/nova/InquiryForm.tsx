@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { INQUIRY_CATEGORIES, INQUIRY_TERMS, INQUIRY_UNITS, REGIONS, parseAmount, regionFromZip } from "@/lib/inquiries";
+import { INQUIRY_TERMS, INQUIRY_UNITS, REGIONS, parseAmount, regionFromZip } from "@/lib/inquiries";
 import { pushEvent } from "@/lib/consent";
 import { PhotoPicker } from "./PhotoPicker";
 import { createClient } from "@/lib/supabase/client";
 import { inquiryError, validateInquiry } from "./validate";
 import { EmailTypoHint } from "@/components/EmailTypoHint";
+import { ServicePicker, type PickedCategory } from "@/components/catalog/ServicePicker";
+import { DynamicFields } from "@/components/catalog/DynamicFields";
+import { MAX_EXTRA_CATEGORIES, collectAnswers, missingRequired, type FormField, type Suggestion } from "@/lib/catalog";
 
 const STEPS = ["Co poptáváte", "Kde a kdy", "Kontakt"] as const;
 
@@ -24,7 +27,6 @@ function fieldMessage(el: Field): string | null {
   if (el.checkValidity()) return null;
   const v = el.validity;
   switch (el.name) {
-    case "category": return "Vyberte obor.";
     case "title": return "Napište stručně, co poptáváte (alespoň 5 znaků).";
     case "quantity": return "Rozsah zadejte jako číslo, např. 500.";
     case "budget_min": return v.valueMissing ? "Zadejte, od jaké částky počítáte." : "Částku zadejte v Kč, např. 50 000.";
@@ -45,6 +47,7 @@ const Req = () => <span className="text-warn" aria-hidden="true"> *</span>;
 /** Rozepsaná poptávka v prohlížeči (jen na tomto zařízení; souhlas a past na roboty se neukládají). */
 const DRAFT_KEY = "iremeslo-poptavka-koncept";
 const NOT_SAVED = new Set(["consent", "web"]);
+const PICK_KEY = "category_pick";
 
 type Draft = Record<string, string>;
 function readDraft(): Draft | null {
@@ -66,9 +69,7 @@ function clearDraft() {
 }
 
 /** Poptávka ve třech krocích: Co → Kde a kdy → Kontakt. Rozepsané údaje se průběžně ukládají v prohlížeči. */
-export function InquiryForm({ today, defaultCategory = "", industries = [] }: {
-  today: string; defaultCategory?: string; industries?: { slug: string; name: string }[];
-}) {
+export function InquiryForm({ today, initialPick = null }: { today: string; initialPick?: PickedCategory | null }) {
   const router = useRouter();
   const [state, setState] = useState<{ error?: string }>({});
   const [pending, setPending] = useState(false);
@@ -86,6 +87,15 @@ export function InquiryForm({ today, defaultCategory = "", industries = [] }: {
   const [uploading, setUploading] = useState(false);
   const [photoKey, setPhotoKey] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Služba z katalogu, další obory (nejvýš 3) a pole formuláře podle služby
+  const [pick, setPick] = useState<PickedCategory | null>(initialPick);
+  const [extras, setExtras] = useState<PickedCategory[]>([]);
+  const [addExtra, setAddExtra] = useState(false);
+  const [form, setForm] = useState<{ id: string; fields: FormField[] } | null>(null);
+  const fields = useMemo(() => (pick && form?.id === pick.id ? form.fields : []), [pick, form]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [answersInit, setAnswersInit] = useState<Record<string, unknown>>({});
+  const [suggest, setSuggest] = useState<Suggestion[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
   const sections = useRef<(HTMLElement | null)[]>([]);
   const topRef = useRef<HTMLDivElement>(null);
@@ -106,11 +116,64 @@ export function InquiryForm({ today, defaultCategory = "", industries = [] }: {
     if (d.term_from) setTermFrom(d.term_from);
     if (d.term_date) setTermDate(d.term_date);
     if (d.photos_folder && /^[0-9a-f-]{36}$/.test(d.photos_folder)) setPhotosFolder(d.photos_folder);
+    if (d[PICK_KEY]) {
+      try {
+        const saved = JSON.parse(d[PICK_KEY]) as { pick?: PickedCategory | null; extras?: PickedCategory[] };
+        if (saved.pick?.id) setPick(saved.pick);
+        if (Array.isArray(saved.extras)) setExtras(saved.extras.slice(0, MAX_EXTRA_CATEGORIES));
+      } catch { /* starý koncept */ }
+    }
+    const a = Object.fromEntries(Object.entries(d).filter(([k]) => k.startsWith("a_")).map(([k, v]) => [k.slice(2), v]));
+    if (Object.keys(a).length) setAnswersInit(a);
     if (d.region) { setRegion(d.region); setRegionTouched(true); }
     else if (d.zip) { const r = regionFromZip(d.zip); if (r) setRegion(r); }
     setRestored(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
+
+  // Pole formuláře podle vybrané služby (zděděná z nadřazených kategorií + vlastní).
+  useEffect(() => {
+    if (!pick) return;
+    let live = true;
+    const id = pick.id;
+    fetch(`/api/categories/${id}/form`).then((r) => r.json()).then((f: FormField[]) => { if (live) setForm({ id, fields: Array.isArray(f) ? f : [] }); }).catch(() => {});
+    return () => { live = false; };
+  }, [pick]);
+  // Výběr služby patří do konceptu (skryté pole se mění bez události formuláře).
+  useEffect(() => { requestAnimationFrame(() => formRef.current && writeDraft(formRef.current)); }, [pick, extras]);
+
+  /** Návrh oboru z názvu a popisu (když zákazník službu ještě nevybral). */
+  const suggestFromText = () => {
+    const f = formRef.current;
+    if (!f || pick) return;
+    const text = `${(f.elements.namedItem("title") as HTMLInputElement | null)?.value ?? ""} ${(f.elements.namedItem("description") as HTMLTextAreaElement | null)?.value ?? ""}`.trim();
+    if (text.length < 5) return;
+    fetch("/api/categories/classify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) })
+      .then((r) => r.json()).then((d: Suggestion[]) => setSuggest(Array.isArray(d) ? d.slice(0, 3) : [])).catch(() => {});
+  };
+  const choose = (c: PickedCategory | null) => {
+    setPick(c); setSuggest([]); setFieldErrors({}); setAnswersInit({});
+    setErrors((e) => { const n = { ...e }; delete n.category; return n; });
+    if (c) setExtras((x) => x.filter((y) => y.id !== c.id));
+  };
+  /** Služba a povinná pole služby (vlastní kontrola – pole se mění podle výběru). */
+  const serviceValid = () => {
+    if (!pick) {
+      setErrors((e) => ({ ...e, category: "Vyberte obor nebo službu – napište, co potřebujete, a vyberte z nabídky." }));
+      document.getElementById("category")?.focus();
+      return false;
+    }
+    const f = formRef.current;
+    const a = f ? collectAnswers(new FormData(f), fields) : {};
+    const miss = missingRequired(fields, a, !!photosFolder);
+    if (miss) {
+      setFieldErrors({ [miss.key]: miss.type === "file" ? `Přiložte: ${miss.label}.` : `Vyplňte: ${miss.label}.` });
+      (document.getElementById(`f-${miss.key}`) ?? document.querySelector<HTMLElement>("[data-testid=pole-sluzby]"))?.focus();
+      return false;
+    }
+    setFieldErrors({});
+    return true;
+  };
 
   /** Zkontroluje jedno pole a ukáže / skryje hlášku pod ním. */
   const checkField = (el: Field) => {
@@ -139,6 +202,7 @@ export function InquiryForm({ today, defaultCategory = "", industries = [] }: {
     requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   const next = () => {
+    if (step === 0 && !serviceValid()) { stepValid(0); return; }
     const bad = stepValid(step);
     if (bad) { bad.focus(); return; }
     go(step + 1);
@@ -163,7 +227,7 @@ export function InquiryForm({ today, defaultCategory = "", industries = [] }: {
           <button type="button" className="font-semibold text-accent-ink underline" onClick={() => {
             clearDraft();
             formRef.current?.reset();
-            setTerm("flexible"); setBudgetKind("range"); setTermFrom(""); setTermDate(""); setRegion(""); setRegionTouched(false); setPhotosFolder(""); setPhotoKey((k) => k + 1); setRestored(false); go(0);
+            setTerm("flexible"); setBudgetKind("range"); setTermFrom(""); setTermDate(""); setRegion(""); setRegionTouched(false); setPhotosFolder(""); setPhotoKey((k) => k + 1); setRestored(false); setPick(initialPick); setExtras([]); setAnswersInit({}); go(0);
           }}>Začít znovu</button>
         </p>
       )}
@@ -184,6 +248,7 @@ export function InquiryForm({ today, defaultCategory = "", industries = [] }: {
       if (!started.current) { started.current = true; pushEvent("inquiry_start"); }
     }} onSubmit={(e) => {
       e.preventDefault();
+      if (!serviceValid()) { setStep(0); return; }
       for (let i = 0; i < STEPS.length; i++) {
         const bad = stepValid(i);
         if (bad) { setStep(i); requestAnimationFrame(() => bad.focus()); return; }
@@ -191,7 +256,9 @@ export function InquiryForm({ today, defaultCategory = "", industries = [] }: {
       const data = new FormData(e.currentTarget);
       // Past na roboty: vyplněné skryté pole nebo odeslání do 3 s od otevření – tváříme se, že je hotovo.
       if (String(data.get("web") ?? "") !== "" || Date.now() - openedAt < 3000) { router.push("/poptavky/odeslano"); return; }
-      const check = validateInquiry(data, today);
+      const check = validateInquiry(data, today, {
+        category_id: pick!.id, extra_categories: extras.map((x) => x.id), answers: collectAnswers(data, fields),
+      });
       if ("error" in check) { setState({ error: check.error }); return; }
       setPending(true);
       setState({});
@@ -206,24 +273,43 @@ export function InquiryForm({ today, defaultCategory = "", industries = [] }: {
       <section ref={(el) => { sections.current[0] = el; }} hidden={step !== 0} className="card space-y-4 p-5 sm:p-6">
         <h2 className="font-display text-[19px] font-bold">Co poptáváte</h2>
         <div>
-          <label className="label" htmlFor="category">Obor<Req /></label>
-          <select className="field" id="category" name="category" required defaultValue={defaultCategory}>
-            <option value="" disabled>Vyberte obor</option>
-            <optgroup label="Řemesla a stavba">
-              {INQUIRY_CATEGORIES.filter(([v]) => v !== "prumysl").map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </optgroup>
-            {industries.length > 0 && (
-              <optgroup label="Průmysl a služby pro firmy">
-                {industries.map((i) => <option key={i.slug} value={`prumysl:${i.slug}`}>{i.name}</option>)}
-              </optgroup>
-            )}
-          </select>
-          <p className="mt-1 text-[13px] text-muted">Poptávku pošleme e-mailem řemeslníkům a firmám, které v tomto oboru nebo průmyslu působí ve vašem kraji.</p>
+          <label className="label" htmlFor="category">Co potřebujete udělat<Req /></label>
+          <ServicePicker id="category" value={pick} onPick={choose} invalid={!!errors.category} describedBy={errors.category ? "category-chyba" : "category-napoveda"} />
+          <input type="hidden" name={PICK_KEY} value={JSON.stringify({ pick, extras })} />
+          <p id="category-napoveda" className="mt-1 text-[13px] text-muted">Napište službu vlastními slovy a vyberte z nabídky. Poptávku pošleme firmám, které se na ni specializují ve vašem kraji.</p>
           {err("category")}
+          {!pick && suggest.length > 0 && (
+            <div className="mt-2 rounded-xl bg-accent-soft px-3 py-2.5 text-[14px]" data-testid="navrh-oboru">
+              <p className="font-semibold">Podle popisu to vypadá na:</p>
+              <ul className="mt-1 space-y-1">
+                {suggest.map((x) => (
+                  <li key={x.id}>
+                    <button type="button" className="text-left text-accent-ink underline" onClick={() => choose({ id: x.id, name: x.name, path: x.path, breadcrumb: x.breadcrumb })}>
+                      {x.name}
+                    </button> <span className="text-muted">– {x.breadcrumb}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {pick && (
+            <div className="mt-2 space-y-2">
+              {extras.map((x) => (
+                <p key={x.id} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2 text-[14px]">
+                  <span><span className="font-semibold">{x.name}</span> <span className="text-muted">– {x.breadcrumb}</span></span>
+                  <button type="button" className="text-accent-ink underline" aria-label={`Odebrat obor ${x.name}`} onClick={() => setExtras(extras.filter((y) => y.id !== x.id))}>Odebrat</button>
+                </p>
+              ))}
+              {extras.length < MAX_EXTRA_CATEGORIES && (addExtra
+                ? <ServicePicker id="category-dalsi" value={null} exclude={[pick.id, ...extras.map((x) => x.id)]} placeholder="další obor, např. elektrikář"
+                    onPick={(c) => { if (c) setExtras([...extras, c]); setAddExtra(false); }} />
+                : <button type="button" className="text-[14px] font-semibold text-accent-ink underline" onClick={() => setAddExtra(true)}>+ Týká se i jiného oboru (nepovinné)</button>)}
+            </div>
+          )}
         </div>
         <div>
           <label className="label" htmlFor="title">Stručný název<Req /></label>
-          <input className="field" id="title" name="title" required minLength={5} maxLength={120} placeholder="např. Zateplení fasády rodinného domu" />
+          <input className="field" id="title" name="title" required minLength={5} maxLength={120} placeholder="např. Zateplení fasády rodinného domu" onBlur={suggestFromText} />
           {err("title")}
         </div>
         <div className="grid grid-cols-[1fr_8rem] gap-3">
@@ -275,9 +361,13 @@ export function InquiryForm({ today, defaultCategory = "", industries = [] }: {
         <div>
           <label className="label" htmlFor="description">Popis práce<Req /></label>
           <textarea className="field min-h-32" id="description" name="description" required minLength={20} maxLength={3000}
-            placeholder="Co je potřeba udělat, materiál, stav objektu, přístup (lešení, parkování)…" />
+            placeholder="Co je potřeba udělat, materiál, stav objektu, přístup (lešení, parkování)…" onBlur={suggestFromText} />
           {err("description")}
         </div>
+        {pick && fields.length > 0 && (
+          <DynamicFields key={`${pick.id}:${Object.keys(answersInit).length}`} fields={fields} initial={answersInit} errors={fieldErrors} hasFiles={!!photosFolder}
+            onChange={() => { if (Object.keys(fieldErrors).length) setFieldErrors({}); }} />
+        )}
         <PhotoPicker key={photoKey} folder={photosFolder} onBusy={setUploading} onFolder={(dir) => {
           setPhotosFolder(dir);
           // složka musí být v konceptu hned, ne až po další změně formuláře

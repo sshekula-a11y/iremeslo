@@ -35,6 +35,9 @@ begin
   delete from app.inquiries where contact_email like 'delivered+e2e-%@resend.dev';
   delete from auth.users where (email like 'test-e2e-%@example.com' or email like 'delivered+e2e-%@resend.dev')
     and not exists (select 1 from public.memberships m where m.user_id = auth.users.id);
+  delete from public.category_redirects where old_path = 'e2e-test-presmerovani';
+  delete from app.catalog_audit where table_name = 'category_redirects'
+    and coalesce(after ->> 'old_path', before ->> 'old_path') = 'e2e-test-presmerovani';
   raise notice 'smazáno firem: %', n_firm;
 end $$;
 

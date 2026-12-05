@@ -73,17 +73,22 @@ export async function InquiryListView({ sp, fixed }: { sp: SP; fixed?: { categor
   const page = Math.max(1, Number(sp.strana) || 1);
 
   const supabase = await createClient();
-  // Přihlášená firma: obory podle jejích profesí (nejvýš 5) pro filtr „Moje obory“.
+  // Přihlášená firma: obory podle jejích specializací v katalogu (a dřívějších profesí / průmyslu) pro filtr „Moje obory“.
   const { data: auth } = await supabase.auth.getClaims();
   const loggedIn = !!auth?.claims?.sub;
   let myCategories: string[] = [];
   let myIndustries: string[] = [];
   if (loggedIn) {
-    const [{ data: mine }, { data: inds }] = await Promise.all([
+    const { data: me } = await supabase.from("memberships").select("company_id").eq("user_id", auth!.claims.sub).limit(1).maybeSingle();
+    const [{ data: mine }, { data: inds }, { data: specs }] = await Promise.all([
       supabase.from("company_professions").select("professions(category)"),
       supabase.from("company_industries").select("industry_slug"),
+      me ? supabase.rpc("provider_categories_list", { p_company: (me as { company_id: string }).company_id }) : Promise.resolve({ data: [] }),
     ]);
-    myCategories = [...new Set(((mine ?? []) as unknown as { professions: { category: string } | null }[]).map((r) => r.professions?.category).filter((c): c is string => !!c))];
+    myCategories = [...new Set([
+      ...((mine ?? []) as unknown as { professions: { category: string } | null }[]).map((r) => r.professions?.category),
+      ...((specs ?? []) as { legacy?: string }[]).map((s) => s.legacy).filter((l) => l !== "jine"),
+    ].filter((c): c is string => !!c))];
     myIndustries = ((inds ?? []) as { industry_slug: string }[]).map((r) => r.industry_slug);
   }
   const onlyMine = sp.moje === "1" && myCategories.length + myIndustries.length > 0;

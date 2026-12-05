@@ -678,6 +678,52 @@ join lateral (select m.category_id from public.category_professions m join publi
               where m.profession_slug = cp.profession_slug order by c.level desc, c.path limit 1) x on true
 on conflict (company_id, category_id) do nothing;
 
+-- Dosavadní průmysly firem → hlavní obor katalogu (jen záloha, když v kraji není specialista).
+insert into public.provider_categories (company_id, category_id)
+select distinct ci.company_id, c.id
+from public.company_industries ci
+join (values
+  ('automobilovy-prumysl', 'auto-moto'),
+  ('strojirensky-prumysl', 'strojirenstvi-prumysl'),
+  ('elektrotechnicky-prumysl', 'elektro-energetika'),
+  ('chemicky-prumysl', 'strojirenstvi-prumysl'),
+  ('farmaceuticky-prumysl', 'zdravotnictvi-pece'),
+  ('potravinarsky-prumysl', 'gastronomie'),
+  ('textilni-a-odevni-prumysl', 'textil-odevy'),
+  ('drevozpracujici-a-nabytkarsky-prumysl', 'drevo-nabytek-interiery'),
+  ('papirensky-a-polygraficky-prumysl', 'reklama-marketing'),
+  ('hutnictvi-a-kovovyroba', 'strojirenstvi-prumysl'),
+  ('plastikarsky-a-gumarensky-prumysl', 'strojirenstvi-prumysl'),
+  ('energetika', 'elektro-energetika'),
+  ('stavebnictvi', 'stavebnictvi'),
+  ('architektura-a-projektovani', 'stavebnictvi'),
+  ('reality-a-sprava-nemovitosti', 'reality-sprava'),
+  ('it-a-software', 'it-software'),
+  ('telekomunikace', 'it-software'),
+  ('reklamni-prumysl', 'reklama-marketing'),
+  ('media-a-vydavatelstvi', 'reklama-marketing'),
+  ('design-a-moda', 'textil-odevy'),
+  ('doprava-a-logistika', 'doprava-logistika'),
+  ('velkoobchod', 'obchod-dodavky'),
+  ('maloobchod-a-e-shopy', 'obchod-dodavky'),
+  ('gastronomie-a-hotelnictvi', 'gastronomie'),
+  ('cestovni-ruch', 'cestovani-volny-cas'),
+  ('finance-a-bankovnictvi', 'finance-pravo'),
+  ('pojistovnictvi', 'finance-pravo'),
+  ('ucetnictvi-a-dane', 'finance-pravo'),
+  ('pravni-sluzby', 'finance-pravo'),
+  ('poradenstvi-a-konzultace', 'finance-pravo'),
+  ('zdravotnictvi', 'zdravotnictvi-pece'),
+  ('socialni-sluzby', 'zdravotnictvi-pece'),
+  ('zemedelstvi-a-lesnictvi', 'zahrada-zemedelstvi'),
+  ('bezpecnostni-sluzby', 'bezpecnost-ochrana'),
+  ('uklidove-a-facility-sluzby', 'cisteni-uklid'),
+  ('sport-a-fitness', 'cestovani-volny-cas'),
+  ('kosmetika-a-wellness', 'osobni-sluzby')
+) m(industry, path) on m.industry = ci.industry_slug
+join public.categories c on c.path = m.path
+on conflict (company_id, category_id) do nothing;
+
 -- Dosavadní poptávky → zařazení do katalogu podle pevné kategorie (nejobecnější kategorie s tímto zařazením).
 with pick as (
   select distinct on (c.legacy_category) c.legacy_category, c.id from public.categories c

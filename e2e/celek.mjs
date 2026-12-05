@@ -143,7 +143,57 @@ async function verejne() {
     const xml = await (await fetch(base + "/sitemap.xml")).text();
     expect(/\/poptavky\/[a-z-]+\/[a-z-]+-kraj</.test(xml) || /\/poptavky\/kraj\/[a-z-]+</.test(xml), "v sitemapě nejsou stránky oborů a krajů");
   }, page);
+  await step("katalog oborů: stránky /obory, drobečky, canonical, noindex, API a hledání s překlepem", () => katalog(page, errors), page);
   await step("formulář poptávky: kroky bez předčasných chyb a s kontrolou při odeslání", () => inquiryFormChecks(page), page);
+}
+
+/** Katalog oborů: veřejné stránky (SEO), API a předvyplnění poptávky ze stránky služby. Administrace jen pro provozovatele. */
+async function katalog(page, errors) {
+  await checkPage(page, "/obory", errors);
+  expect(await page.locator("[data-testid=obory-seznam] > li").count() >= 20, "na /obory chybí 20 hlavních oborů");
+  const dsg = "/obory/auto-moto/automaticke-prevodovky/oprava-dsg";
+  await checkPage(page, dsg, errors);
+  expect(/DSG/.test(await page.locator("h1").innerText()), "stránka služby: nadpis");
+  expect(await page.locator("[data-testid=drobecky] a").count() >= 4, "stránka služby: drobečková navigace");
+  expect(await page.locator("link[rel=canonical]").getAttribute("href") === `https://www.iremeslo.cz${dsg}`, "stránka služby: canonical");
+  const ld = await page.locator("script[type='application/ld+json']").allInnerTexts();
+  expect(ld.some((x) => x.includes("BreadcrumbList") && x.includes("oprava-dsg")), "stránka služby: strukturovaná data drobečků");
+  await checkPage(page, "/obory/auto-moto", errors);
+  expect(await page.locator("meta[name=robots][content*=noindex]").count() === 0, "hlavní obor nemá mít noindex");
+  expect(await page.locator("[data-testid=podkategorie] > li").count() >= 10, "hlavní obor: podkategorie");
+  // tenká stránka (bez popisu, podkategorií, firem a poptávek) má noindex
+  await checkPage(page, "/obory/auto-moto/automaticke-prevodovky/oprava-powershift", errors);
+  expect(await page.locator("meta[name=robots][content*=noindex]").count() === 1, "tenká stránka služby nemá noindex");
+  expect((await fetch(`${base}/obory/neexistuje-xyz`)).status === 404, "neznámý obor má být 404");
+  const xml = await (await fetch(base + "/sitemap.xml")).text();
+  expect(xml.includes("/obory/auto-moto<") && !xml.includes("/obory/auto-moto/automaticke-prevodovky/oprava-powershift<"), "sitemap: hlavní obory ano, tenké stránky ne");
+  // poptávka ze stránky služby: služba předvybraná, pole podle služby
+  await page.goto(base + dsg, { waitUntil: "networkidle" });
+  await Promise.all([page.waitForURL(/\/poptavky\/nova\?sluzba=/), page.click("[data-testid=obor-poptat]")]);
+  await page.locator("[data-testid=category-vybrano]").waitFor({ timeout: 15000 });
+  expect(/DSG/.test(await page.locator("[data-testid=category-vybrano]").innerText()), "poptávka ze stránky služby: služba není předvybraná");
+  await page.locator("#f-typ_prevodovky").waitFor({ timeout: 15000 });
+  await page.evaluate(() => localStorage.removeItem("iremeslo-poptavka-koncept"));
+  // API
+  const j = async (u, init) => { const r = await fetch(base + u, init); expect(r.ok, `${u}: HTTP ${r.status}`); return r.json(); };
+  const flat = await j("/api/categories");
+  expect(flat.length >= 250, `/api/categories: ${flat.length} položek`);
+  const tree = await j("/api/categories/tree");
+  expect(tree.length >= 20 && tree.some((t) => t.children?.length), "/api/categories/tree bez stromu");
+  const hits = await j(`/api/categories/search?q=${encodeURIComponent("prevodofka dsg")}`);
+  expect(hits[0]?.path === "auto-moto/automaticke-prevodovky/oprava-dsg", `hledání s překlepem: ${hits[0]?.path}`);
+  const node = await j("/api/categories/auto-moto/automaticke-prevodovky");
+  expect(node.children?.length >= 3, "/api/categories/:slug bez podkategorií");
+  const id = flat.find((c) => c.path === "auto-moto/automaticke-prevodovky/oprava-dsg")?.id;
+  const form = await j(`/api/categories/${id}/form`);
+  expect(form.some((f) => f.key === "typ_prevodovky" && f.required) && form.some((f) => f.key === "znacka"), "formulář služby: vlastní i zděděná pole");
+  const kids = await j(`/api/categories/${node.id}/children`);
+  expect(kids.length === node.children.length, "/api/categories/:id/children");
+  const cls = await j("/api/categories/classify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "potřebuju umýt zelenou fasádu domu" }) });
+  expect(cls[0]?.path?.startsWith("cisteni-uklid/cisteni-fasad") && cls[0].confidence > 0, `rozpoznání oboru: ${cls[0]?.path}`);
+  // administrace katalogu a zápis přes API jen pro provozovatele
+  expect((await fetch(`${base}/api/admin/categories`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Hack" }) })).status >= 400, "anonym nesmí zakládat kategorie");
+  expect((await fetch(`${base}/ssh/katalog`, { redirect: "manual" })).status !== 200, "/ssh/katalog bez přihlášení");
 }
 
 /** Formulář poptávky: Pokračovat nesmí nic odeslat, na kroku Kontakt nejsou chyby, Odeslat bez kontaktu chyby ukáže. */
@@ -152,10 +202,25 @@ async function inquiryFormChecks(page) {
   await page.click("text=Pokračovat");
   expect(await page.locator("form [role=alert]").count() > 0, "prázdný 1. krok má ukázat chyby");
   expect(await page.locator("#budget_max[aria-invalid=true]").count() === 1, "bez orientační ceny se nemá jít dál");
-  // obor: řemesla i průmysly pro firmy
-  const groups = await page.locator("#category optgroup").evaluateAll((g) => g.map((x) => x.label));
-  expect(groups.includes("Řemesla a stavba") && groups.includes("Průmysl a služby pro firmy"), `obor bez průmyslů: ${groups.join(", ")}`);
-  expect(await page.locator("#category option[value='prumysl:it-a-software']").count() === 1, "mezi obory chybí průmysl IT a software");
+  expect(await page.locator("#category[aria-invalid=true]").count() === 1, "bez vybrané služby se nemá jít dál");
+  // katalog: návrh oboru podle názvu, našeptávač s překlepem, procházení oborů, pole podle služby
+  await page.fill("#title", "Cuká automatická převodovka DSG");
+  await page.locator("#title").blur();
+  await page.locator("[data-testid=navrh-oboru]").waitFor({ timeout: 15000 });
+  expect(/DSG/.test(await page.locator("[data-testid=navrh-oboru]").innerText()), "návrh oboru nenabízí opravu DSG");
+  await page.locator("[data-testid=navrh-oboru] button", { hasText: "DSG" }).first().click();
+  await page.locator("[data-testid=category-vybrano]").waitFor({ timeout: 10000 });
+  await page.locator("#f-typ_prevodovky").waitFor({ timeout: 15000 });
+  await page.click("[data-testid=category-vybrano] button:has-text('Změnit')");
+  await page.fill("#category", "prevodofka");
+  await page.locator("[role=option]", { hasText: /převodovk/i }).first().waitFor({ timeout: 15000 });
+  await page.fill("#category", "");
+  await page.click("button:has-text('Vybrat ze seznamu oborů')");
+  const browse = page.locator("[data-testid=prochazeni-oboru]");
+  await browse.locator("button", { hasText: "Auto-moto" }).first().waitFor({ timeout: 15000 });
+  expect(await browse.locator("ul > li").count() >= 20, "v seznamu oborů není 20 hlavních oborů");
+  await page.click("button:has-text('Skrýt seznam oborů')");
+  await page.fill("#title", "");
   // „do“ pod „od“ → chyba; pevný rozpočet = jedno pole
   await fillInquiryStep1(page, "Kontrola formuláře – test");
   await page.fill("#budget_max", "30 000");
@@ -181,7 +246,17 @@ async function inquiryFormChecks(page) {
   await page.evaluate(() => localStorage.removeItem("iremeslo-poptavka-koncept"));
 }
 async function fillInquiryStep1(page, title) {
-  await page.selectOption("#category", { index: 1 });
+  // služba z katalogu: bez diakritiky, výběr z našeptávače; pak pole podle služby (opakovatelné místnosti)
+  if (!(await page.locator("[data-testid=category-vybrano]").count())) {
+    await page.fill("#category", "vymalovani bytu");
+    await page.locator("[role=option]", { hasText: "Malování interiérů" }).first().click({ timeout: 15000 });
+  }
+  await page.locator("[data-testid=category-vybrano]").waitFor({ timeout: 10000 });
+  await page.locator("#f-mistnosti").waitFor({ timeout: 15000 });
+  await page.fill("#f-mistnosti", "obývák 45 m²");
+  await page.click("[data-testid=pole-sluzby] button:has-text('Přidat další')");
+  await page.fill("#f-mistnosti-1", "ložnice 30 m²");
+  await page.selectOption("#f-stav", "Dobrý");
   await page.fill("#title", title);
   await page.fill("#quantity", "65");
   await page.selectOption("#unit", { index: 1 });
@@ -419,6 +494,13 @@ async function testy() {
       && new URL(r.headers.get("location"), base).search === "?kontakt=1", `stará adresa: HTTP ${r.status} → ${r.headers.get("location")}`);
     const budget = (await z.locator("[data-testid=detail-rozpocet]").innerText()).replace(/\s+/g, " ");
     expect(/40 000 – 60 000 Kč/.test(budget), `detail poptávky bez orientační ceny: ${budget}`);
+    expect(/Malování interiérů/.test(await z.locator("[data-testid=detail-sluzba]").innerText()), "detail poptávky bez služby z katalogu");
+    const upr = await z.locator("[data-testid=detail-upresneni]").innerText();
+    expect(/obývák 45 m², ložnice 30 m²/.test(upr) && /Dobrý/.test(upr), `detail poptávky bez upřesnění služby: ${upr}`);
+    // stará adresa oboru v katalogu (přesměrování z přípravy) trvale vede na novou
+    const rr = await fetch(`${base}/obory/e2e-test-presmerovani`, { redirect: "manual" });
+    expect([301, 308].includes(rr.status) && new URL(rr.headers.get("location"), base).pathname === "/obory/remeslne-prace/maliri-naterace/malovani-interieru",
+      `přesměrování oboru: HTTP ${rr.status} → ${rr.headers.get("location")}`);
     const img = z.locator("img[alt^='Fotka 1 k poptávce']");
     await img.waitFor({ timeout: 15000 });
     await img.scrollIntoViewIfNeeded(); // fotky se načítají až při posunutí k nim (loading=lazy)
@@ -1189,11 +1271,10 @@ async function zivnosti(page) {
   }, page);
 }
 
-/** Obor podnikání v nastavení: profese pro řemeslníky a průmysl pro firmy – obojí nepovinné, ukládá se zvlášť. */
+/** Specializace a kraje v nastavení (katalog služeb), upozornění, filtr „Moje obory“; profese a průmysl zůstávají nepovinně. */
 async function obor(page) {
-  await step("Nastavení: profese pro řemeslníky a průmysl pro firmy", async () => {
-    await page.goto(base + "/app/nastaveni#prumysly", { waitUntil: "networkidle" });
-    const prof = await page.locator("#profese").innerText();
+  await step("Nastavení: specializace z katalogu s kraji, upozornění, Moje obory", async () => {
+    await page.goto(base + "/app/nastaveni#specializace", { waitUntil: "networkidle" });
     const alerts = await page.locator("#upozorneni").innerText();
     expect(!/Jak často/.test(alerts) && /ihned|jednou denně/i.test(alerts), `upozornění: volba „Jak často“ tam nemá být: ${alerts}`);
     if (await page.locator("[data-testid=kraje-limit]").count()) {
@@ -1202,7 +1283,7 @@ async function obor(page) {
       for (const k of ["Praha", "Středočeský", "Jihočeský", "Plzeňský", "Karlovarský"]) await up.locator("button", { hasText: new RegExp(`^${k}$`) }).click();
       const sixth = up.locator("button", { hasText: /^Ústecký$/ });
       expect(await sixth.getAttribute("aria-disabled") === "true", "šestý kraj má být po výběru pěti zablokovaný");
-      await sixth.click({ force: true }); // i tak ho nepřidá a vysvětlí proč
+      await sixth.click({ force: true });
       await page.waitForTimeout(800);
       const pressed = await up.locator("button[aria-pressed=true]").count();
       expect(pressed === 5, `vybráno ${pressed} krajů, smí být nejvýš 5`);
@@ -1210,19 +1291,32 @@ async function obor(page) {
       await up.locator("button", { hasText: /^Celá ČR$/ }).click();
       await up.locator("text=Uloženo").waitFor({ timeout: 10000 });
     }
-    const profCount = prof.match(/\d+ z 5/)?.[0];
-    const ind = page.locator("#prumysly");
-    expect(!/Automobilový průmysl/.test(prof), "Automobilový průmysl je pořád mezi profesemi");
-    for (const n of ["Automobilový průmysl", "IT a software", "Reklamní a marketingový průmysl"]) expect((await ind.innerText()).includes(n), `chybí průmysl ${n}`);
-    await ind.locator("label", { hasText: "IT a software" }).click();
-    await ind.locator("button:has-text('Uložit průmysly')").click();
-    await ind.locator("[role=status]:has-text('Uloženo')").waitFor({ timeout: 10000 });
+    const sec = page.locator("#specializace");
+    // přidat službu přes našeptávač (bez diakritiky) a omezit ji na kraj
+    await page.fill("#specializace-pridat", "malovani interieru");
+    await page.locator("[role=option]", { hasText: "Malování interiérů" }).first().click({ timeout: 15000 });
+    await page.fill("#specializace-pridat", "oprava dsg");
+    await page.locator("[role=option]", { hasText: "DSG" }).first().click({ timeout: 15000 });
+    const item = sec.locator("[data-testid=specializace-seznam] > li", { hasText: "DSG" });
+    await item.locator("button:has-text('Kraje')").click();
+    await item.locator("button", { hasText: /^Jihomoravský$/ }).click();
+    await sec.locator("button:has-text('Uložit specializace')").click();
+    await sec.locator("[role=status]:has-text('Uloženo')").waitFor({ timeout: 10000 });
     await page.reload({ waitUntil: "networkidle" });
-    expect(await page.locator("#prumysly label", { hasText: "IT a software" }).locator("input").isChecked(), "průmysl se neuložil");
-    expect(!!profCount && (await page.locator("#profese").innerText()).includes(profCount), "profese se změnily s průmyslem");
-    await page.locator("#prumysly label", { hasText: "IT a software" }).click();
-    await page.locator("#prumysly button:has-text('Uložit průmysly')").click();
-    await page.locator("#prumysly [role=status]:has-text('Uloženo')").waitFor({ timeout: 10000 });
+    const list = await page.locator("[data-testid=specializace-seznam]").innerText();
+    expect(/Malování interiérů/.test(list) && /DSG/.test(list) && /Jihomoravský/.test(list), `specializace se neuložily: ${list}`);
+    expect(/Malování interiérů/.test(await page.locator("#upozorneni").innerText()), "upozornění neukazují specializace");
+    // Moje obory v seznamu poptávek podle specializací
+    await page.goto(base + "/poptavky?moje=1", { waitUntil: "networkidle" });
+    expect(/moje=1/.test(page.url()) || /Moje obory/.test(await page.locator("main").innerText()), "filtr Moje obory");
+    // odebrat DSG
+    await page.goto(base + "/app/nastaveni#specializace", { waitUntil: "networkidle" });
+    await page.locator("#specializace [data-testid=specializace-seznam] > li", { hasText: "DSG" }).locator("button:has-text('Odebrat')").click();
+    await page.locator("#specializace button:has-text('Uložit specializace')").click();
+    await page.locator("#specializace [role=status]:has-text('Uloženo')").waitFor({ timeout: 10000 });
+    // profese a průmysl (pro profil firmy) jsou dál k dispozici
+    await page.click("summary:has-text('Profese a průmysl')");
+    expect((await page.locator("#prumysly").innerText()).includes("IT a software"), "chybí průmysl IT a software");
   }, page);
 }
 
