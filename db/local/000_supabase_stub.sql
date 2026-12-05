@@ -108,3 +108,4 @@ create or replace function storage.foldername(name text) returns text[] language
 $$;
 grant usage on schema storage to anon, authenticated, service_role;
 grant select, insert, delete on storage.objects to anon, authenticated;
+grant usage on schema extensions to anon, authenticated, service_role;

@@ -1,0 +1,5475 @@
+[
+ {
+  "path": "auto-moto",
+  "name": "Auto-moto a doprava vozidel",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Servis, opravy a péče o osobní, užitková i nákladní vozidla a motocykly: autoservisy a diagnostika, opravy motorů a automatických převodovek, karosářské a lakýrnické práce, pneuservisy, detailing, autoskla, STK, odtahy i náhradní díly. Zadejte poptávku a nabídky pošlou specializované dílny z vašeho kraje.",
+  "icon": "car",
+  "legacy_category": "auto",
+  "synonyms": [],
+  "keywords": [
+   "auto",
+   "automobil",
+   "servis auta",
+   "vůz"
+  ],
+  "fields": [],
+  "seo_title": "Auto-moto a doprava vozidel – poptávky a ověření dodavatelé",
+  "seo_description": "Servis, opravy a péče o osobní, užitková i nákladní vozidla a motocykly: autoservisy a diagnostika, opravy motorů a automatických převodovek,…"
+ },
+ {
+  "path": "auto-moto/automobilovy-prumysl",
+  "name": "Automobilový průmysl a výroba vozidel",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/autoservisy",
+  "name": "Autoservisy a automechanici",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "automechanik",
+   "autoopravna",
+   "oprava auta",
+   "servis vozidel"
+  ],
+  "keywords": [],
+  "fields": [
+   {
+    "key": "znacka",
+    "label": "Značka vozidla",
+    "type": "text",
+    "required": true,
+    "sort_order": 10,
+    "placeholder": "např. Škoda"
+   },
+   {
+    "key": "model_rok",
+    "label": "Model a rok výroby",
+    "type": "text",
+    "required": true,
+    "sort_order": 20,
+    "placeholder": "např. Octavia III, 2017"
+   },
+   {
+    "key": "najeto_km",
+    "label": "Najeté kilometry",
+    "type": "number",
+    "sort_order": 30,
+    "validation": {
+     "min": 0,
+     "max": 3000000
+    }
+   },
+   {
+    "key": "pojizdne",
+    "label": "Je vozidlo pojízdné?",
+    "type": "select",
+    "required": true,
+    "sort_order": 40,
+    "options": [
+     "Ano",
+     "Ne"
+    ]
+   },
+   {
+    "key": "odtah",
+    "label": "Potřebujete zajistit odtah?",
+    "type": "select",
+    "sort_order": 50,
+    "options": [
+     "Ano",
+     "Ne"
+    ],
+    "show_if": {
+     "key": "pojizdne",
+     "equals": [
+      "Ne"
+     ]
+    },
+    "required": true
+   }
+  ]
+ },
+ {
+  "path": "auto-moto/autoservisy/pravidelny-servis",
+  "name": "Pravidelný servis a údržba",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "servisní prohlídka",
+   "výměna oleje"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/autoservisy/brzdy-podvozek",
+  "name": "Brzdy a podvozek",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "brzdové destičky",
+   "tlumiče",
+   "výměna brzd"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/autoservisy/klimatizace-vozidel",
+  "name": "Klimatizace vozidel",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "autoklimatizace",
+   "plnění klimatizace auta"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/karosarske-prace",
+  "name": "Autoklempíři a karosářské práce",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "autoklempíř",
+   "karosář",
+   "oprava karoserie",
+   "promáčklina"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/autolakovny",
+  "name": "Autolakýrníci a lakovny",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "autolakýrník",
+   "lakovna",
+   "lakování auta"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/autodetailing",
+  "name": "Autodetailing a renovace vozidel",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "detailing",
+   "keramická ochrana laku",
+   "leštění laku"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/automycky",
+  "name": "Automyčky a ruční mytí",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "myčka",
+   "ruční mytí auta"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/cisteni-interieru-vozidel",
+  "name": "Čištění interiérů vozidel a tepování",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "tepování auta",
+   "čištění sedaček auta"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/pneuservisy",
+  "name": "Pneuservisy a geometrie",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "geometrie kol",
+   "pneuservis",
+   "přezutí",
+   "výměna pneumatik"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/diagnostika-vozidel",
+  "name": "Diagnostika vozidel",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "check engine",
+   "chybová hláška auta",
+   "diagnostika auta"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/opravy-motoru-prevodovek",
+  "name": "Opravy motorů a převodovek",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "generálka motoru",
+   "oprava motoru",
+   "rozvody",
+   "spojka"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/automaticke-prevodovky",
+  "name": "Opravy automatických převodovek (DSG, CVT, PowerShift aj.)",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "automat",
+   "automatická převodovka",
+   "oprava automatu",
+   "převodovka automat"
+  ],
+  "keywords": [
+   "CVT",
+   "DSG",
+   "PowerShift",
+   "S tronic",
+   "mechatronika"
+  ],
+  "fields": [
+   {
+    "key": "znacka",
+    "label": "Značka vozidla",
+    "type": "text",
+    "required": true,
+    "sort_order": 10,
+    "placeholder": "např. Škoda"
+   },
+   {
+    "key": "model_rok",
+    "label": "Model a rok výroby",
+    "type": "text",
+    "required": true,
+    "sort_order": 20,
+    "placeholder": "např. Octavia III, 2017"
+   },
+   {
+    "key": "najeto_km",
+    "label": "Najeté kilometry",
+    "type": "number",
+    "sort_order": 30,
+    "validation": {
+     "min": 0,
+     "max": 3000000
+    }
+   },
+   {
+    "key": "pojizdne",
+    "label": "Je vozidlo pojízdné?",
+    "type": "select",
+    "required": true,
+    "sort_order": 40,
+    "options": [
+     "Ano",
+     "Ne"
+    ]
+   },
+   {
+    "key": "odtah",
+    "label": "Potřebujete zajistit odtah?",
+    "type": "select",
+    "sort_order": 50,
+    "options": [
+     "Ano",
+     "Ne"
+    ],
+    "show_if": {
+     "key": "pojizdne",
+     "equals": [
+      "Ne"
+     ]
+    },
+    "required": true
+   },
+   {
+    "key": "typ_prevodovky",
+    "label": "Typ převodovky",
+    "type": "select",
+    "required": true,
+    "sort_order": 25,
+    "options": [
+     "DSG / S tronic",
+     "CVT",
+     "PowerShift",
+     "Klasický automat (měnič)",
+     "Nevím"
+    ]
+   },
+   {
+    "key": "pocet_stupnu",
+    "label": "Počet stupňů",
+    "type": "select",
+    "sort_order": 26,
+    "options": [
+     "6",
+     "7",
+     "8",
+     "jiný / nevím"
+    ]
+   },
+   {
+    "key": "projevy",
+    "label": "Projevy závady",
+    "type": "multiselect",
+    "sort_order": 27,
+    "options": [
+     "Cukání při rozjezdu",
+     "Prokluzování",
+     "Nouzový režim",
+     "Hluk",
+     "Únik oleje",
+     "Chybová hláška"
+    ]
+   },
+   {
+    "key": "protokol",
+    "label": "Diagnostický protokol nebo fotka chybové hlášky",
+    "type": "file",
+    "sort_order": 60,
+    "help": "Nepovinné – nahrajte ho mezi fotky poptávky."
+   }
+  ]
+ },
+ {
+  "path": "auto-moto/automaticke-prevodovky/oprava-dsg",
+  "name": "Oprava a repase převodovky DSG",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "DSG",
+   "mechatronika DSG",
+   "oprava DSG",
+   "repase DSG",
+   "spojka DSG"
+  ],
+  "keywords": [
+   "DQ200",
+   "DQ250",
+   "DQ381",
+   "DSG6",
+   "DSG7"
+  ],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/automaticke-prevodovky/oprava-cvt",
+  "name": "Oprava převodovky CVT",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "CVT",
+   "multitronic",
+   "variátor"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/automaticke-prevodovky/oprava-powershift",
+  "name": "Oprava převodovky PowerShift",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "Ford PowerShift",
+   "PowerShift"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/automaticke-prevodovky/vymena-oleje-automat",
+  "name": "Výměna oleje v automatické převodovce",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "olej DSG",
+   "proplach převodovky",
+   "výměna oleje v automatu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/autoelektrikari",
+  "name": "Autoelektrikáři a autoelektronika",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "autoelektrika",
+   "autoelektrikář",
+   "elektrika auta"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/autoskla",
+  "name": "Autoskla a opravy čelních skel",
+  "sort_order": 130,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "oprava kamínku",
+   "výměna čelního skla",
+   "čelní sklo"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/stk-emise",
+  "name": "STK a měření emisí",
+  "sort_order": 140,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "STK",
+   "emise",
+   "technická kontrola"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/prodej-automobilu",
+  "name": "Prodej automobilů a autobazary",
+  "sort_order": 150,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "autobazar",
+   "prodej auta",
+   "výkup aut"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/pujcovny-vozidel",
+  "name": "Půjčovny vozidel",
+  "sort_order": 160,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "pronájem auta",
+   "půjčovna aut",
+   "půjčovna dodávek"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/motoservisy",
+  "name": "Motocykly a motoservisy",
+  "sort_order": 170,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "motocykl",
+   "motoservis",
+   "oprava motorky"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/nakladni-vozidla",
+  "name": "Nákladní vozidla a servisy",
+  "sort_order": 180,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "nákladní auto",
+   "servis kamionů",
+   "truck servis"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/odtahove-sluzby",
+  "name": "Odtahové služby a asistence",
+  "sort_order": 190,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "asistence na cestě",
+   "odtah",
+   "odtahovka"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "auto-moto/nahradni-dily-auto",
+  "name": "Náhradní díly a příslušenství",
+  "sort_order": 200,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "autodíly",
+   "náhradní díly na auto"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi",
+  "name": "Stavebnictví a rekonstrukce",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Stavby a rekonstrukce od základů po střechu: stavební firmy a generální dodavatelé, novostavby, rekonstrukce bytů a domů, zednické a betonářské práce, demolice, zemní práce, fasády a zateplení, střechy, hydroizolace, ploty, dlažby, terasy i bazény. Popište stavbu a porovnejte nabídky ověřených firem.",
+  "icon": "building",
+  "legacy_category": "zednicke",
+  "synonyms": [],
+  "keywords": [
+   "rekonstrukce",
+   "stavba",
+   "stavební práce"
+  ],
+  "fields": [],
+  "seo_title": "Stavebnictví a rekonstrukce – poptávky a ověření dodavatelé",
+  "seo_description": "Stavby a rekonstrukce od základů po střechu: stavební firmy a generální dodavatelé, novostavby, rekonstrukce bytů a domů, zednické a betonářské…"
+ },
+ {
+  "path": "stavebnictvi/stavebni-firmy",
+  "name": "Stavební firmy a generální dodavatelé",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "generální dodavatel",
+   "stavba na klíč",
+   "stavební firma"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/novostavby",
+  "name": "Novostavby rodinných a bytových domů",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "novostavba",
+   "rodinný dům na klíč",
+   "stavba domu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/rekonstrukce-bytu-domu",
+  "name": "Rekonstrukce bytů a domů",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "bytové jádro",
+   "přestavba",
+   "rekonstrukce bytu",
+   "rekonstrukce domu",
+   "rekonstrukce koupelny"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/rekonstrukce-bytu-domu/rekonstrukce-koupelny",
+  "name": "Rekonstrukce koupelny",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "koupelna",
+   "nová koupelna"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/rekonstrukce-bytu-domu/bytove-jadro",
+  "name": "Rekonstrukce bytového jádra",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "bytové jádro",
+   "umakart"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/rekonstrukce-bytu-domu/rekonstrukce-kuchyne",
+  "name": "Rekonstrukce kuchyně",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/zednicke-prace",
+  "name": "Hrubé stavby a zednické práce",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "hrubá stavba",
+   "omítky",
+   "příčky",
+   "zdění",
+   "zedník"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/betonarske-prace",
+  "name": "Betonářské a železobetonové konstrukce",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "betonování",
+   "betonář",
+   "železobeton"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/demolice",
+  "name": "Demolice a bourací práce",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "bourací práce",
+   "bourání",
+   "demolice domu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/zemni-prace",
+  "name": "Zemní a výkopové práce",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "bagr",
+   "terénní úpravy",
+   "výkopové práce",
+   "výkopy"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/zaklady",
+  "name": "Základy a základové desky",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "základová deska",
+   "základy domu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/fasady-zatepleni",
+  "name": "Fasády a zateplení budov",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": "fasady",
+  "synonyms": [
+   "ETICS",
+   "fasáda",
+   "fasádník",
+   "zateplení",
+   "zateplení domu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/strechy",
+  "name": "Střechy, pokrývači a klempíři",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": "strechy",
+  "synonyms": [
+   "klempíř",
+   "nová střecha",
+   "okapy",
+   "oprava střechy",
+   "pokrývač",
+   "střecha"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/strechy/pokryvacske-prace",
+  "name": "Pokrývačské práce",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "krytina",
+   "pokrývač",
+   "tašky"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/strechy/klempirske-prace",
+  "name": "Klempířské práce",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "klempíř",
+   "okapy",
+   "oplechování",
+   "svody"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/strechy/ploche-strechy",
+  "name": "Ploché střechy",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "fólie",
+   "hydroizolace střechy",
+   "plochá střecha"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/tesarske-konstrukce",
+  "name": "Tesařské konstrukce",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "tesarske",
+  "synonyms": [
+   "dřevěná konstrukce",
+   "krov",
+   "tesař"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/kominy",
+  "name": "Komíny a kominické práce",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kominík",
+   "komín",
+   "revize komínu",
+   "vložkování komínu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/hydroizolace",
+  "name": "Hydroizolace a sanace vlhkosti",
+  "sort_order": 130,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "izolace spodní stavby",
+   "podřezání zdiva",
+   "sanace vlhkosti",
+   "vlhké zdivo"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/ploty-brany",
+  "name": "Ploty, brány a oplocení",
+  "sort_order": 140,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "brána",
+   "oplocení",
+   "plot",
+   "posuvná brána"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/zamkove-dlazby",
+  "name": "Zámkové dlažby a venkovní plochy",
+  "sort_order": 150,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "dlažba",
+   "pokládka dlažby",
+   "příjezdová cesta",
+   "zámková dlažba"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/asfaltovani",
+  "name": "Asfaltování a komunikace",
+  "sort_order": 160,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "asfalt",
+   "komunikace",
+   "silnice"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/chodniky-parkoviste",
+  "name": "Chodníky a parkoviště",
+  "sort_order": 170,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "chodník",
+   "parkoviště"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "stavebnictvi/bazeny-pergoly-terasy",
+  "name": "Bazény, pergoly a terasy",
+  "sort_order": 180,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "bazén",
+   "dřevěná terasa",
+   "pergola",
+   "terasa",
+   "zastřešení terasy"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace",
+  "name": "Řemeslné práce",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Řemeslníci pro domácnosti i firmy: instalatéři, elektrikáři, plynaři, topenáři, zámečníci, svářeči, truhláři, tesaři, podlaháři, obkladači, malíři a natěrači, sádrokartonáři, sklenáři, čalouníci i hodinoví manželé na drobné opravy. Poptávku pošleme řemeslníkům s ověřeným IČO z vašeho okolí.",
+  "icon": "hammer",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "montáž",
+   "oprava",
+   "řemeslník"
+  ],
+  "fields": [],
+  "seo_title": "Řemeslné práce – poptávky a ověření dodavatelé",
+  "seo_description": "Řemeslníci pro domácnosti i firmy: instalatéři, elektrikáři, plynaři, topenáři, zámečníci, svářeči, truhláři, tesaři, podlaháři, obkladači, malíři a…"
+ },
+ {
+  "path": "remeslne-prace/instalateri",
+  "name": "Instalatéři a voda",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": "instalace",
+  "synonyms": [
+   "bojler",
+   "instalatér",
+   "kapající kohoutek",
+   "ucpaný odpad",
+   "vodoinstalace",
+   "výměna baterie"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/elektrikari",
+  "name": "Elektrikáři",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": "elektro",
+  "synonyms": [
+   "elektrika",
+   "elektrikář",
+   "elektroinstalace",
+   "jistič",
+   "světla",
+   "zásuvka"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/plynari",
+  "name": "Plynaři",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "instalace",
+  "synonyms": [
+   "plynař",
+   "plynoinstalace",
+   "plynový kotel",
+   "revize plynu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/topenari",
+  "name": "Topenáři",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "instalace",
+  "synonyms": [
+   "kotel",
+   "podlahové topení",
+   "radiátory",
+   "topenář",
+   "topení"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/zamecnici",
+  "name": "Zámečníci",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "otevření dveří",
+   "výměna zámku",
+   "zabouchnuté dveře",
+   "zámečník"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/svareci",
+  "name": "Svářeči",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "svaření",
+   "svařování",
+   "svářeč"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/truhlari",
+  "name": "Truhláři",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "tesarske",
+  "synonyms": [
+   "kuchyňská linka",
+   "nábytek na míru",
+   "truhlář"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/tesari",
+  "name": "Tesaři",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "tesarske",
+  "synonyms": [
+   "krov",
+   "pergola",
+   "tesař"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/podlahari",
+  "name": "Podlaháři",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "podlahy",
+  "synonyms": [
+   "broušení parket",
+   "lino",
+   "plovoucí podlaha",
+   "podlahář",
+   "vinyl"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/obkladaci",
+  "name": "Obkladači",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "obklady",
+  "synonyms": [
+   "dlažba v koupelně",
+   "obkladač",
+   "obklady",
+   "pokládka dlaždic"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/maliri-naterace",
+  "name": "Malíři a natěrači",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": "malovani",
+  "synonyms": [
+   "malování",
+   "malíř",
+   "natěrač",
+   "nátěr",
+   "vymalovat byt",
+   "výmalba"
+  ],
+  "keywords": [],
+  "fields": [
+   {
+    "key": "mistnosti",
+    "label": "Místnosti (název a plocha stěn)",
+    "type": "text",
+    "sort_order": 10,
+    "repeatable": true,
+    "placeholder": "např. obývák 45 m²",
+    "help": "Každou místnost zadejte zvlášť."
+   },
+   {
+    "key": "stav",
+    "label": "Stav stěn",
+    "type": "select",
+    "sort_order": 20,
+    "options": [
+     "Dobrý",
+     "Praskliny",
+     "Plíseň",
+     "Stará malba se odlupuje"
+    ]
+   }
+  ]
+ },
+ {
+  "path": "remeslne-prace/maliri-naterace/malovani-interieru",
+  "name": "Malování interiérů",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "malování pokoje",
+   "vymalování bytu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/maliri-naterace/naterace",
+  "name": "Natěračské práce",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "natírání",
+   "nátěr oken",
+   "nátěr plotu",
+   "nátěr střechy"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/maliri-naterace/sterky-tapetovani",
+  "name": "Dekorativní stěrky a tapetování",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "benátský štuk",
+   "stěrky",
+   "tapety"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/sadrokartonari",
+  "name": "Sádrokartonáři",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "zednicke",
+  "synonyms": [
+   "SDK",
+   "podhled",
+   "příčka ze sádrokartonu",
+   "sádrokarton"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/sklenari",
+  "name": "Sklenáři",
+  "sort_order": 130,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "sklenář",
+   "skleněné zábradlí",
+   "výměna skla",
+   "zasklení"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/calounici",
+  "name": "Čalouníci",
+  "sort_order": 140,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "přečalounění",
+   "čalouník",
+   "čalounění sedačky"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/montazni-prace",
+  "name": "Montážní a servisní práce",
+  "sort_order": 150,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "montáž",
+   "montáž nábytku",
+   "servis"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/hodinovy-manzel",
+  "name": "Hodinoví manželé",
+  "sort_order": 160,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "drobné opravy",
+   "hodinový manžel",
+   "údržbář"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "remeslne-prace/opravy-domacnosti",
+  "name": "Opravy domácností",
+  "sort_order": 170,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "drobné opravy",
+   "opravy v domácnosti"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid",
+  "name": "Čištění, úklid a údržba",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Úklid domácností, kanceláří a bytových domů, průmyslový úklid, mytí oken, čištění koberců, fasád, střech, dlažeb a fotovoltaiky, tlakové čištění, odstraňování graffiti, deratizace, výškové práce i správa a údržba objektů. Jednorázově i pravidelně – zadejte rozsah a firmy vám pošlou cenu.",
+  "icon": "sparkles",
+  "legacy_category": "uklid",
+  "synonyms": [],
+  "keywords": [
+   "mytí",
+   "uklízečka",
+   "úklid",
+   "čištění"
+  ],
+  "fields": [],
+  "seo_title": "Čištění, úklid a údržba – poptávky a ověření dodavatelé",
+  "seo_description": "Úklid domácností, kanceláří a bytových domů, průmyslový úklid, mytí oken, čištění koberců, fasád, střech, dlažeb a fotovoltaiky, tlakové čištění,…"
+ },
+ {
+  "path": "cisteni-uklid/uklid-domacnosti",
+  "name": "Úklid domácností a bytů",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "generální úklid",
+   "pravidelný úklid",
+   "uklízečka",
+   "úklid bytu"
+  ],
+  "keywords": [],
+  "fields": [
+   {
+    "key": "plocha_m2",
+    "label": "Plocha k úklidu (m²)",
+    "type": "number",
+    "required": true,
+    "sort_order": 10,
+    "validation": {
+     "min": 1,
+     "max": 100000
+    }
+   },
+   {
+    "key": "frekvence",
+    "label": "Jak často",
+    "type": "select",
+    "required": true,
+    "sort_order": 20,
+    "options": [
+     "Jednorázově",
+     "Týdně",
+     "Každé 2 týdny",
+     "Měsíčně",
+     "Denně"
+    ]
+   }
+  ]
+ },
+ {
+  "path": "cisteni-uklid/uklid-domacnosti/uklid-po-stavbe",
+  "name": "Úklid po stavbě a rekonstrukci",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "postavební úklid",
+   "úklid po malování",
+   "úklid po rekonstrukci"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/uklid-domacnosti/uklid-po-stehovani",
+  "name": "Úklid po stěhování",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/uklid-kancelari",
+  "name": "Úklid kanceláří a komerčních prostor",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "úklid firmy",
+   "úklid kanceláře",
+   "úklid obchodu"
+  ],
+  "keywords": [],
+  "fields": [
+   {
+    "key": "plocha_m2",
+    "label": "Plocha k úklidu (m²)",
+    "type": "number",
+    "required": true,
+    "sort_order": 10,
+    "validation": {
+     "min": 1,
+     "max": 100000
+    }
+   },
+   {
+    "key": "frekvence",
+    "label": "Jak často",
+    "type": "select",
+    "required": true,
+    "sort_order": 20,
+    "options": [
+     "Jednorázově",
+     "Týdně",
+     "Každé 2 týdny",
+     "Měsíčně",
+     "Denně"
+    ]
+   }
+  ]
+ },
+ {
+  "path": "cisteni-uklid/uklid-bytovych-domu",
+  "name": "Úklid bytových domů a SVJ",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "úklid SVJ",
+   "úklid schodiště",
+   "úklid společných prostor"
+  ],
+  "keywords": [],
+  "fields": [
+   {
+    "key": "plocha_m2",
+    "label": "Plocha k úklidu (m²)",
+    "type": "number",
+    "required": true,
+    "sort_order": 10,
+    "validation": {
+     "min": 1,
+     "max": 100000
+    }
+   },
+   {
+    "key": "frekvence",
+    "label": "Jak často",
+    "type": "select",
+    "required": true,
+    "sort_order": 20,
+    "options": [
+     "Jednorázově",
+     "Týdně",
+     "Každé 2 týdny",
+     "Měsíčně",
+     "Denně"
+    ]
+   }
+  ]
+ },
+ {
+  "path": "cisteni-uklid/prumyslovy-uklid",
+  "name": "Průmyslový úklid",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "úklid hal",
+   "úklid výroby"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/cisteni-fasad",
+  "name": "Čištění a mytí fasád",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": "cisteni",
+  "synonyms": [
+   "mytí fasády",
+   "nátěr fasády proti řasám",
+   "zelená fasáda",
+   "čištění fasády",
+   "řasa na fasádě"
+  ],
+  "keywords": [],
+  "fields": [
+   {
+    "key": "typ_objektu",
+    "label": "Typ objektu",
+    "type": "select",
+    "required": true,
+    "sort_order": 10,
+    "options": [
+     "Rodinný dům",
+     "Bytový dům",
+     "Komerční objekt",
+     "Průmyslová hala",
+     "Jiný"
+    ]
+   },
+   {
+    "key": "plocha_m2",
+    "label": "Plocha fasády (m²)",
+    "type": "number",
+    "required": true,
+    "sort_order": 20,
+    "validation": {
+     "min": 1,
+     "max": 200000
+    }
+   },
+   {
+    "key": "podlazi",
+    "label": "Počet podlaží",
+    "type": "number",
+    "sort_order": 30,
+    "validation": {
+     "min": 1,
+     "max": 60
+    }
+   },
+   {
+    "key": "povrch",
+    "label": "Povrch fasády",
+    "type": "select",
+    "sort_order": 40,
+    "options": [
+     "Omítka",
+     "Zateplení (ETICS)",
+     "Obklad / cihla",
+     "Kámen",
+     "Plech",
+     "Nevím"
+    ]
+   },
+   {
+    "key": "fotky",
+    "label": "Fotografie fasády",
+    "type": "file",
+    "required": true,
+    "sort_order": 60,
+    "help": "Bez fotek nejde čištění nacenit."
+   }
+  ]
+ },
+ {
+  "path": "cisteni-uklid/cisteni-strech",
+  "name": "Čištění a renovace střech",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "cisteni",
+  "synonyms": [
+   "mech na střeše",
+   "nátěr střechy",
+   "renovace střechy",
+   "čištění střechy"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/cisteni-dlazeb",
+  "name": "Čištění dlažeb a zpevněných ploch",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "cisteni",
+  "synonyms": [
+   "impregnace dlažby",
+   "čištění dlažby",
+   "čištění zámkové dlažby"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/cisteni-kobercu",
+  "name": "Čištění koberců a čalounění",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "tepování",
+   "tepování koberců",
+   "čištění matrace",
+   "čištění sedačky"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/myti-oken",
+  "name": "Mytí oken a výloh",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "mytí oken",
+   "mytí výloh",
+   "umytí oken"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/cisteni-fotovoltaiky",
+  "name": "Čištění solárních panelů a fotovoltaiky",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "mytí panelů",
+   "čištění FVE",
+   "čištění solárů"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/cisteni-kanalizace",
+  "name": "Čištění kanalizací a potrubí",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kamera do potrubí",
+   "krtkování",
+   "ucpaná kanalizace",
+   "čištění odpadu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/tlakove-cisteni",
+  "name": "Tlakové a vysokotlaké čištění",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "tlakové mytí",
+   "vysokotlaké mytí",
+   "wapka"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/odstranovani-graffiti",
+  "name": "Odstraňování graffiti",
+  "sort_order": 130,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "antigraffiti",
+   "graffiti"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/ddd",
+  "name": "Dezinfekce, dezinsekce a deratizace",
+  "sort_order": 140,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "deratizace",
+   "dezinsekce",
+   "myši",
+   "potkani",
+   "štěnice",
+   "švábi"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/vyskove-prace",
+  "name": "Výškové práce",
+  "sort_order": 150,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "horolezecké práce",
+   "lezci",
+   "práce ve výškách"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/udrzba-objektu",
+  "name": "Správa a údržba objektů",
+  "sort_order": 160,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "správce objektu",
+   "údržba budov"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/udrzba-spolecnych-prostor",
+  "name": "Údržba společných prostor",
+  "sort_order": 170,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cisteni-uklid/vyklizeni",
+  "name": "Odvoz odpadu a vyklízení",
+  "sort_order": 180,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kontejner",
+   "odvoz nábytku",
+   "vyklizení sklepa",
+   "vyklízení bytu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika",
+  "name": "Elektro a energetika",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Elektroinstalace a revize, fotovoltaické elektrárny, bateriová úložiště, tepelná čerpadla, klimatizace, rekuperace, nabíjecí stanice pro elektromobily, hromosvody, záložní zdroje i energetické audity a průmyslová energetika. Zadejte poptávku a nabídky pošlou certifikované firmy z vašeho kraje.",
+  "icon": "zap",
+  "legacy_category": "elektro",
+  "synonyms": [],
+  "keywords": [
+   "elektro",
+   "energie",
+   "úspora energie"
+  ],
+  "fields": [],
+  "seo_title": "Elektro a energetika – poptávky a ověření dodavatelé",
+  "seo_description": "Elektroinstalace a revize, fotovoltaické elektrárny, bateriová úložiště, tepelná čerpadla, klimatizace, rekuperace, nabíjecí stanice pro…"
+ },
+ {
+  "path": "elektro-energetika/elektroinstalace",
+  "name": "Elektroinstalace a opravy",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "elektrikář",
+   "elektroinstalace",
+   "nové rozvody",
+   "rozvaděč"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/revize-elektro",
+  "name": "Revize elektroinstalací",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "revize elektro",
+   "revizní technik",
+   "revizní zpráva"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/fotovoltaika",
+  "name": "Fotovoltaické elektrárny",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "FVE",
+   "fotovoltaika",
+   "panely na střechu",
+   "solární elektrárna",
+   "solární panely"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/solarni-ohrev",
+  "name": "Solární termické systémy",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "solární kolektory",
+   "solární ohřev vody"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/tepelna-cerpadla",
+  "name": "Tepelná čerpadla",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": "instalace",
+  "synonyms": [
+   "TČ",
+   "tepelné čerpadlo",
+   "vzduch voda"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/klimatizace",
+  "name": "Klimatizace",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "klima",
+   "klimatizace",
+   "montáž klimatizace",
+   "split"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/vzduchotechnika",
+  "name": "Vzduchotechnika a rekuperace",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "VZT",
+   "rekuperace",
+   "větrání"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/nabijeci-stanice",
+  "name": "Nabíjecí stanice pro elektromobily",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "nabíjecí stanice",
+   "nabíječka elektromobilu",
+   "wallbox"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/energeticke-audity",
+  "name": "Energetické audity a poradenství",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "energetický audit",
+   "energetický poradce"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/hromosvody",
+  "name": "Hromosvody",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "bleskosvod",
+   "hromosvod",
+   "revize hromosvodu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/zalozni-zdroje",
+  "name": "Záložní zdroje a generátory",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "UPS",
+   "elektrocentrála",
+   "generátor"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/bateriova-uloziste",
+  "name": "Bateriová úložiště",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "akumulace",
+   "baterie k FVE",
+   "domácí baterie"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "elektro-energetika/prumyslova-energetika",
+  "name": "Průmyslová energetika",
+  "sort_order": 130,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "VN",
+   "kompenzace",
+   "trafostanice"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl",
+  "name": "Strojírenství a průmysl",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Strojírenská výroba a kovovýroba na zakázku: CNC obrábění, soustružení, frézování, broušení, laserové a plazmové řezání, ohýbání plechů, svařování, ocelové konstrukce, povrchové úpravy, práškové lakování, galvanizace, automatizace a robotika i servis a údržba výrobních linek. Poptejte výrobu podle výkresu.",
+  "icon": "factory",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "strojírenství",
+   "výkres",
+   "výroba",
+   "zakázková výroba"
+  ],
+  "fields": [],
+  "seo_title": "Strojírenství a průmysl – poptávky a ověření dodavatelé",
+  "seo_description": "Strojírenská výroba a kovovýroba na zakázku: CNC obrábění, soustružení, frézování, broušení, laserové a plazmové řezání, ohýbání plechů, svařování,…"
+ },
+ {
+  "path": "strojirenstvi-prumysl/strojirenska-vyroba",
+  "name": "Strojírenská výroba",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/cnc-obrabeni",
+  "name": "CNC obrábění",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "CNC",
+   "kusová výroba",
+   "obrábění"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/kovovyroba",
+  "name": "Kovovýroba",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kovovýroba",
+   "schodiště z oceli",
+   "zábradlí",
+   "zámečnická výroba"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/soustruzeni-frezovani",
+  "name": "Soustružení a frézování",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "frézování",
+   "soustružení"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/brouseni",
+  "name": "Broušení",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/laserove-rezani",
+  "name": "Laserové a plazmové řezání",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "laser",
+   "plazma",
+   "vodní paprsek",
+   "řezání laserem"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/ohybani-plechu",
+  "name": "Ohýbání plechů",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "ohraňování",
+   "ohýbání"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/svarovani",
+  "name": "Svařování a svařovací práce",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "MIG",
+   "TIG",
+   "svařování",
+   "svařování hliníku",
+   "svářeč"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/slevarny",
+  "name": "Slévárny",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "odlitky",
+   "slévárna"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/ocelove-konstrukce",
+  "name": "Výroba ocelových konstrukcí",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "ocelová hala",
+   "ocelová konstrukce",
+   "přístřešek"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/povrchove-upravy",
+  "name": "Povrchové úpravy",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "pískování",
+   "tryskání",
+   "zinkování"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/praskove-lakovani",
+  "name": "Práškové lakování",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "komaxit",
+   "práškové barvy"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/galvanizace",
+  "name": "Galvanizace",
+  "sort_order": 130,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "chromování",
+   "galvanické zinkování",
+   "niklování"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/automatizace-robotika",
+  "name": "Průmyslová automatizace a robotika",
+  "sort_order": 140,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "PLC",
+   "automatizace výroby",
+   "robot"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/vyroba-stroju",
+  "name": "Výroba a montáž strojů",
+  "sort_order": 150,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "jednoúčelové stroje",
+   "montáž strojů"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/servis-stroju",
+  "name": "Servis průmyslových strojů",
+  "sort_order": 160,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "oprava strojů",
+   "servis CNC"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/udrzba-linek",
+  "name": "Údržba výrobních linek",
+  "sort_order": 170,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "preventivní údržba",
+   "údržba výroby"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "strojirenstvi-prumysl/prumyslove-cisteni",
+  "name": "Průmyslové čištění",
+  "sort_order": 180,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "suchý led",
+   "čištění nádrží",
+   "čištění strojů"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika",
+  "name": "Doprava, logistika a skladování",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Přeprava zboží i osob a logistické služby: nákladní, dodávková a mezinárodní doprava, stěhování, kurýři, kontejnery, přeprava stavebních materiálů, jeřáby a manipulační technika, skladování a zásobování. Zadejte trasu, termín a náklad – dopravci vám pošlou nabídku.",
+  "icon": "truck",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "doprava",
+   "logistika",
+   "přeprava",
+   "převoz"
+  ],
+  "fields": [],
+  "seo_title": "Doprava, logistika a skladování – poptávky a ověření dodavatelé",
+  "seo_description": "Přeprava zboží i osob a logistické služby: nákladní, dodávková a mezinárodní doprava, stěhování, kurýři, kontejnery, přeprava stavebních materiálů,…"
+ },
+ {
+  "path": "doprava-logistika/nakladni-doprava",
+  "name": "Nákladní doprava",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kamion",
+   "paletová přeprava",
+   "přeprava zboží"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika/mezinarodni-doprava",
+  "name": "Mezinárodní a vnitrostátní doprava",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "mezinárodní přeprava",
+   "spedice"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika/dodavkova-doprava",
+  "name": "Dodávková doprava",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "dodávka",
+   "malý převoz",
+   "převoz dodávkou"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika/stehovani",
+  "name": "Stěhovací služby",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "stěhováci",
+   "stěhování",
+   "stěhování bytu",
+   "stěhování firmy",
+   "stěhování klavíru"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika/kuryri",
+  "name": "Kurýrní a zásilkové služby",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "expresní doručení",
+   "kurýr"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika/preprava-osob",
+  "name": "Přeprava osob a autobusová doprava",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "autobus",
+   "minibus",
+   "taxi",
+   "zájezdová doprava"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika/kontejnery",
+  "name": "Kontejnerová doprava",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kontejner na odpad",
+   "přistavení kontejneru"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika/preprava-materialu",
+  "name": "Přeprava stavebních materiálů",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "dovoz písku",
+   "dovoz štěrku",
+   "sklápěčka"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika/jerabnicke-prace",
+  "name": "Jeřábnické práce",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "autojeřáb",
+   "hydraulická ruka",
+   "jeřáb"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika/manipulacni-technika",
+  "name": "Manipulační technika",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "plošina",
+   "pronájem plošiny",
+   "vysokozdvižný vozík"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika/skladovani",
+  "name": "Skladování",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "pronájem skladu",
+   "sklad",
+   "uskladnění"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "doprava-logistika/logistika",
+  "name": "Logistika a zásobování",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "fulfillment",
+   "zásobování"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery",
+  "name": "Dřevo, nábytek a interiéry",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Nábytek a interiéry na míru: truhlářství, kuchyně, vestavěné skříně, čalounictví, dveře a okna, dřevostavby, dřevěné podlahy, renovace nábytku, palety, zpracování dřeva i interiérový design. Přiložte rozměry nebo nákres a porovnejte nabídky truhlářů a výrobců z vašeho kraje.",
+  "icon": "armchair",
+  "legacy_category": "tesarske",
+  "synonyms": [],
+  "keywords": [
+   "dřevo",
+   "interiér",
+   "na míru",
+   "nábytek"
+  ],
+  "fields": [],
+  "seo_title": "Dřevo, nábytek a interiéry – poptávky a ověření dodavatelé",
+  "seo_description": "Nábytek a interiéry na míru: truhlářství, kuchyně, vestavěné skříně, čalounictví, dveře a okna, dřevostavby, dřevěné podlahy, renovace nábytku,…"
+ },
+ {
+  "path": "drevo-nabytek-interiery/truhlarstvi",
+  "name": "Truhlářství",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "truhlárna",
+   "truhlář"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery/vyroba-nabytku",
+  "name": "Výroba nábytku",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "nábytek na míru",
+   "výroba nábytku"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery/kuchyne-na-miru",
+  "name": "Kuchyně na míru",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kuchyň na míru",
+   "kuchyňská linka",
+   "nová kuchyň"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery/vestavene-skrine",
+  "name": "Vestavěné skříně",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "posuvné dveře skříně",
+   "vestavěná skříň",
+   "šatní skříň"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery/calounictvi",
+  "name": "Čalounictví",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "přečalounění",
+   "čalouník"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery/dvere-okna",
+  "name": "Výroba dveří a oken",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "dveře",
+   "eurookna",
+   "okna",
+   "plastová okna",
+   "výměna oken"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery/drevostavby",
+  "name": "Dřevostavby",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "dřevostavba",
+   "montovaný dům",
+   "srub"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery/drevene-podlahy",
+  "name": "Podlahy a dřevěné podlahy",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "podlahy",
+  "synonyms": [
+   "masivní podlaha",
+   "parkety",
+   "renovace parket"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery/renovace-nabytku",
+  "name": "Renovace nábytku",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "oprava nábytku",
+   "renovace starožitností"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery/palety-obaly",
+  "name": "Palety a obaly",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "bedny",
+   "dřevěné obaly",
+   "palety"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery/zpracovani-dreva",
+  "name": "Pily a zpracování dřeva",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "hranoly",
+   "pila",
+   "řezivo"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "drevo-nabytek-interiery/interierovy-design",
+  "name": "Interiérový design",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "bytový designér",
+   "návrh interiéru",
+   "vizualizace interiéru"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi",
+  "name": "Zahrada a zemědělství",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Zahradnické služby od návrhu po údržbu: realizace zahrad, sekání trávy, kácení a ošetření stromů, výsadba zeleně, zavlažovací systémy, odvoz bioodpadu, ale i zemědělské služby, lesnictví a zemědělská technika. Popište pozemek a práce – zahradníci z okolí vám pošlou cenu.",
+  "icon": "trees",
+  "legacy_category": "zahrada",
+  "synonyms": [],
+  "keywords": [
+   "pozemek",
+   "zahrada",
+   "zeleň"
+  ],
+  "fields": [],
+  "seo_title": "Zahrada a zemědělství – poptávky a ověření dodavatelé",
+  "seo_description": "Zahradnické služby od návrhu po údržbu: realizace zahrad, sekání trávy, kácení a ošetření stromů, výsadba zeleně, zavlažovací systémy, odvoz…"
+ },
+ {
+  "path": "zahrada-zemedelstvi/zahradnicke-sluzby",
+  "name": "Zahradnické služby",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "zahradnické práce",
+   "zahradník"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi/realizace-zahrad",
+  "name": "Realizace a návrhy zahrad",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "návrh zahrady",
+   "realizace zahrady",
+   "zahradní architekt"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi/udrzba-zahrad",
+  "name": "Údržba zahrad",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "prořez",
+   "stříhání živého plotu",
+   "údržba zahrady"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi/sekani-travy",
+  "name": "Sekání trávy",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "mulčování",
+   "posekat trávu",
+   "sekání trávníku"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi/kaceni-stromu",
+  "name": "Kácení stromů a arboristika",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "arborista",
+   "frézování pařezů",
+   "kácení",
+   "ořez stromů",
+   "rizikové kácení"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi/vysadba",
+  "name": "Výsadba stromů a zeleně",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "pokládka trávníku",
+   "trávník",
+   "výsadba",
+   "živý plot"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi/zavlazovani",
+  "name": "Zavlažovací systémy",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "automatické zavlažování",
+   "kapková závlaha",
+   "závlaha"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi/zemedelske-sluzby",
+  "name": "Zemědělské služby",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "lisování balíků",
+   "orba",
+   "sklizeň"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi/rostlinna-zivocisna-vyroba",
+  "name": "Rostlinná a živočišná výroba",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi/lesnictvi",
+  "name": "Lesnictví",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "lesní práce",
+   "těžba dřeva",
+   "výsadba lesa"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi/zemedelska-technika",
+  "name": "Zemědělská technika",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "servis traktorů",
+   "traktor"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zahrada-zemedelstvi/odvoz-bioodpadu",
+  "name": "Odvoz bioodpadu",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "bioodpad",
+   "odvoz větví",
+   "štěpkování"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reality-sprava",
+  "name": "Reality a správa nemovitostí",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Služby kolem nemovitostí: realitní kanceláře, prodej a pronájem, odhady, správa bytových domů a SVJ, správa komerčních objektů, facility management, energetické průkazy, technické inspekce, projektování, architektura a stavební dozor. Porovnejte nabídky odborníků na jednom místě.",
+  "icon": "home",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "SVJ",
+   "byt",
+   "dům",
+   "nemovitost"
+  ],
+  "fields": [],
+  "seo_title": "Reality a správa nemovitostí – poptávky a ověření dodavatelé",
+  "seo_description": "Služby kolem nemovitostí: realitní kanceláře, prodej a pronájem, odhady, správa bytových domů a SVJ, správa komerčních objektů, facility management,…"
+ },
+ {
+  "path": "reality-sprava/realitni-kancelare",
+  "name": "Realitní kanceláře",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "makléř",
+   "realitka",
+   "realitní makléř"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reality-sprava/prodej-pronajem",
+  "name": "Prodej a pronájem nemovitostí",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "prodej bytu",
+   "pronájem bytu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reality-sprava/odhady",
+  "name": "Odhady nemovitostí",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "odhad ceny",
+   "odhadce",
+   "znalecký posudek"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reality-sprava/sprava-svj",
+  "name": "Správa bytových domů a SVJ",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "družstvo",
+   "správa SVJ",
+   "správce domu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reality-sprava/sprava-komercnich-objektu",
+  "name": "Správa komerčních objektů",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reality-sprava/facility-management",
+  "name": "Facility management",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reality-sprava/udrzba-nemovitosti",
+  "name": "Údržba nemovitostí",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reality-sprava/energeticke-prukazy",
+  "name": "Energetické průkazy budov",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "PENB",
+   "průkaz energetické náročnosti"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reality-sprava/technicke-inspekce",
+  "name": "Technické inspekce budov",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kontrola stavu domu",
+   "prohlídka před koupí"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reality-sprava/projektovani",
+  "name": "Projektování a architektura",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "architekt",
+   "projekt domu",
+   "projektant",
+   "stavební povolení"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reality-sprava/stavebni-dozor",
+  "name": "Stavební dozor",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "TDI",
+   "technický dozor investora"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "it-software",
+  "name": "IT, software a technologie",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Vývoj webů, e-shopů, mobilních aplikací a software na míru, AI a automatizace procesů, IT servis a podpora, správa serverů a sítí, kybernetická bezpečnost, hosting a cloud, telekomunikace i integrace systémů. Popište zadání a porovnejte nabídky vývojářů a IT firem.",
+  "icon": "laptop",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "IT",
+   "počítač",
+   "software",
+   "web"
+  ],
+  "fields": [],
+  "seo_title": "IT, software a technologie – poptávky a ověření dodavatelé",
+  "seo_description": "Vývoj webů, e-shopů, mobilních aplikací a software na míru, AI a automatizace procesů, IT servis a podpora, správa serverů a sítí, kybernetická…"
+ },
+ {
+  "path": "it-software/weby",
+  "name": "Vývoj webových stránek",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "WordPress",
+   "tvorba webu",
+   "web na míru",
+   "webové stránky"
+  ],
+  "keywords": [],
+  "fields": [
+   {
+    "key": "typ_webu",
+    "label": "Typ webu",
+    "type": "select",
+    "required": true,
+    "sort_order": 10,
+    "options": [
+     "Prezentační web",
+     "E-shop",
+     "Webová aplikace",
+     "Úprava stávajícího webu"
+    ]
+   },
+   {
+    "key": "stranky",
+    "label": "Přibližný počet stránek",
+    "type": "number",
+    "sort_order": 20,
+    "validation": {
+     "min": 1,
+     "max": 10000
+    }
+   },
+   {
+    "key": "spusteni",
+    "label": "Požadované spuštění",
+    "type": "date",
+    "sort_order": 30
+   }
+  ]
+ },
+ {
+  "path": "it-software/eshopy",
+  "name": "Vývoj e-shopů",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "Shoptet",
+   "e-shop",
+   "eshop",
+   "internetový obchod"
+  ],
+  "keywords": [],
+  "fields": [
+   {
+    "key": "typ_webu",
+    "label": "Typ webu",
+    "type": "select",
+    "required": true,
+    "sort_order": 10,
+    "options": [
+     "Prezentační web",
+     "E-shop",
+     "Webová aplikace",
+     "Úprava stávajícího webu"
+    ]
+   },
+   {
+    "key": "stranky",
+    "label": "Přibližný počet stránek",
+    "type": "number",
+    "sort_order": 20,
+    "validation": {
+     "min": 1,
+     "max": 10000
+    }
+   },
+   {
+    "key": "spusteni",
+    "label": "Požadované spuštění",
+    "type": "date",
+    "sort_order": 30
+   }
+  ]
+ },
+ {
+  "path": "it-software/mobilni-aplikace",
+  "name": "Vývoj mobilních aplikací",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "Android",
+   "aplikace",
+   "appka",
+   "iOS"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "it-software/vyvoj-softwaru",
+  "name": "Vývoj softwaru",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "informační systém",
+   "programátor",
+   "software na míru"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "it-software/ai-automatizace",
+  "name": "AI a automatizace procesů",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "automatizace",
+   "chatbot",
+   "umělá inteligence"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "it-software/it-servis",
+  "name": "IT servis a podpora",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "IT podpora",
+   "helpdesk",
+   "správa IT"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "it-software/servery-site",
+  "name": "Správa serverů a sítí",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kabeláž",
+   "server",
+   "síť",
+   "wifi"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "it-software/kyberneticka-bezpecnost",
+  "name": "Kybernetická bezpečnost",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "NIS2",
+   "penetrační test",
+   "zabezpečení IT"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "it-software/datova-centra",
+  "name": "Datová centra",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "housing",
+   "serverovna"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "it-software/hosting-cloud",
+  "name": "Hosting a cloudové služby",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "VPS",
+   "cloud",
+   "hosting"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "it-software/telekomunikace",
+  "name": "Telekomunikace",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "internet",
+   "optika",
+   "telefonní ústředna"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "it-software/pocitacovy-servis",
+  "name": "Počítačový servis",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "oprava notebooku",
+   "oprava počítače",
+   "záchrana dat"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "it-software/integrace-systemu",
+  "name": "Databáze a integrace systémů",
+  "sort_order": 130,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "API",
+   "ERP",
+   "propojení systémů"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing",
+  "name": "Reklama, marketing a média",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Marketing a propagace pro firmy: digitální marketing, SEO, PPC reklama, sociální sítě, grafický design, logo a branding, tisk a polygrafie, reklamní předměty, polepy vozidel, foto a video produkce, tvorba obsahu i billboardy. Zadejte, co potřebujete propagovat, a porovnejte nabídky agentur.",
+  "icon": "megaphone",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "marketing",
+   "propagace",
+   "reklama"
+  ],
+  "fields": [],
+  "seo_title": "Reklama, marketing a média – poptávky a ověření dodavatelé",
+  "seo_description": "Marketing a propagace pro firmy: digitální marketing, SEO, PPC reklama, sociální sítě, grafický design, logo a branding, tisk a polygrafie, reklamní…"
+ },
+ {
+  "path": "reklama-marketing/digitalni-marketing",
+  "name": "Digitální marketing",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "online marketing",
+   "výkonnostní marketing"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/seo",
+  "name": "SEO optimalizace",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "SEO",
+   "optimalizace pro vyhledávače"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/ppc",
+  "name": "PPC reklama",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "Google Ads",
+   "PPC",
+   "Sklik",
+   "reklama na Facebooku"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/socialni-site",
+  "name": "Správa sociálních sítí",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "Facebook",
+   "Instagram",
+   "TikTok",
+   "sociální sítě"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/graficky-design",
+  "name": "Grafický design",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "grafik",
+   "grafika",
+   "leták",
+   "vizitky"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/logo-branding",
+  "name": "Tvorba loga a branding",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "branding",
+   "logo",
+   "vizuální identita"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/tisk",
+  "name": "Tisk a polygrafie",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "tisk katalogů",
+   "tisk letáků",
+   "tiskárna"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/reklamni-agentury",
+  "name": "Reklamní agentury",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/reklamni-predmety",
+  "name": "Reklamní předměty",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "dárky s logem",
+   "propisky s logem",
+   "trička s potiskem"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/polepy-vozidel",
+  "name": "Polepy vozidel",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "polep auta",
+   "reklama na auto",
+   "wrap"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/fotograficke-sluzby",
+  "name": "Fotografické služby",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "firemní fotograf",
+   "produktové foto"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/video-produkce",
+  "name": "Video produkce",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "dron",
+   "natáčení",
+   "reklamní video",
+   "video"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/tvorba-obsahu",
+  "name": "Tvorba obsahu",
+  "sort_order": 130,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "copywriting",
+   "texty na web",
+   "články"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "reklama-marketing/venkovni-reklama",
+  "name": "Billboardy a venkovní reklama",
+  "sort_order": 140,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "billboard",
+   "reklamní cedule",
+   "světelná reklama"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky",
+  "name": "Obchod, výroba a dodávky",
+  "sort_order": 130,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Dodávky zboží a materiálu pro firmy i domácnosti: velkoobchod a maloobchod, stavební a elektroinstalační materiál, hutní materiál, chemie, plasty, textil, obaly, sklo, výrobní komponenty, náhradní díly, průmyslové vybavení, kancelářské potřeby i potraviny. Poptejte množství a porovnejte ceny dodavatelů.",
+  "icon": "package",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "dodávka",
+   "materiál",
+   "velkoobchod",
+   "zboží"
+  ],
+  "fields": [],
+  "seo_title": "Obchod, výroba a dodávky – poptávky a ověření dodavatelé",
+  "seo_description": "Dodávky zboží a materiálu pro firmy i domácnosti: velkoobchod a maloobchod, stavební a elektroinstalační materiál, hutní materiál, chemie, plasty,…"
+ },
+ {
+  "path": "obchod-dodavky/velkoobchod",
+  "name": "Velkoobchod a maloobchod",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/e-commerce",
+  "name": "E-commerce a internetové obchody",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/stavebni-materialy",
+  "name": "Stavební materiály",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "beton",
+   "cement",
+   "cihly",
+   "izolace",
+   "sádrokarton"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/elektromaterial",
+  "name": "Elektroinstalační materiál",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "jističe",
+   "kabely"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/hutni-material",
+  "name": "Hutní materiál",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "ocel",
+   "plechy",
+   "profily",
+   "trubky"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/chemie",
+  "name": "Chemické výrobky",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/plasty-pryz",
+  "name": "Plasty a pryž",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "plastové díly",
+   "pryž",
+   "vstřikování plastů"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/textil-dodavky",
+  "name": "Textil a oděvy",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/papir-obaly",
+  "name": "Papír a obaly",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kartony",
+   "krabice",
+   "obalový materiál"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/sklo",
+  "name": "Sklo",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/vyrobni-komponenty",
+  "name": "Výrobní komponenty",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/nahradni-dily",
+  "name": "Náhradní díly",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/prumyslove-vybaveni",
+  "name": "Průmyslové vybavení",
+  "sort_order": 130,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "dílenské vybavení",
+   "regály"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/kancelarske-potreby",
+  "name": "Kancelářské potřeby",
+  "sort_order": 140,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "obchod-dodavky/potraviny-napoje",
+  "name": "Potraviny a nápoje",
+  "sort_order": 150,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "bezpecnost-ochrana",
+  "name": "Bezpečnost a ochrana",
+  "sort_order": 140,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Zabezpečení osob, domů a firem: bezpečnostní agentury a fyzická ostraha, kamerové systémy, alarmy, přístupové systémy, požární ochrana a revize, BOZP, detekční systémy, bezpečnostní dveře a trezory. Popište objekt a požadavky – nabídky pošlou firmy s oprávněním z vašeho kraje.",
+  "icon": "shield",
+  "legacy_category": "elektro",
+  "synonyms": [],
+  "keywords": [
+   "bezpečnost",
+   "ochrana",
+   "zabezpečení"
+  ],
+  "fields": [],
+  "seo_title": "Bezpečnost a ochrana – poptávky a ověření dodavatelé",
+  "seo_description": "Zabezpečení osob, domů a firem: bezpečnostní agentury a fyzická ostraha, kamerové systémy, alarmy, přístupové systémy, požární ochrana a revize,…"
+ },
+ {
+  "path": "bezpecnost-ochrana/bezpecnostni-agentury",
+  "name": "Bezpečnostní agentury",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "jine",
+  "synonyms": [
+   "SBS",
+   "security"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "bezpecnost-ochrana/ostraha",
+  "name": "Fyzická ostraha",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "jine",
+  "synonyms": [
+   "hlídání objektu",
+   "ostraha akce",
+   "vrátný"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "bezpecnost-ochrana/kamerove-systemy",
+  "name": "Kamerové systémy",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "CCTV",
+   "IP kamery",
+   "kamerový systém",
+   "kamery"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "bezpecnost-ochrana/alarmy",
+  "name": "Alarmy a zabezpečení",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "EZS",
+   "alarm",
+   "zabezpečovací systém"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "bezpecnost-ochrana/pristupove-systemy",
+  "name": "Přístupové systémy",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "ACS",
+   "docházka",
+   "čipy"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "bezpecnost-ochrana/pozarni-ochrana",
+  "name": "Požární ochrana a revize",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "jine",
+  "synonyms": [
+   "EPS",
+   "PO",
+   "hasicí přístroje",
+   "revize hasicích přístrojů"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "bezpecnost-ochrana/bozp",
+  "name": "BOZP",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "jine",
+  "synonyms": [
+   "bezpečnost práce",
+   "školení BOZP"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "bezpecnost-ochrana/detekcni-systemy",
+  "name": "Detekční systémy",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "detekce kouře",
+   "detektor plynu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "bezpecnost-ochrana/bezpecnostni-dvere",
+  "name": "Bezpečnostní dveře",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "jine",
+  "synonyms": [
+   "bezpečnostní dveře",
+   "pancéřové dveře"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "bezpecnost-ochrana/trezory",
+  "name": "Trezory a zabezpečení objektů",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "jine",
+  "synonyms": [
+   "bezpečnostní fólie",
+   "mříže",
+   "trezor"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zdravotnictvi-pece",
+  "name": "Zdravotnictví a péče",
+  "sort_order": 150,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Zdravotní a sociální služby: lékařské ordinace, stomatologie, fyzioterapie a rehabilitace, laboratoře, veterinární péče, domácí zdravotní a pečovatelská péče, zdravotnické vybavení a materiál. Zadejte, co hledáte, a ozvou se vám poskytovatelé s registrací.",
+  "icon": "heart-pulse",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "lékař",
+   "péče",
+   "zdraví"
+  ],
+  "fields": [],
+  "seo_title": "Zdravotnictví a péče – poptávky a ověření dodavatelé",
+  "seo_description": "Zdravotní a sociální služby: lékařské ordinace, stomatologie, fyzioterapie a rehabilitace, laboratoře, veterinární péče, domácí zdravotní a…"
+ },
+ {
+  "path": "zdravotnictvi-pece/lekarske-ordinace",
+  "name": "Lékařské ordinace",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zdravotnictvi-pece/stomatologie",
+  "name": "Stomatologie",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "dentální hygiena",
+   "zubař",
+   "zubní implantát"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zdravotnictvi-pece/fyzioterapie",
+  "name": "Fyzioterapie a rehabilitace",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "fyzioterapeut",
+   "masáže",
+   "rehabilitace"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zdravotnictvi-pece/laboratore",
+  "name": "Laboratorní služby",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "laboratoř",
+   "rozbor vody"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zdravotnictvi-pece/veterina",
+  "name": "Veterinární služby",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "veterinář",
+   "zvěrolékař"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zdravotnictvi-pece/domaci-pece",
+  "name": "Domácí zdravotní péče",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "home care",
+   "zdravotní sestra domů"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zdravotnictvi-pece/pecovatelske-sluzby",
+  "name": "Pečovatelské služby",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "pečovatelka",
+   "péče o seniory"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zdravotnictvi-pece/zdravotnicke-vybaveni",
+  "name": "Zdravotnické vybavení",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kompenzační pomůcky",
+   "polohovací postel",
+   "vozík"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "zdravotnictvi-pece/zdravotnicky-material",
+  "name": "Zdravotnický materiál",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "gastronomie",
+  "name": "Gastronomie a potravinářství",
+  "sort_order": 160,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Gastronomické služby a potravinářská výroba: catering na firemní i soukromé akce, restaurace, bistra, kavárny, pekárny, cukrárny, řeznictví, rozvoz jídel, gastro vybavení a servis gastro zařízení. Zadejte počet osob, termín a místo – nabídky pošlou provozovatelé z okolí.",
+  "icon": "utensils",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "gastro",
+   "jídlo",
+   "občerstvení"
+  ],
+  "fields": [],
+  "seo_title": "Gastronomie a potravinářství – poptávky a ověření dodavatelé",
+  "seo_description": "Gastronomické služby a potravinářská výroba: catering na firemní i soukromé akce, restaurace, bistra, kavárny, pekárny, cukrárny, řeznictví, rozvoz…"
+ },
+ {
+  "path": "gastronomie/restaurace",
+  "name": "Restaurace a stravovací provozy",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "stravování",
+   "závodní jídelna"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "gastronomie/catering",
+  "name": "Catering",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "catering na svatbu",
+   "firemní catering",
+   "občerstvení na akci",
+   "raut"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "gastronomie/bistra-kavarny",
+  "name": "Bistra a kavárny",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "gastronomie/vyroba-potravin",
+  "name": "Výroba potravin",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "gastronomie/pekarny-cukrarny",
+  "name": "Pekárny a cukrárny",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "dort na zakázku",
+   "svatební dort",
+   "zákusky"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "gastronomie/reznictvi",
+  "name": "Řeznictví",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "grilovací maso",
+   "maso",
+   "zabijačka"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "gastronomie/potravinarske-provozy",
+  "name": "Potravinářské provozy",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "gastronomie/rozvoz-jidel",
+  "name": "Rozvoz jídel",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "krabičková dieta",
+   "rozvoz obědů"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "gastronomie/gastro-vybaveni",
+  "name": "Gastro vybavení",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "gastro technika",
+   "konvektomat",
+   "nerezový nábytek"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "gastronomie/servis-gastro",
+  "name": "Servis gastro zařízení",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "elektro",
+  "synonyms": [
+   "chlazení",
+   "oprava myčky",
+   "servis konvektomatu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cestovani-volny-cas",
+  "name": "Cestování a volný čas",
+  "sort_order": 170,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Ubytování, cestování a akce: hotely, penziony a apartmány, cestovní kanceláře, průvodci, sportoviště, fitness a osobní trenéři, organizace firemních i soukromých akcí a půjčovny vybavení. Zadejte termín a počet osob a porovnejte nabídky.",
+  "icon": "plane",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "akce",
+   "cestování",
+   "dovolená",
+   "volný čas"
+  ],
+  "fields": [],
+  "seo_title": "Cestování a volný čas – poptávky a ověření dodavatelé",
+  "seo_description": "Ubytování, cestování a akce: hotely, penziony a apartmány, cestovní kanceláře, průvodci, sportoviště, fitness a osobní trenéři, organizace firemních…"
+ },
+ {
+  "path": "cestovani-volny-cas/hotely-penziony",
+  "name": "Hotely a penziony",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "hotel",
+   "ubytování pro skupinu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cestovani-volny-cas/ubytovani",
+  "name": "Apartmány a ubytování",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "apartmán",
+   "ubytování pro dělníky"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cestovani-volny-cas/cestovni-kancelare",
+  "name": "Cestovní kanceláře",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "firemní výlet",
+   "zájezd"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cestovani-volny-cas/pruvodci",
+  "name": "Průvodcovské služby",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "průvodce"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cestovani-volny-cas/sportoviste",
+  "name": "Sportovní zařízení",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "hřiště",
+   "pronájem tělocvičny"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cestovani-volny-cas/fitness-treneri",
+  "name": "Fitness centra a trenéři",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "fitness",
+   "osobní trenér"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cestovani-volny-cas/organizace-akci",
+  "name": "Organizace akcí a event management",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "firemní akce",
+   "svatba",
+   "teambuilding",
+   "večírek"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "cestovani-volny-cas/pujcovny-vybaveni",
+  "name": "Půjčovny vybavení",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "půjčovna nářadí",
+   "půjčovna stanů",
+   "skákací hrad"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "finance-pravo",
+  "name": "Finance, právo a poradenství",
+  "sort_order": 180,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Odborné služby pro podnikatele i domácnosti: účetnictví a mzdy, daňové poradenství, advokáti a právní služby, exekuce a insolvence, pojištění, finanční a podnikatelské poradenství, audity, administrativa a překlady. Popište situaci a porovnejte nabídky odborníků.",
+  "icon": "scale",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "daně",
+   "poradenství",
+   "právník",
+   "účetní"
+  ],
+  "fields": [],
+  "seo_title": "Finance, právo a poradenství – poptávky a ověření dodavatelé",
+  "seo_description": "Odborné služby pro podnikatele i domácnosti: účetnictví a mzdy, daňové poradenství, advokáti a právní služby, exekuce a insolvence, pojištění,…"
+ },
+ {
+  "path": "finance-pravo/ucetnictvi",
+  "name": "Účetnictví",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": true,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "daňová evidence",
+   "vedení účetnictví",
+   "účetní"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "finance-pravo/danove-poradenstvi",
+  "name": "Daňové poradenství",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "DPH",
+   "daňové přiznání",
+   "daňový poradce"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "finance-pravo/mzdove-ucetnictvi",
+  "name": "Mzdové účetnictví",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "mzdová účetní",
+   "mzdy",
+   "personalistika"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "finance-pravo/pravni-sluzby",
+  "name": "Právní služby a advokáti",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "advokát",
+   "kupní smlouva",
+   "právník",
+   "smlouva"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "finance-pravo/exekuce-insolvence",
+  "name": "Exekuce a insolvence",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "insolvence",
+   "oddlužení",
+   "vymáhání pohledávek"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "finance-pravo/pojisteni",
+  "name": "Pojištění",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "pojištění domu",
+   "pojištění firmy",
+   "pojišťovací makléř"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "finance-pravo/financni-poradenstvi",
+  "name": "Finanční poradenství",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "hypotéka",
+   "investice",
+   "úvěr"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "finance-pravo/podnikatelske-poradenstvi",
+  "name": "Podnikatelské poradenství",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "dotace",
+   "konzultant",
+   "založení firmy"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "finance-pravo/audity",
+  "name": "Audity",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "audit účetní závěrky",
+   "auditor"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "finance-pravo/administrativa",
+  "name": "Administrativní služby",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "asistentka",
+   "sídlo firmy",
+   "virtuální kancelář"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "finance-pravo/preklady",
+  "name": "Překladatelství a tlumočení",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "překlad",
+   "soudní překlad",
+   "tlumočník"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "textil-odevy",
+  "name": "Textil, oděvy a móda",
+  "sort_order": 190,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Šití a péče o oděvy: krejčovství, šití na míru, opravy a úpravy oděvů, výroba oděvů a textilu, prádelny a čistírny, výroba a opravy obuvi a pracovní oděvy s potiskem nebo výšivkou. Zadejte, co potřebujete ušít nebo opravit, a porovnejte nabídky.",
+  "icon": "shirt",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "oděvy",
+   "textil",
+   "šití"
+  ],
+  "fields": [],
+  "seo_title": "Textil, oděvy a móda – poptávky a ověření dodavatelé",
+  "seo_description": "Šití a péče o oděvy: krejčovství, šití na míru, opravy a úpravy oděvů, výroba oděvů a textilu, prádelny a čistírny, výroba a opravy obuvi a pracovní…"
+ },
+ {
+  "path": "textil-odevy/krejcovstvi",
+  "name": "Krejčovství",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "krejčová",
+   "krejčí"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "textil-odevy/siti-na-miru",
+  "name": "Šití na míru",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "oblek na míru",
+   "šaty na míru"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "textil-odevy/opravy-odevu",
+  "name": "Opravy oděvů",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "výměna zipu",
+   "zkrácení kalhot",
+   "úprava oděvů"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "textil-odevy/vyroba-odevu",
+  "name": "Výroba oděvů",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "textil-odevy/textilni-vyroba",
+  "name": "Textilní výroba",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "textil-odevy/cistirny",
+  "name": "Praní a čištění oděvů",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "chemické čištění",
+   "čistírna"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "textil-odevy/pradelny",
+  "name": "Prádelny",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "praní prádla",
+   "prádelna pro hotely"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "textil-odevy/vyroba-obuvi",
+  "name": "Výroba obuvi",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "textil-odevy/opravy-obuvi",
+  "name": "Opravy obuvi",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "oprava bot",
+   "švec"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "textil-odevy/pracovni-odevy",
+  "name": "Pracovní oděvy",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "montérky",
+   "potisk oblečení",
+   "výšivka loga"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby",
+  "name": "Osobní a ostatní služby",
+  "sort_order": 200,
+  "is_active": true,
+  "is_featured": false,
+  "description": "Služby pro jednotlivce a rodiny: kadeřnictví, kosmetika, masáže a wellness, fotografové, svatební služby, hlídání dětí, péče o seniory a domácí asistence, vyklízení, likvidace pozůstalostí, pohřební služby a opravy spotřebičů a elektroniky. Poptejte službu a vyberte si z nabídek.",
+  "icon": "user",
+  "legacy_category": "jine",
+  "synonyms": [],
+  "keywords": [
+   "osobní služby",
+   "služby"
+  ],
+  "fields": [],
+  "seo_title": "Osobní a ostatní služby – poptávky a ověření dodavatelé",
+  "seo_description": "Služby pro jednotlivce a rodiny: kadeřnictví, kosmetika, masáže a wellness, fotografové, svatební služby, hlídání dětí, péče o seniory a domácí…"
+ },
+ {
+  "path": "osobni-sluzby/kadernictvi",
+  "name": "Kadeřnictví",
+  "sort_order": 10,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kadeřnice",
+   "účes na svatbu"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/kosmetika",
+  "name": "Kosmetika",
+  "sort_order": 20,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "kosmetička",
+   "líčení",
+   "manikúra",
+   "nehty"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/masaze-wellness",
+  "name": "Masáže a wellness",
+  "sort_order": 30,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "masáž",
+   "wellness"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/fotografove",
+  "name": "Fotografové",
+  "sort_order": 40,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "focení",
+   "fotograf",
+   "svatební fotograf"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/svatebni-sluzby",
+  "name": "Svatební služby",
+  "sort_order": 50,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "DJ",
+   "svatba",
+   "svatební koordinátor",
+   "výzdoba svatby"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/hlidani-deti",
+  "name": "Hlídání dětí",
+  "sort_order": 60,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "babysitting",
+   "chůva"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/pece-o-seniory",
+  "name": "Péče o seniory",
+  "sort_order": 70,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "doprovod seniora",
+   "pečovatelka",
+   "senior"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/domaci-asistence",
+  "name": "Domácí asistence",
+  "sort_order": 80,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "asistence",
+   "pomoc v domácnosti"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/odvoz-vyklizeni",
+  "name": "Odvoz odpadu a vyklízení",
+  "sort_order": 90,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "odvoz starého nábytku",
+   "vyklízení"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/likvidace-pozustalosti",
+  "name": "Likvidace pozůstalostí",
+  "sort_order": 100,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "pozůstalost",
+   "vyklizení bytu po zesnulém"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/pohrebni-sluzby",
+  "name": "Pohřební služby",
+  "sort_order": 110,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": null,
+  "synonyms": [
+   "pohřeb",
+   "pohřební ústav"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/opravy-spotrebicu",
+  "name": "Opravy spotřebičů",
+  "sort_order": 120,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "elektro",
+  "synonyms": [
+   "oprava lednice",
+   "oprava myčky",
+   "oprava pračky",
+   "servis spotřebičů"
+  ],
+  "keywords": [],
+  "fields": []
+ },
+ {
+  "path": "osobni-sluzby/opravy-elektroniky",
+  "name": "Opravy elektroniky",
+  "sort_order": 130,
+  "is_active": true,
+  "is_featured": false,
+  "description": null,
+  "icon": null,
+  "legacy_category": "elektro",
+  "synonyms": [
+   "oprava mobilu",
+   "oprava notebooku",
+   "oprava televize"
+  ],
+  "keywords": [],
+  "fields": []
+ }
+]
