@@ -20,29 +20,52 @@ export function claude(): Anthropic {
 
 export class AiError extends Error {}
 
+const LIMIT_MESSAGE = {
+  receipt: "Tento měsíc jste vyčerpali limit čtení účtenek. Výdaj zadejte ručně, limit se obnoví 1. dne příštího měsíce.",
+  chat: "Tento měsíc jste vyčerpali limit dotazů na AI účetní. Obnoví se 1. dne příštího měsíce.",
+} as const;
+
+/**
+ * Rezervuje jedno použití AI v měsíčním limitu firmy. Vrací funkci, která zapíše výsledek
+ * (tokeny pro přehled nákladů); nepovedené volání se do limitu nepočítá.
+ */
+export async function reserveAi(companyId: string, kind: "receipt" | "chat") {
+  if (!aiConfigured()) throw new AiError("AI účetní zatím není zapnutá – provozovatel ještě nenastavil přístup k AI.");
+  const supabase = await createClient();
+  const { data: rid, error } = await supabase.rpc("ai_reserve", { p_company: companyId, p_kind: kind });
+  if (error || rid == null) {
+    if (error?.message.includes("limit")) throw new AiError(LIMIT_MESSAGE[kind]);
+    throw new AiError("AI teď nejde použít.");
+  }
+  return async (ok: boolean, usage?: { input_tokens: number; output_tokens: number }, model?: string) => {
+    await supabase.rpc("ai_finish", { p_id: rid, p_ok: ok, p_input: ok ? usage?.input_tokens ?? 0 : 0, p_output: ok ? usage?.output_tokens ?? 0 : 0, p_model: model ?? AI_MODEL });
+  };
+}
+
+/** Srozumitelná česká zpráva pro chybu volání AI (jiné chyby nechá projít). */
+export function aiErrorMessage(e: unknown): string | null {
+  if (e instanceof AiError) return e.message;
+  if (e instanceof Anthropic.RateLimitError) return "AI je teď přetížená. Zkuste to za chvíli.";
+  if (e instanceof Anthropic.AuthenticationError) return "Přístup k AI není správně nastavený. Dejte prosím vědět provozovateli.";
+  if (e instanceof Anthropic.APIConnectionError) return "AI se nepodařilo spojit. Zkuste to znovu.";
+  if (e instanceof Anthropic.APIError) return "AI teď neodpověděla. Zkuste to znovu.";
+  return null;
+}
+
 /**
  * Jedno použití AI v rámci měsíčního limitu firmy: rezervuje ho v databázi, spustí volání
  * a zapíše výsledek (tokeny pro přehled nákladů). Nepovedené volání se do limitu nepočítá.
  */
 export async function withAiQuota<T>(companyId: string, kind: "receipt" | "chat", run: () => Promise<{ value: T; usage?: { input_tokens: number; output_tokens: number }; model?: string }>): Promise<T> {
-  if (!aiConfigured()) throw new AiError("AI účetní zatím není zapnutá – provozovatel ještě nenastavil přístup k AI.");
-  const supabase = await createClient();
-  const { data: rid, error } = await supabase.rpc("ai_reserve", { p_company: companyId, p_kind: kind });
-  if (error || rid == null) {
-    if (error?.message.includes("limit")) throw new AiError(kind === "receipt" ? "Tento měsíc jste vyčerpali limit čtení účtenek. Výdaj zadejte ručně, limit se obnoví 1. dne příštího měsíce." : "Tento měsíc jste vyčerpali limit dotazů na AI účetní. Obnoví se 1. dne příštího měsíce.");
-    throw new AiError("AI teď nejde použít.");
-  }
+  const finish = await reserveAi(companyId, kind);
   try {
     const r = await run();
-    await supabase.rpc("ai_finish", { p_id: rid, p_ok: true, p_input: r.usage?.input_tokens ?? 0, p_output: r.usage?.output_tokens ?? 0, p_model: r.model ?? AI_MODEL });
+    await finish(true, r.usage, r.model);
     return r.value;
   } catch (e) {
-    await supabase.rpc("ai_finish", { p_id: rid, p_ok: false, p_input: 0, p_output: 0, p_model: AI_MODEL });
-    if (e instanceof AiError) throw e;
-    if (e instanceof Anthropic.RateLimitError) throw new AiError("AI je teď přetížená. Zkuste to za chvíli.");
-    if (e instanceof Anthropic.AuthenticationError) throw new AiError("Přístup k AI není správně nastavený. Dejte prosím vědět provozovateli.");
-    if (e instanceof Anthropic.APIConnectionError) throw new AiError("AI se nepodařilo spojit. Zkuste to znovu.");
-    if (e instanceof Anthropic.APIError) throw new AiError("AI teď neodpověděla. Zkuste to znovu.");
+    await finish(false);
+    const msg = aiErrorMessage(e);
+    if (msg) throw new AiError(msg);
     throw e;
   }
 }

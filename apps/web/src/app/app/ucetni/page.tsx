@@ -58,12 +58,15 @@ export default async function TaxPage({ searchParams }: PageProps<"/app/ucetni">
           <h1 className="font-display text-[24px] font-extrabold">Daně a odvody</h1>
           <p className="text-[14px] text-muted">Příjmy, výdaje, odhad daně a pojistného, hlídání DPH a termíny – z vašich faktur a výdajů.</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <Link href="/app/ucetni/dotazy" className="btn-dark min-h-10 px-3 text-[14px]">Zeptejte se účetní (AI)</Link>
         <nav className="flex gap-1.5" aria-label="Rok">
           {[thisYear, thisYear - 1].map((y) => (
             <Link key={y} href={`/app/ucetni${y === thisYear ? "" : `?rok=${y}`}`} aria-current={y === year ? "page" : undefined}
               className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[14px] font-semibold ring-1 ${y === year ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>{y}</Link>
           ))}
         </nav>
+        </div>
       </div>
 
       {/* Daňový profil */}

@@ -194,6 +194,7 @@ async function katalog(page, errors) {
   // administrace katalogu a zápis přes API jen pro provozovatele
   expect((await fetch(`${base}/api/admin/categories`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Hack" }) })).status >= 400, "anonym nesmí zakládat kategorie");
   expect((await fetch(`${base}/ssh/katalog`, { redirect: "manual" })).status !== 200, "/ssh/katalog bez přihlášení");
+  expect((await fetch(`${base}/api/ucetni/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "Ahoj" }] }) })).status === 401, "AI účetní bez přihlášení má vrátit 401");
   for (const p of ["/ssh/katalog/formulare", "/ssh/katalog/nova?typ=pod", "/ssh/katalog/export?format=csv"]) {
     expect((await fetch(`${base}${p}`, { redirect: "manual" })).status !== 200, `${p} bez přihlášení`);
   }
@@ -349,7 +350,7 @@ async function testy() {
 
   const appPaths = ["/app", "/app/zakazky", "/app/zakazky/nova", "/app/nabidky", "/app/doklady", "/app/faktury", "/app/faktury/rychla",
     "/app/faktury/export", "/app/faktury/import", "/app/zakaznici", "/app/zakaznici/import-export", "/app/kalendar", "/app/vydaje",
-    "/app/vydaje/novy", "/app/vydaje/hromadne", "/app/vydaje/souhrn", "/app/pokladna", "/app/sklad", "/app/stroje", "/app/zamestnanci", "/app/ziskovost", "/app/ucetni", "/app/cenik",
+    "/app/vydaje/novy", "/app/vydaje/hromadne", "/app/vydaje/souhrn", "/app/pokladna", "/app/sklad", "/app/stroje", "/app/zamestnanci", "/app/ziskovost", "/app/ucetni", "/app/ucetni/dotazy", "/app/cenik",
     "/app/hledat?q=test", "/app/nastaveni", "/app/nastaveni/faktura", "/app/predplatne", "/app/listiny/nova?typ=prijmovy-doklad", "/app/moje-zakazky", "/app/hodnoceni"];
   for (const p of appPaths) await step(`stránka aplikace ${p}`, () => checkPage(page, p, errors), page);
 
@@ -510,6 +511,36 @@ async function testy() {
     await img.evaluate((i) => i.complete && i.naturalWidth > 0 ? null : new Promise((ok, ko) => { i.onload = ok; i.onerror = () => ko(new Error("fotka poptávky se nenačetla")); }));
     expect(await z.locator("img[alt^='Fotka 2 k poptávce']").count() === 0, "odebraná fotka se zobrazuje");
     await z.context().close();
+  }, page);
+
+  await step("AI účetní: chat Zeptejte se účetní (dotaz, odpověď proudem, limit)", async () => {
+    await checkPage(page, "/app/ucetni/dotazy", errors);
+    const post = (messages) => page.request.post(base + "/api/ucetni/chat", { data: { messages }, failOnStatusCode: false });
+    expect((await post([])).status() === 400, "prázdný dotaz má vrátit 400");
+    expect((await post([{ role: "assistant", content: "x" }])).status() === 400, "historie musí začínat dotazem");
+    expect((await post([{ role: "user", content: "x".repeat(2001) }])).status() === 400, "příliš dlouhý dotaz má vrátit 400");
+    if (await page.getByTestId("ai-chat").count() === 0) {
+      // AI není na serveru zapnutá (chybí klíč): stránka to řekne a API vrátí srozumitelnou chybu
+      expect(/není zapnutá/.test(await page.locator("main").innerText()), "chybí zpráva, že AI není zapnutá");
+      const r = await post([{ role: "user", content: "Kdy platím zálohy?" }]);
+      expect(r.status() === 503 && /není zapnutá/.test((await r.json()).error), `bez klíče má API vrátit 503, vrátilo ${r.status()}`);
+      console.log("  (AI není zapnutá – ověřena jen zpráva o vypnutí)");
+      return;
+    }
+    const before = Number(await page.getByTestId("ai-zbyva").innerText());
+    await page.locator("#dotaz").fill("Do kdy musím zaplatit zálohu na zdravotní pojištění za tento měsíc? Odpověz krátce.");
+    await page.keyboard.press("Enter");
+    const answer = page.locator("[data-role=assistant]").last();
+    await page.getByRole("button", { name: "Zeptat se" }).waitFor({ timeout: 150000 });
+    const text = (await answer.innerText()).trim();
+    expect(await answer.getAttribute("data-error") === null, `AI vrátila chybu: ${text.slice(0, 200)}`);
+    expect(text.length > 30 && /[áčďéěíňóřšťúůýž]/i.test(text), `odpověď je prázdná nebo nečeská: ${text.slice(0, 120)}`);
+    expect(Number(await page.getByTestId("ai-zbyva").innerText()) === before - 1, "počet zbývajících dotazů se nesnížil");
+    // rozhovor přežije obnovení stránky (drží ho karta prohlížeče) a jde začít znovu
+    await page.reload({ waitUntil: "networkidle" });
+    expect(await page.locator("[data-role=assistant]").count() === 1, "rozhovor se po obnovení stránky ztratil");
+    await page.getByRole("button", { name: "Nový rozhovor" }).click();
+    expect(await page.locator("[data-role]").count() === 0, "Nový rozhovor nevymazal historii");
   }, page);
 
   await step("předplatné: tarify a platba převodem", async () => {
