@@ -293,6 +293,7 @@ select t_login('00000000-0000-0000-0000-00000000000a');
 select t_fails(format($q$update companies set read_only = true where id = %L$q$, :'company_a'), 'majitel si nemůže sám přepnout režim jen pro čtení');
 select t_eq(t_affected(format($q$update companies set invoice_theme = 'zelena', iban = 'CZ6508000000192000145399', payment_terms_days = 21 where id = %L$q$, :'company_a')), 1, 'majitel mění nastavení firmy (barva, účet, splatnost)');
 select t_fails(format($q$update companies set invoice_theme = 'ruzova' where id = %L$q$, :'company_a'), 'neznámou barvu dokladů databáze nepřijme');
+select t_eq(t_affected(format($q$update companies set invoice_theme = 'vinova' where id = %L$q$, :'company_a')), 1, '8 barev dokladů: vínová jde uložit');
 update companies set payment_terms_days = 14 where id = :'company_a';
 select issue_document(:'inv3', '2026-11-24') \g /dev/null
 select t_fails(format($q$delete from advance_deductions where advance_id = %L$q$, :'zf'), 'odečet zálohy na vystavené faktuře nejde odebrat');
@@ -614,6 +615,32 @@ select app.process_ares_checks() \g /dev/null
 select t_text((select ares_name from companies where id = :'company_b'), 'Firma B z ARES', 'IČO nalezené v ARES = firma ověřená');
 select t_eq((select count(*)::int from companies where id = :'company_b' and ico_verified_at is not null), 1, '… s časem ověření');
 select t_text((select status from app.ares_checks where company_id = :'trial3'), 'not_found', 'nenalezené IČO se označí');
+-- 064: zápis v rejstříku se doplní sám (B bez registrací v odpovědi → zatím nic)
+select t_eq((select count(*)::int from companies where id = :'company_b' and register_entry is null), 1, 'bez údaje o registraci ARES zápis nevymyslí');
+update companies set register_entry = null where id = :'company_b';
+update app.ares_checks set status = 'pending', request_id = net.http_get(url := 'x') where company_id = :'company_b';
+insert into net._http_response (id, status_code, content)
+  select request_id, 200, '{"ico":"27074358","obchodniJmeno":"Firma B z ARES","seznamRegistraci":{"stavZdrojeVr":"AKTIVNI","stavZdrojeRzp":"AKTIVNI"}}'
+  from app.ares_checks where company_id = :'company_b';
+select app.process_ares_checks() \g /dev/null
+select t_eq((select count(*)::int from app.ares_checks c join net._test_requests q on q.id = c.vr_request_id
+             where c.company_id = :'company_b' and q.url like '%ekonomicke-subjekty-vr/27074358'), 1, 'firma z obchodního rejstříku: dotaz na spisovou značku');
+insert into net._http_response (id, status_code, content)
+  select vr_request_id, 200, '{"icoId":"27074358","zaznamy":[{"primarniZaznam":true,"spisovaZnacka":[{"soud":"KSBR","oddil":"B","vlozka":1,"datumVymazu":"2010-01-01"},{"soud":"KSBR","oddil":"C","vlozka":55087}]}]}'
+  from app.ares_checks where company_id = :'company_b';
+select app.process_ares_checks() \g /dev/null
+select t_text((select register_entry from companies where id = :'company_b'),
+  'Zapsáno v obchodním rejstříku vedeném Krajským soudem v Brně, oddíl C, vložka 55087', 'zápis z obchodního rejstříku se uloží sám');
+select t_eq((select count(*)::int from app.ares_checks where company_id = :'company_b' and vr_request_id is null), 1, '… a dotaz se uzavře');
+-- vyplněný zápis se nepřepíše; živnostník dostane živnostenský rejstřík
+update companies set register_entry = 'Vlastní text' where id = :'company_b';
+select app.register_entry_after_verify(:'company_b', '{"seznamRegistraci":{"stavZdrojeRzp":"AKTIVNI"}}') \g /dev/null
+select t_text((select register_entry from companies where id = :'company_b'), 'Vlastní text', 'vyplněný zápis se nepřepisuje');
+update companies set register_entry = '' where id = :'company_b';
+select app.register_entry_after_verify(:'company_b', '{"seznamRegistraci":{"stavZdrojeVr":"NEEXISTUJICI","stavZdrojeRzp":"AKTIVNI"}}') \g /dev/null
+select t_text((select register_entry from companies where id = :'company_b'), 'Zapsán v živnostenském rejstříku', 'živnostník: zápis v živnostenském rejstříku');
+select t_text(app.register_entry_from_vr('{"zaznamy":[{"spisovaZnacka":[{"soud":"MSPH","oddil":"L","vlozka":7}]}]}'),
+  'Zapsáno ve spolkovém rejstříku vedeném Městským soudem v Praze, oddíl L, vložka 7', 'spolek: spolkový rejstřík');
 select t_eq((select count(*)::int from companies where id = :'trial3' and ico_verified_at is null), 1, 'nenalezená firma ověřená není');
 -- změna IČO ověření zruší a pošle nový dotaz
 set role authenticated;
@@ -901,6 +928,33 @@ reset role;
 select t_eq((select count(*)::int from document_signatures where document_id = :'rp' and side = 'customer' and signed_by is null), 1, 'podpis přes odkaz je uložený za zákazníka');
 select t_eq((select count(*)::int from app.sign_requests where document_id = :'rp' and used_at is not null), 1, 'odkaz je po podpisu spotřebovaný');
 select t_eq((select count(*)::int from app.email_log where kind in ('sign_request', 'sign_done')), 2, 'odešle se e-mail zákazníkovi i řemeslníkovi');
+
+-- ---------- časové razítko k podpisu (065) ----------
+-- „token“ = base64 bajtů, které obsahují otisk podpisu (skutečný token TSA ho obsahuje v messageImprint)
+select signature_hash as sh_dl_cust from document_signatures where document_id = :'dl' and side = 'customer' \gset
+select signature_hash as sh_rp_cust from document_signatures where document_id = :'rp' and side = 'customer' \gset
+select encode(decode(repeat('30', 60) || :'sh_dl_cust' || repeat('18', 60), 'hex'), 'base64') as stamp_dl \gset
+select encode(decode(repeat('30', 60) || :'sh_rp_cust' || repeat('18', 60), 'hex'), 'base64') as stamp_rp \gset
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq((select count(*)::int from signatures_to_stamp(:'dl')), 2, 'podpisy bez razítka čekají na orazítkování');
+select t_fails(format('select attach_signature_timestamp(%L, %L, %L, %L, now())', :'dl', 'customer', 'DigiCert', :'stamp_rp'), 'razítko k cizímu podpisu (jiný otisk) nejde');
+select t_fails(format('select attach_signature_timestamp(%L, %L, %L, %L, now() - interval ''1 day'')', :'dl', 'customer', 'DigiCert', :'stamp_dl'), 'razítko s časem před podpisem nejde');
+select t_fails(format('select attach_signature_timestamp(%L, %L, %L, %L, now())', :'dl', 'customer', 'Podvrh', :'stamp_dl'), 'jen známá autorita');
+select t_eq(attach_signature_timestamp(:'dl', 'customer', 'DigiCert', :'stamp_dl', now())::int, 1, 'firma uloží razítko k podpisu');
+select t_eq(attach_signature_timestamp(:'dl', 'customer', 'FreeTSA', :'stamp_dl', now())::int, 0, 'razítko jde přidat jen jednou');
+select t_text((select tsa from document_signatures_of(:'dl') where side = 'customer'), 'DigiCert', 'podpis ukazuje autoritu razítka');
+select t_eq((select count(*)::int from signatures_to_stamp(:'dl')), 1, '… a zbývá jen podpis dodavatele');
+select t_fails(format('delete from signature_timestamps where signature_id = (select id from document_signatures where document_id = %L limit 1)', :'dl'), 'razítko nejde smazat');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_eq((select count(*)::int from signature_timestamps), 0, 'razítka cizí firmy nejsou vidět');
+select t_fails(format('select attach_signature_timestamp(%L, %L, %L, %L, now())', :'dl', 'supplier', 'DigiCert', :'stamp_dl'), 'k cizímu dokladu razítko nepřidá');
+reset role;
+set role anon;
+select t_fails(format('select attach_signature_timestamp_by_token(%L, %L, %L, now())', repeat('0', 48), 'DigiCert', :'stamp_rp'), 'zákazník s vymyšleným odkazem razítko nepřidá');
+select t_eq(attach_signature_timestamp_by_token(:'sign_token', 'FreeTSA', :'stamp_rp', now())::int, 1, 'zákazník po podpisu přes odkaz uloží razítko');
+select t_text(get_sign_request(:'sign_token') #>> '{signatures,0,tsa}', 'FreeTSA', 'stránka podpisu ukazuje razítko');
+reset role;
 -- zrušení a vypršení
 set role authenticated;
 select t_login('00000000-0000-0000-0000-00000000000a');

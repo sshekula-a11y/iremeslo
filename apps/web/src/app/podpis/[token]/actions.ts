@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { cleanPlace, cleanSignatureImage, cleanSignerName } from "@/lib/documents/signature-image";
+import { stampByToken } from "@/lib/signature-timestamp";
 
 /** Zákazník podepisuje přes odkaz – bez přihlášení; oprávnění je samotný odkaz (ověří databáze). */
 export async function signByToken(token: string, name: string, place: string, image: string): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -20,5 +21,7 @@ export async function signByToken(token: string, name: string, place: string, im
     if (error.message.includes("neplatí")) return { ok: false, error: "Odkaz neplatí. Požádejte o nový." };
     return { ok: false, error: "Podpis se nepodařilo uložit. Zkuste to znovu." };
   }
+  // časové razítko RFC 3161; když autorita neodpoví, doplní ho firma při otevření dokladu
+  await stampByToken(supabase, token).catch(() => false);
   return { ok: true };
 }

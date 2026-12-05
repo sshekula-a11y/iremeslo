@@ -7,7 +7,7 @@ import { cancelSignLink, createSignLink, signDocument } from "./sign-action";
 import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 type Side = "supplier" | "customer";
-export interface SignSlot { side: Side; label: string; defaultName: string; signed: { name: string; at: string } | null }
+export interface SignSlot { side: Side; label: string; defaultName: string; signed: { name: string; at: string; stamp?: { tsa: string; at: string; href: string } | null } | null }
 export interface SignLinkStatus { state: "active" | "signed" | "canceled" | "expired"; sentTo: string | null; expires: string; opened: string | null }
 
 /** Podpisy dokladu: stav obou stran, podpis prstem tady na místě, nebo odkaz zákazníkovi na dálku. */
@@ -33,7 +33,13 @@ export function SignPanel({ documentId, docTitle, slots, defaultPlace, customerE
           <li key={s.side} className="flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-[10px] bg-paper px-3 py-2 ring-1 ring-line">
             <div className="min-w-0">
               <p className="text-[13px] text-muted">{s.label}</p>
-              {s.signed ? <p className="truncate font-semibold text-ok">✓ {s.signed.name} <span className="font-normal text-muted">· {s.signed.at}</span></p>
+              {s.signed ? <>
+                  <p className="truncate font-semibold text-ok">✓ {s.signed.name} <span className="font-normal text-muted">· {s.signed.at}</span></p>
+                  {s.signed.stamp
+                    ? <p className="text-[12px] text-muted" data-testid={`razitko-${s.side}`}>Časové razítko {s.signed.stamp.at} ({s.signed.stamp.tsa}) ·{" "}
+                        <a className="underline" href={s.signed.stamp.href} download>stáhnout</a></p>
+                    : <p className="text-[12px] text-muted">Časové razítko se doplňuje…</p>}
+                </>
                 : s.side === "customer" && link?.state === "active" ? <p className="font-semibold">Čeká na podpis přes odkaz</p>
                 : <p className="font-semibold">Nepodepsáno</p>}
             </div>

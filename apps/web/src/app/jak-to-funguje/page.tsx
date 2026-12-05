@@ -66,7 +66,7 @@ const STEPS: Step[] = [
       "Zákazník vidí jen práce a materiál – nákupní ceny a náklady zůstanou u vás",
       "Rozpis DPH 12 i 21 %, texty pro neplátce i přenesenou daňovou povinnost",
       "Čísla nabídek jdou po sobě a vystavená nabídka se už nedá přepsat",
-      "Čtyři barevné varianty, logo, razítko a podpis",
+      "Osm barevných variant, logo, razítko a podpis",
     ],
     shots: [{ src: "/jak-to-funguje/nabidka.webp", alt: "Cenová nabídka v PDF s dodavatelem, odběratelem, položkami a součtem s DPH", width: 1240, height: 1753, caption: "Takhle vypadá PDF, které dostane zákazník." }],
   },

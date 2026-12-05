@@ -76,6 +76,8 @@ export default function PrivacyPage() {
             Totéž platí pro <strong>podpisy listin prstem</strong>: když zákazník podepíše smlouvu, protokol nebo jinou listinu (na místě
             nebo přes odkaz od řemeslníka), uložíme obrázek podpisu, jméno, místo, čas podpisu, otisk dokladu a údaj o prohlížeči.
             Podpis je součástí dokladu, nedá se změnit a uchovává se po stejnou dobu jako doklad. Odkaz k podpisu platí 14 dní a jde použít jednou.
+            K podpisu si vyžádáme <strong>časové razítko</strong> od veřejné autority (DigiCert, záložně FreeTSA): posíláme jí jen otisk podpisu
+            (řetězec SHA-256), ze kterého nejde zjistit jméno, podpis ani obsah dokladu.
           </p>
         </Part>
 

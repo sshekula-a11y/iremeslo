@@ -6,6 +6,7 @@ import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import type { CreateResult } from "@/lib/documents/issue";
 import { cleanPlace, cleanSignatureImage, cleanSignerName } from "@/lib/documents/signature-image";
+import { stampDocumentSignatures } from "@/lib/signature-timestamp";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,6 +37,8 @@ export async function signDocument(documentId: string, side: string, name: strin
     if (m.includes("vystavený")) return { ok: false, error: "Podepsat jde jen vystavený doklad." };
     return { ok: false, error: "Podpis se nepodařilo uložit." };
   }
+  // časové razítko RFC 3161 k podpisu (výpadek autority podpis neruší – zkusí se znovu při otevření dokladu)
+  await stampDocumentSignatures(supabase, documentId).catch(() => 0);
   revalidatePath(`/app/doklady/${documentId}`);
   return { ok: true, id: documentId };
 }

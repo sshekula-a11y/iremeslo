@@ -41,9 +41,10 @@ export const AGREEMENT_TYPES = ["contract", "handover", "delivery", "cash_in", "
 /** Listiny, které jde podepsat prstem (stejný seznam hlídá databáze v sign_document). */
 export const SIGNABLE_TYPES = ["contract", "handover", "delivery", "cash_in", "cash_out", "claim", "amendment"] as const;
 
-export interface DocumentSignature { side: "supplier" | "customer"; signerName: string; place: string | null; signedAt: string; valid: boolean }
+export interface DocumentSignature { side: "supplier" | "customer"; signerName: string; place: string | null; signedAt: string; valid: boolean; tsa: string | null; tsTime: string | null }
 
 const PRAGUE_TIME = new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const PRAGUE_SECONDS = new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague", day: "numeric", month: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
 const PRAGUE_DAY = new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague", day: "numeric", month: "numeric", year: "numeric" });
 
 export interface RelatedDocument { id: string; type: string; number: string; status: string }
@@ -85,11 +86,15 @@ async function qrPayment(s: InvoiceSnapshot, number: string, dueDate: string | n
   }
 }
 
-export interface SignatureRow { side: "supplier" | "customer"; signer_name: string; place: string | null; image: string; signed_at: string; doc_hash: string; valid: boolean }
+export interface SignatureRow {
+  side: "supplier" | "customer"; signer_name: string; place: string | null; image: string; signed_at: string; doc_hash: string; valid: boolean;
+  /** časové razítko RFC 3161 (null = zatím bez razítka) */
+  tsa?: string | null; ts_time?: string | null;
+}
 
 /** Vloží podpisy prstem do podpisových polí dokladu (náhled i PDF). */
 export function withSignatures(view: DocumentView, rows: SignatureRow[]): { view: DocumentView; signatures: DocumentSignature[] } {
-  const signatures: DocumentSignature[] = rows.map((r) => ({ side: r.side, signerName: r.signer_name, place: r.place, signedAt: r.signed_at, valid: r.valid }));
+  const signatures: DocumentSignature[] = rows.map((r) => ({ side: r.side, signerName: r.signer_name, place: r.place, signedAt: r.signed_at, valid: r.valid, tsa: r.tsa ?? null, tsTime: r.ts_time ?? null }));
   if (!view.signatures || !rows.length) return { view, signatures };
   const sv = { ...view.signatures };
   for (const r of rows) {
@@ -100,8 +105,18 @@ export function withSignatures(view: DocumentView, rows: SignatureRow[]): { view
   const place = rows.find((r) => r.side === "customer")?.place ?? last.place;
   if (sv.place) sv.placeText = `Místo a datum podpisu: ${place ? `${place}, ` : ""}${PRAGUE_DAY.format(new Date(last.signed_at))}`;
   sv.note = `Podepsáno elektronicky prstem v aplikaci iRemeslo.cz (prostý elektronický podpis). Otisk dokladu SHA-256: ${rows[0].doc_hash.slice(0, 32)}…`
-    + (rows.every((r) => r.valid) ? "" : " POZOR: otisk nesouhlasí s dokladem.");
+    + (rows.every((r) => r.valid) ? "" : " POZOR: otisk nesouhlasí s dokladem.")
+    + stampNote(rows);
   return { view: { ...view, signatures: sv }, signatures };
+}
+
+/** „Časové razítko RFC 3161 (DigiCert): 5. 12. 2026 2:04:21“ u každého orazítkovaného podpisu. */
+function stampNote(rows: SignatureRow[]): string {
+  const stamped = rows.filter((r) => r.tsa && r.ts_time);
+  if (!stamped.length) return "";
+  const when = (r: SignatureRow) => PRAGUE_SECONDS.format(new Date(r.ts_time!));
+  const parts = stamped.map((r) => `${rows.length > 1 ? `${r.side === "supplier" ? "dodavatel" : "odběratel"} ` : ""}${when(r)}`);
+  return ` Časové razítko RFC 3161 (${[...new Set(stamped.map((r) => r.tsa))].join(", ")}): ${parts.join(", ")}.`;
 }
 
 type ViewMeta = Parameters<typeof quoteView>[1];

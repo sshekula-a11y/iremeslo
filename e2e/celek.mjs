@@ -447,6 +447,20 @@ async function moduly(page, errors, jobUrl, run) {
   const stock = `Malířská barva ${run}`, car = `Dodávka ${run}`;
   const ok = async (text) => page.waitForSelector(`[role=status]:has-text("${text}")`, { timeout: 30000 });
 
+  await step("vzhled dokladů: 8 barev, výběr se hned uloží a projeví v náhledu", async () => {
+    await page.goto(base + "/app/nastaveni/faktura", { waitUntil: "networkidle" });
+    const radios = page.locator("[role=radiogroup] [role=radio]");
+    expect((await radios.count()) === 8, `barev dokladů je ${await radios.count()}, ne 8`);
+    await page.locator("[role=radio]", { hasText: "Vínová" }).click();
+    await page.waitForSelector("[role=status]:has-text('Uloženo')", { timeout: 15000 });
+    await page.reload({ waitUntil: "networkidle" });
+    expect((await page.locator("[role=radio][aria-checked=true]").innerText()).includes("Vínová"), "vínová se neuložila");
+    const html = await page.locator("section[aria-label='Náhled faktury']").innerHTML();
+    expect(/#a4262c|rgb\(164, 38, 44\)/i.test(html), "náhled faktury nemá vínovou barvu");
+    await page.locator("[role=radio]", { hasText: "Oranžová" }).click();
+    await page.waitForSelector("[role=status]:has-text('Uloženo')", { timeout: 15000 });
+  }, page);
+
   await step("nastavení: bankovní účet (pro QR Platbu)", async () => {
     await page.goto(base + "/app/nastaveni", { waitUntil: "networkidle" });
     await page.fill("#bank_account", "2225294002/5500");
@@ -566,6 +580,34 @@ async function moduly(page, errors, jobUrl, run) {
     await page.goto(contractUrl, { waitUntil: "networkidle" });
     expect(/podepsaný oběma stranami/.test(await page.locator("main").innerText()), "smlouva není podepsaná oběma stranami");
     await pdfDownload(page);
+  }, page);
+
+  await step("smlouva: oba podpisy mají časové razítko RFC 3161 (ověřitelné openssl)", async () => {
+    expect(contractUrl, "chybí smlouva");
+    // razítko se ukládá hned při podpisu; když autorita neodpověděla, doplní se po otevření dokladu
+    for (let i = 0; i < 4 && (await page.locator("[data-testid^=razitko-]").count()) < 2; i++) {
+      await page.waitForTimeout(3000);
+      await page.goto(contractUrl, { waitUntil: "networkidle" });
+    }
+    expect((await page.locator("[data-testid^=razitko-]").count()) === 2, "podpisy nemají časové razítko");
+    expect(/Časové razítko RFC 3161/.test(await page.locator("main").innerText()), "na smlouvě chybí poznámka o časovém razítku");
+    const href = await page.locator("[data-testid=razitko-customer] a").getAttribute("href");
+    const res = await page.request.get(new URL(href, base).toString());
+    expect(res.status() === 200, `stažení razítka: HTTP ${res.status()}`);
+    const der = await res.body();
+    const digest = res.headers()["x-signature-sha256"];
+    expect(der[0] === 0x30 && der.length > 1000 && /^[0-9a-f]{64}$/.test(digest ?? ""), "stažené razítko není token RFC 3161");
+    const { execFileSync } = await import("node:child_process");
+    const { writeFileSync, mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const file = `${mkdtempSync(`${tmpdir()}/razitko-`)}/r.tst`;
+    writeFileSync(file, der);
+    const tsa = (await page.locator("[data-testid=razitko-customer]").innerText()).includes("DigiCert");
+    if (tsa) {
+      // DigiCert je v běžném úložišti certifikátů: plné kryptografické ověření razítka proti otisku podpisu
+      const out = execFileSync("openssl", ["ts", "-verify", "-token_in", "-in", file, "-digest", digest, "-CAfile", "/etc/ssl/certs/ca-certificates.crt"], { stdio: "pipe" }).toString();
+      expect(/Verification: OK/.test(out), "openssl razítko neověřil");
+    }
   }, page);
 
   await step("rychlá faktura bez zakázky", async () => {

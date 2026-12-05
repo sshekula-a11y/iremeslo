@@ -12,6 +12,8 @@ import { IssueDdppButton, MarkPaidForm } from "./PaymentPanel";
 import { SignPanel, type SignLinkStatus, type SignSlot } from "./SignPanel";
 import { QuotePanel, type QuoteStatus } from "./QuotePanel";
 import { createClient } from "@/lib/supabase/server";
+import { after } from "next/server";
+import { stampDocumentSignatures } from "@/lib/signature-timestamp";
 
 export const metadata: Metadata = { title: "Doklad" };
 
@@ -34,6 +36,12 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   const payerAdvance = doc.type === "advance" && snap.vatPayer && snap.vatMode === "standard";
   const ddpp = doc.related.find((r) => r.type === "ddpp");
   const paidOn = doc.payments.map((p) => p.paid_on).sort().at(-1);
+
+  // Podpis bez časového razítka (autorita při podpisu neodpověděla): doplní se na pozadí, ukáže se po obnovení.
+  if (doc.signatures.some((s) => !s.tsa)) {
+    const supabase = await createClient();
+    after(() => stampDocumentSignatures(supabase, doc.id).catch(() => 0));
+  }
 
   // Podpis prstem: jen u listin s podpisovým polem a jen vystavených (ne stornovaných).
   const sv = doc.view.signatures;
@@ -59,7 +67,10 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   }
   const signedBy = (side: "supplier" | "customer") => {
     const x = doc.signatures.find((g) => g.side === side);
-    return x ? { name: x.signerName, at: formatDate(x.signedAt.slice(0, 10)) } : null;
+    return x ? {
+      name: x.signerName, at: formatDate(x.signedAt.slice(0, 10)),
+      stamp: x.tsa && x.tsTime ? { tsa: x.tsa, at: new Date(x.tsTime).toLocaleString("cs-CZ", { timeZone: "Europe/Prague" }), href: `/app/doklady/${doc.id}/razitko?strana=${side}` } : null,
+    } : null;
   };
   const slots: SignSlot[] = sv ? [
     { side: "supplier", label: sv.left, defaultName: party.supplier?.ico && !/s\.\s?r\.\s?o|a\.\s?s\.|spol\./i.test(party.supplier?.name ?? "") ? party.supplier?.name ?? "" : "", signed: signedBy("supplier") },
