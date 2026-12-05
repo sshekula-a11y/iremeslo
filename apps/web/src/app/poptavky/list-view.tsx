@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { RegionLinkMap } from "@/components/RegionLinkMap";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { InquiryCard } from "@/components/InquiryCard";
@@ -46,6 +47,9 @@ function BrowseLinks({ category, region }: { category: string; region: string })
       </div>
       <div>
         <h2 className="text-[15px] font-semibold">Poptávky podle kraje{category ? ` – ${CATEGORY_LABEL[category]}` : ""}</h2>
+        <div className="mt-2">
+          <RegionLinkMap hrefFor={(k) => inquiryListHref(category || null, k)} current={region || undefined} label="Poptávky podle kraje na mapě" />
+        </div>
         <ul className="mt-2 flex flex-wrap gap-2">
           {REGIONS.map(([k]) => (
             <li key={k}><Link href={inquiryListHref(category || null, k)} aria-current={k === region ? "page" : undefined}

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { REGIONS } from "@/lib/inquiries";
+import { RegionMap } from "@/components/RegionMap";
 import { saveAlertSettings } from "./alert-actions";
 
 /** Nejvýš kolik krajů jde vybrat (hlídá i databáze, migrace 062). Bez výběru = celá ČR. */
@@ -69,6 +70,10 @@ export function AlertSettings({ initial, professions, industries = [], verified,
 
           <fieldset>
             <legend className="label">Odkud</legend>
+            <div className="mb-2">
+              <RegionMap selected={s.regions} onToggle={toggleRegion} disabled={!canEdit} isBlocked={() => full}
+                label="Kraje, ze kterých posíláme poptávky" testId="mapa-kraju-upozorneni" />
+            </div>
             <div className="flex flex-wrap gap-1.5">
               <button type="button" disabled={!canEdit} onClick={() => change({ ...s, regions: [] })} aria-pressed={allCz}
                 className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${allCz ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>Celá ČR</button>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { RegionMap } from "@/components/RegionMap";
 import { INQUIRY_TERMS, INQUIRY_UNITS, REGIONS, parseAmount, regionFromZip } from "@/lib/inquiries";
 import { pushEvent } from "@/lib/consent";
 import { PhotoPicker } from "./PhotoPicker";
@@ -399,7 +400,11 @@ export function InquiryForm({ today, initialPick = null }: { today: string; init
             {REGIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
           {err("region")}
-          <p className="mt-1 text-[13px] text-muted">Podle kraje řemeslníci poptávky filtrují. Po zadání PSČ ho doplníme sami.</p>
+          <div className="mt-2">
+            <RegionMap single selected={region ? [region] : []} label="Kraj na mapě" testId="mapa-kraju-poptavka"
+              onToggle={(id) => { setRegion(id); setRegionTouched(true); }} />
+          </div>
+          <p className="mt-1 text-[13px] text-muted">Podle kraje řemeslníci poptávky filtrují. Vyberte ho v seznamu nebo klepněte do mapy – po zadání PSČ ho doplníme sami.</p>
         </div>
         <div>
           <label className="label" htmlFor="street">Ulice a číslo (nepovinné)</label>

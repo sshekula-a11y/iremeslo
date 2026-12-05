@@ -140,6 +140,18 @@ async function verejne() {
     }
     expect((await fetch(`${base}/poptavky/nesmysl/stredocesky-kraj`)).status === 404, "neznámý obor má být 404");
     expect((await fetch(`${base}/poptavky/malovani-a-nateracstvi/nesmysl`)).status === 404, "neznámý kraj má být 404");
+    // mapa krajů: 14 odkazů, klik vede na stránku kraje a ten je na mapě zvýrazněný
+    // (vlastní okno: přednačítání odkazů v seznamu by na lokálním serveru s HTTP/1.1 blokovalo spojení dalším krokům)
+    const mp = await newPage();
+    try {
+      await mp.page.goto(base + "/poptavky", { waitUntil: "load" });
+      const mapa = mp.page.locator("[data-testid=mapa-kraju-odkazy]");
+      expect(await mapa.locator("a").count() === 14, `mapa krajů: ${await mapa.locator("a").count()} odkazů místo 14`);
+      await mapa.locator("a[aria-label='Jihomoravský']").click();
+      await mp.page.waitForURL(/\/poptavky\/kraj\/jihomoravsky-kraj/, { timeout: 15000 });
+      expect(await mp.page.locator("[data-testid=mapa-kraju-odkazy] a[aria-current=page]").getAttribute("aria-label") === "Jihomoravský", "vybraný kraj není na mapě zvýrazněný");
+      expect(mp.errors.length === 0, `mapa krajů: chyba v prohlížeči – ${mp.errors[0]}`);
+    } finally { await mp.ctx.close(); }
     const xml = await (await fetch(base + "/sitemap.xml")).text();
     expect(/\/poptavky\/[a-z-]+\/[a-z-]+-kraj</.test(xml) || /\/poptavky\/kraj\/[a-z-]+</.test(xml), "v sitemapě nejsou stránky oborů a krajů");
   }, page);
@@ -180,7 +192,8 @@ async function katalog(page, errors) {
   const xml = await (await fetch(base + "/sitemap.xml")).text();
   expect(xml.includes("/obory/auto-moto<") && !xml.includes("/obory/auto-moto/autoservisy/automaticke-prevodovky/oprava-powershift<"), "sitemap: hlavní obory ano, tenké stránky ne");
   // poptávka ze stránky služby: služba předvybraná, pole podle služby
-  await page.goto(base + dsg, { waitUntil: "networkidle" });
+  // „load“, ne „networkidle“: přednačítání odkazů umí na lokálním serveru (HTTP/1.1) držet spojení otevřená
+  await page.goto(base + dsg, { waitUntil: "load" });
   await Promise.all([page.waitForURL(/\/poptavky\/nova\?sluzba=/), page.click("[data-testid=obor-poptat]")]);
   await page.locator("[data-testid=category-vybrano]").waitFor({ timeout: 15000 });
   expect(/DSG/.test(await page.locator("[data-testid=category-vybrano]").innerText()), "poptávka ze stránky služby: služba není předvybraná");
@@ -248,6 +261,15 @@ async function inquiryFormChecks(page) {
   await page.click("text=Pokračovat");
   await page.fill("#city", "Brno");
   await page.fill("#zip", "602 00");
+  const fm = page.locator("[data-testid=mapa-kraju-poptavka]");
+  expect(await fm.locator("[data-region=jihomoravsky]").getAttribute("aria-checked") === "true", "PSČ 602 00 nevybralo Jihomoravský kraj na mapě");
+  await fm.locator("[data-region=vysocina]").click();
+  expect(await page.locator("#region").inputValue() === "vysocina", "klik do mapy nezměnil kraj");
+  await fm.locator("[data-region=praha]").focus();
+  await page.keyboard.press("Enter");
+  expect(await page.locator("#region").inputValue() === "praha", "kraj nejde vybrat klávesnicí");
+  expect(await fm.locator("[aria-checked=true]").count() === 1, "v poptávce má být vybraný jen jeden kraj");
+  await fm.locator("[data-region=jihomoravsky]").click();
   await page.click("text=Pokračovat");
   await page.waitForTimeout(400);
   const early = await page.locator("form [role=alert]").allInnerTexts();
@@ -1436,6 +1458,16 @@ async function obor(page) {
       const pressed = await up.locator("button[aria-pressed=true]").count();
       expect(pressed === 5, `vybráno ${pressed} krajů, smí být nejvýš 5`);
       expect(/nejvýše 5 krajů/.test(await up.innerText()), "chybí hláška o limitu 5 krajů");
+      const um = up.locator("[data-testid=mapa-kraju-upozorneni]");
+      expect(await um.locator("[aria-checked=true]").count() === 5, "mapa neukazuje vybraných 5 krajů");
+      expect(await um.locator("[data-region=vysocina]").getAttribute("aria-disabled") === "true", "šestý kraj na mapě má být zablokovaný");
+      await um.locator("[data-region=vysocina]").click({ force: true });
+      await page.waitForTimeout(500);
+      expect(await um.locator("[aria-checked=true]").count() === 5 && await um.locator("[data-region=vysocina]").getAttribute("aria-checked") === "false",
+        "šestý kraj šel přidat přes mapu");
+      await um.locator("[data-region=jihocesky]").click();
+      await up.locator("text=Uloženo").waitFor({ timeout: 10000 });
+      expect(await up.locator("button[aria-pressed=true]", { hasText: /^Jihočeský$/ }).count() === 0, "odebrání kraje v mapě se nepromítlo do seznamu");
       await up.locator("button", { hasText: /^Celá ČR$/ }).click();
       await up.locator("text=Uloženo").waitFor({ timeout: 10000 });
     }
@@ -1448,6 +1480,10 @@ async function obor(page) {
     const item = sec.locator("[data-testid=specializace-seznam] > li", { hasText: "DSG" });
     await item.locator("button:has-text('Kraje')").click();
     await item.locator("button", { hasText: /^Jihomoravský$/ }).click();
+    expect(await item.locator("[data-region=jihomoravsky]").getAttribute("aria-checked") === "true", "kraj vybraný v seznamu není na mapě");
+    await item.locator("[data-region=zlinsky]").click();
+    expect(await item.locator("button[aria-pressed=true]", { hasText: /^Zlínský$/ }).count() === 1, "kraj z mapy se nepromítl do seznamu");
+    await item.locator("[data-region=zlinsky]").click();
     await sec.locator("button:has-text('Uložit specializace')").click();
     await sec.locator("[role=status]:has-text('Uloženo')").waitFor({ timeout: 10000 });
     await page.reload({ waitUntil: "networkidle" });

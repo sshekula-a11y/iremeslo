@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { MAX_SPECIALIZATIONS, type Specialization } from "@/lib/catalog";
 import { ServicePicker } from "@/components/catalog/ServicePicker";
 import { REGIONS, REGION_LABEL } from "@/lib/inquiries";
+import { RegionMap } from "@/components/RegionMap";
 import { saveSpecializations } from "./actions";
 
 /**
@@ -60,6 +61,11 @@ export function SpecializationEditor({ initial, canEdit, alertRegions }: { initi
                 )}
               </div>
               {open === s.category_id && canEdit && (
+                <>
+                <div className="mt-2">
+                  <RegionMap selected={s.regions} label={`Kraje pro ${s.name}`}
+                    onToggle={(id) => update(s.category_id, (x) => ({ ...x, regions: x.regions.includes(id) ? x.regions.filter((r) => r !== id) : [...x.regions, id] }))} />
+                </div>
                 <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Kraje pro ${s.name}`}>
                   {REGIONS.map(([id, label]) => {
                     const on = s.regions.includes(id);
@@ -70,6 +76,7 @@ export function SpecializationEditor({ initial, canEdit, alertRegions }: { initi
                     );
                   })}
                 </div>
+                </>
               )}
             </li>
           ))}
