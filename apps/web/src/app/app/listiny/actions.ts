@@ -5,6 +5,8 @@ import { z } from "zod";
 import { requireStaff } from "@/lib/data";
 import { todayInPrague } from "@/lib/calendar";
 import { insertAndIssue, type CreateResult } from "@/lib/documents/issue";
+import { createClient } from "@/lib/supabase/server";
+import { registerSale } from "@/lib/eet/service";
 import { loadListinaContext } from "@/lib/documents/listiny";
 import { buildListina, ListinaError, listinaTotal, type ListinaInput, type ListinaType } from "@/lib/documents/extra";
 
@@ -23,7 +25,7 @@ const inputSchema = z.discriminatedUnion("type", [
 ]);
 
 /** Vystaví listinu: podklady načte znovu ze systému, z formuláře převezme jen to, co uživatel zadal. */
-export async function createListina(type: ListinaType, ids: { jobId: string | null; docId: string | null }, raw: ListinaInput): Promise<CreateResult> {
+export async function createListina(type: ListinaType, ids: { jobId: string | null; docId: string | null }, raw: ListinaInput, eet = false): Promise<CreateResult> {
   const company = await requireStaff();
   const parsed = inputSchema.safeParse(raw);
   if (!parsed.success || (parsed.data.type !== type)) return { ok: false, error: "Zkontrolujte údaje." };
@@ -44,6 +46,17 @@ export async function createListina(type: ListinaType, ids: { jobId: string | nu
     total_due: (listinaTotal(snapshot) / 100).toFixed(2),
     snapshot,
   });
+  if (res.ok && eet && type === "cash_in") {
+    // Příjmový pokladní doklad = hotovost přijatá od zákazníka → evidovaná tržba (pokud už není v EET u faktury).
+    const supabase = await createClient();
+    const { count } = ctx.relatedId
+      ? await supabase.from("eet_records").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("document_id", ctx.relatedId).neq("status", "error").is("storno_of", null)
+      : { count: 0 };
+    if (!count) {
+      try { await registerSale(company.id, { amount: listinaTotal(snapshot), saleAt: new Date(), documentId: res.id }); } catch { /* chybu ukáže přehled EET */ }
+      revalidatePath("/app/eet");
+    }
+  }
   if (res.ok) {
     if (ctx.jobId) revalidatePath(`/app/zakazky/${ctx.jobId}`);
     if (ctx.relatedId) revalidatePath(`/app/doklady/${ctx.relatedId}`);

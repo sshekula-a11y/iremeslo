@@ -34,6 +34,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "penize", label: "Peníze a daně", icon: "wallet", items: [
       { href: "/app/vydaje", label: "Výdaje a účtenky" },
       { href: "/app/pokladna", label: "Pokladna" },
+      { href: "/app/eet", label: "Evidence tržeb (EET)" },
       { href: "/app/ziskovost", label: "Ziskovost zakázek" },
       { href: "/app/ucetni", label: "Daně a odvody", exact: true },
       { href: "/app/ucetni/dotazy", label: "Zeptejte se účetní", hint: "AI účetní" },
@@ -50,6 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "nastaveni", label: "Nastavení", icon: "cog", items: [
       { href: "/app/nastaveni", label: "Firma a údaje", exact: true },
       { href: "/app/nastaveni/faktura", label: "Vzhled dokladů, logo a razítko" },
+      { href: "/app/nastaveni/eet", label: "EET – certifikát a pokladna" },
       { href: "/app/predplatne", label: "Předplatné a platby" },
     ],
   },

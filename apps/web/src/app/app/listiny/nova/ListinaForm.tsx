@@ -12,12 +12,12 @@ import { aresStatusClass, useAres } from "@/lib/use-ares";
 
 type ClientOpt = Party & { id: string };
 
-export function ListinaForm({ ctx, ids, meta, today, initial, clients }: {
+export function ListinaForm({ ctx, ids, meta, today, initial, clients, eetOn = false }: {
   ctx: ListinaContext; ids: { jobId: string | null; docId: string | null }; meta: DocumentMeta; today: string;
-  initial: Record<string, string>; clients: ClientOpt[];
+  initial: Record<string, string>; clients: ClientOpt[]; eetOn?: boolean;
 }) {
   const router = useRouter();
-  const [f, setF] = useState<Record<string, string>>(initial);
+  const [f, setF] = useState<Record<string, string>>({ eet: "true", ...initial });
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -59,7 +59,7 @@ export function ListinaForm({ ctx, ids, meta, today, initial, clients }: {
       <form className="space-y-4" onSubmit={(e) => {
         e.preventDefault(); setError(null);
         start(async () => {
-          const res = await createListina(ctx.type, ids, input());
+          const res = await createListina(ctx.type, ids, input(), eetOn && ctx.type === "cash_in" && f.eet === "true");
           if (!res.ok) return setError(res.error);
           router.push(`/app/doklady/${res.id}`);
         });
@@ -87,6 +87,10 @@ export function ListinaForm({ ctx, ids, meta, today, initial, clients }: {
             {field("amount", "Částka (Kč)", { inputMode: "decimal", required: true })}
             {field("purpose", "Účel platby", { maxLength: 300, placeholder: ctx.type === "cash_in" ? "např. Úhrada faktury 2026001" : "např. Nákup materiálu – barvy" })}
             {field("relatedNumber", "K dokladu (nepovinné)", { maxLength: 40 })}
+            {eetOn && ctx.type === "cash_in" && (
+              <label className="flex items-start gap-2 text-[14px]"><input type="checkbox" className="mt-0.5 size-5 accent-accent" checked={f.eet === "true"} onChange={set("eet")} />
+                <span>Zaevidovat v EET <span className="text-muted">(hotovost přijatá při osobním kontaktu; když už je platba v EET u faktury, odškrtněte)</span></span></label>
+            )}
             {ctx.vatPayer && (
               <div><label className="label" htmlFor="vatRate">Rozpis DPH</label>
                 <select id="vatRate" className="field" value={f.vatRate ?? ""} onChange={set("vatRate")}>

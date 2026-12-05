@@ -15,6 +15,7 @@ import { InvoiceEditPanel } from "./InvoiceEditPanel";
 import { createClient } from "@/lib/supabase/server";
 import { after } from "next/server";
 import { stampDocumentSignatures } from "@/lib/signature-timestamp";
+import { eetActive, loadEet } from "@/lib/eet/service";
 
 export const metadata: Metadata = { title: "Doklad" };
 
@@ -37,6 +38,12 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   const payerAdvance = doc.type === "advance" && snap.vatPayer && snap.vatMode === "standard";
   const ddpp = doc.related.find((r) => r.type === "ddpp");
   const paidOn = doc.payments.map((p) => p.paid_on).sort().at(-1);
+  const supabaseEet = await createClient();
+  const [eetSettings, { data: eetRows }] = await Promise.all([
+    loadEet(company.id),
+    supabaseEet.from("eet_records").select("id, seq, status, pok, amount, error_text, storno_of, environment").eq("company_id", company.id).eq("document_id", id).order("created_at"),
+  ]);
+  const eetOn = eetActive(eetSettings);
   // Neplátce: nezaplacenou fakturu bez navazujících listin jde upravit nebo smazat.
   const editable = doc.type === "invoice_non_payer" && !company.vatPayer && (doc.status === "issued" || doc.status === "sent")
     && doc.payments.length === 0 && !doc.related.some((r) => r.type === "reminder");
@@ -127,6 +134,21 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
         </section>
       )}
 
+      {(eetRows ?? []).length > 0 && (
+        <section className="card space-y-1 p-4 text-[14px]" aria-label="EET" data-testid="doklad-eet">
+          <p className="font-semibold">Evidence tržeb (EET)</p>
+          {(eetRows ?? []).map((r) => (
+            <p key={r.id} className="text-muted">
+              <span className="num">{r.seq}</span> · {czk(r.amount)}{r.storno_of ? " · storno" : ""}{r.environment === "playground" ? " · zkušební" : ""} ·{" "}
+              {r.status === "ok" ? <>POK <span className="num break-all text-ink">{r.pok}</span></>
+                : r.status === "pending" ? <span className="font-semibold text-warn">čeká na odeslání</span>
+                : <span className="font-semibold text-warn">odmítnuto: {r.error_text}</span>}
+            </p>
+          ))}
+          <p><Link href="/app/eet" className="text-[13px] font-semibold text-accent-ink underline">Všechny evidované tržby →</Link></p>
+        </section>
+      )}
+
       {payable && (
         <section className="card space-y-3 p-4" aria-label="Platba">
           {doc.status === "paid" ? (
@@ -144,7 +166,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
                 {doc.dueDate && <> do <span className={state === "overdue" ? "font-semibold text-warn" : "font-semibold"}>{formatDate(doc.dueDate)}</span></>}
                 {state === "overdue" && <span className="text-warn"> – po splatnosti</span>}
               </p>
-              <MarkPaidForm documentId={doc.id} today={today} amount={czk(doc.totalDue)} ddppHint={payerAdvance} />
+              <MarkPaidForm documentId={doc.id} today={today} amount={czk(doc.totalDue)} ddppHint={payerAdvance} eetOn={eetOn} />
             </>
           )}
 

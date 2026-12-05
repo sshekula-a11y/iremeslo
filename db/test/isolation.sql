@@ -2163,5 +2163,34 @@ delete from categories where path = 'auto-moto/test-import';
 delete from provider_categories where company_id in (:'company_a', :'company_b');
 delete from app.inquiries where id in (:'inq_dsg', :'inq_leg');
 
+-- ---------- EET (076) ----------
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000000a1');
+select t_fails(format($q$insert into eet_settings (company_id, eic, unit_id) values (%L, 'CZ25020137', 11)$q$, :'company_a'), 'EET: kancelář nastavení nevytvoří');
+select t_login('00000000-0000-0000-0000-00000000000a');
+insert into eet_settings (company_id, eic, unit_id, environment) values (:'company_a', 'CZ25020137', 11, 'playground');
+select t_fails(format($q$update eet_settings set next_seq = 1000 where company_id = %L$q$, :'company_a'), 'EET: číselnou řadu nejde přepsat ručně');
+select t_fails(format($q$insert into eet_settings (company_id, eic) values (%L, 'XX123')$q$, :'company_b'), 'EET: majitel A nenastaví firmu B');
+select t_text(eet_next_seq(:'company_a'), to_char(now() at time zone 'Europe/Prague', 'YYYY') || '-000001', 'EET: první pořadové číslo');
+select t_text(eet_next_seq(:'company_a'), to_char(now() at time zone 'Europe/Prague', 'YYYY') || '-000002', 'EET: číslo se posouvá');
+insert into eet_records (company_id, environment, eic, unit_id, register_id, seq, sale_at, amount)
+  values (:'company_a', 'playground', 'CZ25020137', 11, 'iRemeslo', 'T-1', now(), 100) returning id as eet_rec \gset
+select t_fails(format($q$update eet_records set amount = 1 where id = %L$q$, :'eet_rec'), 'EET: částku odeslané tržby nejde změnit');
+select t_eq(t_affected(format($q$update eet_records set status = 'ok', pok = 'x' where id = %L$q$, :'eet_rec')), 1, 'EET: výsledek odeslání jde zapsat');
+select t_login('00000000-0000-0000-0000-0000000000a1');
+select t_eq((select count(*) from eet_settings where company_id = :'company_a'), 1, 'EET: kancelář vidí nastavení');
+select t_eq(t_affected(format($q$update eet_settings set unit_id = 12 where company_id = %L$q$, :'company_a')), 0, 'EET: kancelář nastavení nezmění');
+select t_text(eet_next_seq(:'company_a'), to_char(now() at time zone 'Europe/Prague', 'YYYY') || '-000003', 'EET: kancelář smí přidělit číslo tržby');
+select t_login('00000000-0000-0000-0000-0000000000a2');
+select t_eq((select count(*) from eet_records), 0, 'EET: pracovník tržby nevidí');
+select t_fails(format($q$select eet_next_seq(%L)$q$, :'company_a'), 'EET: pracovník číslo nepřidělí');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_eq((select count(*) from eet_settings) + (select count(*) from eet_records), 0, 'EET: firma B nic z firmy A nevidí');
+select t_fails(format($q$select eet_next_seq(%L)$q$, :'company_a'), 'EET: cizí firma číslo nepřidělí');
+select t_eq(t_affected(format($q$update eet_records set status = 'error' where id = %L$q$, :'eet_rec')), 0, 'EET: cizí firma výsledek nezmění');
+set role anon;
+select t_fails(format($q$select eet_next_seq(%L)$q$, :'company_a'), 'EET: nepřihlášený nic');
+reset role;
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

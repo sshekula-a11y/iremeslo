@@ -347,7 +347,7 @@ async function testy() {
   const appPaths = ["/app", "/app/zakazky", "/app/zakazky/nova", "/app/nabidky", "/app/doklady", "/app/faktury", "/app/faktury/rychla",
     "/app/faktury/export", "/app/faktury/import", "/app/zakaznici", "/app/zakaznici/import-export", "/app/kalendar", "/app/vydaje",
     "/app/vydaje/novy", "/app/vydaje/hromadne", "/app/vydaje/souhrn", "/app/pokladna", "/app/sklad", "/app/stroje", "/app/zamestnanci", "/app/ziskovost", "/app/ucetni", "/app/ucetni/dotazy", "/app/cenik",
-    "/app/hledat?q=test", "/app/nastaveni", "/app/nastaveni/faktura", "/app/predplatne", "/app/listiny/nova?typ=prijmovy-doklad", "/app/moje-zakazky", "/app/hodnoceni"];
+    "/app/hledat?q=test", "/app/nastaveni", "/app/nastaveni/faktura", "/app/predplatne", "/app/listiny/nova?typ=prijmovy-doklad", "/app/moje-zakazky", "/app/hodnoceni", "/app/eet", "/app/nastaveni/eet"];
   for (const p of appPaths) await step(`stránka aplikace ${p}`, () => checkPage(page, p, errors), page);
 
   await step("menu → Veřejné poptávky: zůstane přihlášený a vrátí se do aplikace", async () => {
@@ -1123,6 +1123,7 @@ async function moduly(page, errors, jobUrl, run) {
     expect((await page.locator("[data-testid=cislo-auto]").innerText()).includes(number), "číslo smazané faktury se neuvolnilo pro další fakturu");
   }, page);
 
+  await eet(page, run);
   await fakturaPlatce(page, run);
   await aresSamo(page);
   await zivnosti(page);
@@ -1134,6 +1135,110 @@ async function moduly(page, errors, jobUrl, run) {
  * Faktura plátce DPH: povinné údaje (zápis v rejstříku, DIČ dodavatele i odběratele), lhůta 15 dnů od DUZP,
  * vystavení daňového dokladu a poznámka o archivaci. Zkušební firma se tu přepne na plátce (na konci se smaže).
  */
+/**
+ * EET 2.0 proti zkušebnímu prostředí Finanční správy (playground): veřejný zkušební certifikát CZ00000019
+ * z eet.gov.cz → nastavení → ověření spojení → faktura zaplacená hotově (POK) → storno → příjmový doklad.
+ * Když server nemá klíč EET_CERT_KEY, ověří jen srozumitelnou hlášku, že EET není zapnuté.
+ */
+const EET_PG_ZIP = "https://eet.gov.cz/assets/cs/cmsmedia/pro-vyvojare/CAEET_Playground_2026_v1.zip";
+async function eet(page, run) {
+  const ok = (text) => page.waitForSelector(`[role=status]:has-text("${text}")`, { timeout: 60000 });
+  let on = false;
+  await step("EET: nastavení – zkušební certifikát, evidenční jednotka, zapnutí", async () => {
+    await page.goto(base + "/app/nastaveni/eet", { waitUntil: "networkidle" });
+    if (!(await page.locator("[data-testid=eet-form]").count())) {
+      expect((await page.locator("main").innerText()).includes("není"), "bez klíče EET chybí vysvětlení, že EET není zapnuté");
+      await page.goto(base + "/app/eet", { waitUntil: "networkidle" });
+      expect(await page.locator("[data-testid=eet-vypnuto]").count() === 1, "přehled EET bez klíče neukazuje, že je vypnuté");
+      console.log("  (server nemá EET_CERT_KEY – zbytek EET se netestuje)");
+      return;
+    }
+    const res = await fetch(EET_PG_ZIP);
+    expect(res.ok, `zkušební certifikáty: HTTP ${res.status}`);
+    const { unzipSync, strFromU8 } = webRequire("fflate");
+    const zip = unzipSync(new Uint8Array(await res.arrayBuffer()));
+    const pick = (end) => Object.entries(zip).find(([n]) => n.endsWith(end))?.[1];
+    const p12 = pick("CZ00000019.p12"), pass = pick("password_pokladni_cert_playground.txt");
+    expect(p12 && pass, "v balíčku chybí certifikát nebo heslo");
+    // špatné heslo → srozumitelná chyba
+    await page.setInputFiles("#eet-cert", { name: "CZ00000019.p12", mimeType: "application/x-pkcs12", buffer: Buffer.from(p12) });
+    await page.fill("#eet-pass", "spatne-heslo");
+    await page.fill("#eet-unit", "303");
+    await visible(page, "button", /^Uložit nastavení$/).click();
+    await page.waitForSelector("[data-testid=eet-form] [role=alert]", { timeout: 30000 });
+    await page.setInputFiles("#eet-cert", { name: "CZ00000019.p12", mimeType: "application/x-pkcs12", buffer: Buffer.from(p12) });
+    await page.fill("#eet-pass", strFromU8(pass).trim());
+    await page.fill("#eet-unit", "303");
+    await page.check("input[name=environment][value=playground]");
+    await page.check("input[name=enabled]");
+    await visible(page, "button", /^Uložit nastavení$/).click();
+    await ok("budou evidovat v EET");
+    await page.goto(base + "/app/nastaveni/eet", { waitUntil: "networkidle" });
+    const stav = await page.locator("[data-testid=eet-stav]").innerText();
+    expect(stav.includes("Evidence je zapnutá") && stav.includes("zkušební"), `stav EET: ${stav.slice(0, 200)}`);
+    on = true;
+  }, page);
+  if (!on) return;
+
+  await step("EET: ověření spojení se zkušebním prostředím Finanční správy", async () => {
+    await visible(page, "button", /^Ověřit spojení$/).click();
+    await ok("Spojení i certifikát fungují");
+  }, page);
+
+  let invoiceUrl = "";
+  await step("EET: faktura zaplacená hotově → tržba přijata, POK u faktury i v přehledu", async () => {
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    if (await page.locator("#q-client").count()) await page.selectOption("#q-client", "");
+    await page.click("button:has-text('Soukromá osoba')");
+    await page.fill("#q-name", `EET zákazník ${run}`);
+    await page.fill("input[aria-label='Popis položky 1']", "Výměna baterie");
+    await page.getByLabel(/^Cena\/j/).first().fill("1234");
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
+    invoiceUrl = page.url().replace(/\?.*$/, "");
+    await page.goto(invoiceUrl, { waitUntil: "networkidle" });
+    await page.selectOption("#paid-how", "cash");
+    expect(await page.isChecked("input[name=eet]"), "u platby hotově se EET nezaškrtlo samo");
+    await visible(page, "button", /^Zaplaceno/).click();
+    await page.waitForFunction(() => !document.querySelector("#paid-on"), null, { timeout: 60000 });
+    const sec = page.locator("[data-testid=doklad-eet]");
+    await sec.waitFor({ timeout: 30000 });
+    const t = await sec.innerText();
+    expect(/POK [0-9a-f-]{20,}/i.test(t) && t.includes("zkušební"), `EET u faktury: ${t.slice(0, 200)}`);
+    await page.goto(base + "/app/eet", { waitUntil: "networkidle" });
+    expect(await page.locator("[data-status=ok] [data-testid=eet-pok]").count() >= 1, "v přehledu EET chybí přijatá tržba s POK");
+    expect(await page.locator("[data-testid=eet-cekajici]").count() === 0, "nějaká tržba čeká na odeslání");
+  }, page);
+
+  await step("EET: storno tržby → záporná částka přijata", async () => {
+    await page.goto(base + "/app/eet", { waitUntil: "networkidle" });
+    const before = await page.locator("[data-status=ok]").count();
+    page.once("dialog", (d) => d.accept());
+    await page.locator("[data-status=ok] button", { hasText: /^Stornovat$/ }).first().click();
+    await ok("Storno přijato");
+    await page.goto(base + "/app/eet", { waitUntil: "networkidle" });
+    expect(await page.locator("[data-status=ok]").count() === before + 1, "storno se nezaevidovalo");
+    const t = await page.locator("[data-testid=eet-trzby]").innerText();
+    expect(t.includes("storno") && t.includes("stornováno") && /−\s?1\s?234|-\s?1\s?234/.test(t), `přehled po stornu: ${t.slice(0, 300)}`);
+  }, page);
+
+  await step("EET: příjmový pokladní doklad hotově se zaeviduje", async () => {
+    await page.goto(base + "/app/listiny/nova?typ=prijmovy-doklad", { waitUntil: "networkidle" });
+    await page.fill("#cpName", "Jan Zákazník");
+    await page.fill("#amount", "321");
+    await page.fill("#purpose", `Hotově za drobnou opravu ${run}`);
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}$/, { timeout: 60000 }), visible(page, "button", /^Vystavit$/).click()]);
+    const t = await page.locator("[data-testid=doklad-eet]").innerText();
+    expect(/POK [0-9a-f-]{20,}/i.test(t), `EET u pokladního dokladu: ${t.slice(0, 200)}`);
+  }, page);
+
+  await step("EET: vypnutí po testu", async () => {
+    await page.goto(base + "/app/nastaveni/eet", { waitUntil: "networkidle" });
+    await page.uncheck("input[name=enabled]");
+    await visible(page, "button", /^Uložit nastavení$/).click();
+    await ok("evidence tržeb je vypnutá");
+  }, page);
+}
+
 async function fakturaPlatce(page, run) {
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" }).format(new Date());
   const d = new Date(today + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 20);

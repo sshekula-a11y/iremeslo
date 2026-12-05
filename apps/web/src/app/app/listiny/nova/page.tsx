@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/data";
+import { eetActive, loadEet } from "@/lib/eet/service";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, todayInPrague } from "@/lib/calendar";
 import { toInput } from "@/lib/money";
@@ -75,7 +76,7 @@ export default async function NewListinaPage({ searchParams }: PageProps<"/app/l
         <Link href={back} className="inline-flex min-h-11 items-center sm:min-h-0 text-[14px] text-muted hover:text-ink">← Zpět</Link>
         <h1 className="font-display text-[24px] font-extrabold">{heading}</h1>
       </div>
-      <ListinaForm ctx={ctx} ids={{ jobId, docId }} meta={meta} today={today} initial={initial}
+      <ListinaForm ctx={ctx} ids={{ jobId, docId }} meta={meta} today={today} initial={initial} eetOn={ctx.type === "cash_in" && eetActive(await loadEet(company.id))}
         clients={clients.map((c) => ({ id: c.id, name: c.name, ico: c.ico, street: c.street, city: c.city, zip: c.zip }))} />
     </div>
   );

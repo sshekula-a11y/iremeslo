@@ -10,6 +10,7 @@ import { addDays, todayInPrague } from "@/lib/calendar";
 import { loadDraft } from "@/app/app/zakazky/load";
 import { draftToJob } from "@/app/app/zakazky/summary";
 import { loadParties } from "@/lib/documents/parties";
+import { registerSale, saleMoment } from "@/lib/eet/service";
 import { currentUser, insertAndIssue, issueDateProblem, manualNumberProblem, type CreateResult } from "@/lib/documents/issue";
 import { prepareAdvance, prepareInvoice, type AdvanceSpec, type Prepared } from "@/lib/documents/prepare";
 import { buildContract, buildHandover, ContractError, type ContractSnapshot } from "@/lib/documents/contract";
@@ -139,7 +140,7 @@ const METHODS = ["bank", "cash", "card", "other"] as const;
  * Označí fakturu nebo zálohu jako zaplacenou (celou částkou). U zálohy plátce DPH se hned
  * vystaví daňový doklad k přijaté platbě (DDPP) s datem přijetí platby.
  */
-export async function markPaid(documentId: string, paidOn: string, method: string): Promise<CreateResult> {
+export async function markPaid(documentId: string, paidOn: string, method: string, eet = false): Promise<CreateResult & { eet?: string }> {
   const company = await requireStaff();
   if (!uuid.safeParse(documentId).success) return { ok: false, error: "Neplatný doklad" };
   if (!isoDate.safeParse(paidOn).success) return { ok: false, error: "Vyplňte datum platby." };
@@ -168,6 +169,8 @@ export async function markPaid(documentId: string, paidOn: string, method: strin
   if (d.type !== "advance" && d.job_id) {
     await supabase.from("jobs").update({ status: "paid" }).eq("company_id", company.id).eq("id", d.job_id);
   }
+  // Platba při osobním kontaktu (hotově, kartou, QR na místě) = evidovaná tržba podle zákona o EET.
+  const eetNote = eet ? await registerPaymentEet(company.id, d.id, toHundredths(String(d.total_due)), paidOn) : undefined;
   const snap = d.snapshot as InvoiceSnapshot;
   if (d.type === "advance" && snap.vatPayer && snap.vatMode === "standard") {
     const dd = await issueDdppFor(company, { ...d, total_due: String(d.total_due) }, paidOn);
@@ -177,7 +180,21 @@ export async function markPaid(documentId: string, paidOn: string, method: strin
     }
   }
   revalidateMoney(d.job_id);
-  return { ok: true, id: d.id };
+  return { ok: true, id: d.id, eet: eetNote };
+}
+
+/** Zaeviduje platbu dokladu v EET (když je u firmy zapnuté) a vrátí krátkou zprávu pro uživatele. */
+async function registerPaymentEet(companyId: string, documentId: string, amount: number, paidOn: string): Promise<string | undefined> {
+  try {
+    const r = await registerSale(companyId, { amount, saleAt: saleMoment(paidOn), documentId });
+    revalidatePath("/app/eet");
+    if (r.status === "off") return undefined;
+    if (r.status === "ok") return `Tržba zaevidována v EET, POK ${r.record.pok}.`;
+    if (r.status === "pending") return "EET teď neodpovídá – tržba je uložená a odešle se dodatečně (Evidence tržeb).";
+    return `EET tržbu odmítlo: ${r.record.error_text}. Opravte nastavení EET a odešlete ji znovu.`;
+  } catch {
+    return "Tržbu se nepodařilo připravit pro EET – zkontrolujte Nastavení EET.";
+  }
 }
 
 /** Ruční vystavení DDPP k zaplacené záloze (když se při zaplacení nepovedlo). */

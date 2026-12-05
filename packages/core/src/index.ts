@@ -14,3 +14,4 @@ export * from "./email-typo.ts";
 export * from "./expenses.ts";
 export * from "./trades.ts";
 export * from "./timestamp.ts";
+export * from "./eet.ts";

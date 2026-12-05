@@ -6,10 +6,12 @@ import { issueDdpp, markPaid } from "../actions";
 
 const METHODS = [["bank", "Převodem"], ["cash", "Hotově"], ["card", "Kartou"], ["other", "Jinak"]] as const;
 
-export function MarkPaidForm({ documentId, today, amount, ddppHint }: { documentId: string; today: string; amount: string; ddppHint: boolean }) {
+export function MarkPaidForm({ documentId, today, amount, ddppHint, eetOn = false }: { documentId: string; today: string; amount: string; ddppHint: boolean; eetOn?: boolean }) {
   const router = useRouter();
   const [paidOn, setPaidOn] = useState(today);
   const [method, setMethod] = useState("bank");
+  // Hotově a kartou = typicky při osobním kontaktu → evidovaná tržba; převod jen když proběhl na místě (QR).
+  const [eet, setEet] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -22,14 +24,14 @@ export function MarkPaidForm({ documentId, today, amount, ddppHint }: { document
         </div>
         <div>
           <label className="label" htmlFor="paid-how">Jak</label>
-          <select id="paid-how" className="field w-36" value={method} onChange={(e) => setMethod(e.target.value)}>
+          <select id="paid-how" className="field w-36" value={method} onChange={(e) => { setMethod(e.target.value); setEet(e.target.value === "cash" || e.target.value === "card"); }}>
             {METHODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </div>
         <button type="button" className="btn-dark" disabled={pending} onClick={() => {
           setError(null);
           start(async () => {
-            const res = await markPaid(documentId, paidOn, method);
+            const res = await markPaid(documentId, paidOn, method, eetOn && eet);
             if (!res.ok) setError(res.error);
             router.refresh();
           });
@@ -37,6 +39,12 @@ export function MarkPaidForm({ documentId, today, amount, ddppHint }: { document
           {pending ? "Ukládám…" : `Zaplaceno ${amount}`}
         </button>
       </div>
+      {eetOn && (
+        <label className="flex items-start gap-2 text-[14px]">
+          <input type="checkbox" className="mt-0.5 h-5 w-5" name="eet" checked={eet} onChange={(e) => setEet(e.target.checked)} />
+          <span>Platba při osobním kontaktu – zaevidovat v EET <span className="text-muted">(hotově, kartou nebo QR platbou na místě)</span></span>
+        </label>
+      )}
       {ddppHint && <p className="text-[13px] text-muted">Po označení se automaticky vystaví daňový doklad k přijaté platbě.</p>}
       {error && <p className="text-[13px] font-medium text-warn" role="alert">{error}</p>}
     </div>
