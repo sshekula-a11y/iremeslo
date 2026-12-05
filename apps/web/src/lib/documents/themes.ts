@@ -6,6 +6,7 @@ export const THEMES = {
   tmavemodra: { label: "Tmavě modrá", accent: "#1d3f8f", accentText: "#ffffff" },
   petrolejova: { label: "Petrolejová", accent: "#0e7c86", accentText: "#ffffff" },
   fialova: { label: "Fialová", accent: "#6d4bc3", accentText: "#ffffff" },
+  cervena: { label: "Červená", accent: "#d32f2f", accentText: "#ffffff" },
   vinova: { label: "Vínová", accent: "#a4262c", accentText: "#ffffff" },
   mono: { label: "Černobílá", accent: "#1f2933", accentText: "#ffffff" },
 } as const;

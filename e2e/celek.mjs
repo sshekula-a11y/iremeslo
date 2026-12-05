@@ -447,10 +447,11 @@ async function moduly(page, errors, jobUrl, run) {
   const stock = `Malířská barva ${run}`, car = `Dodávka ${run}`;
   const ok = async (text) => page.waitForSelector(`[role=status]:has-text("${text}")`, { timeout: 30000 });
 
-  await step("vzhled dokladů: 8 barev, výběr se hned uloží a projeví v náhledu", async () => {
+  await step("vzhled dokladů: 9 barev (i červená), výběr se hned uloží a projeví v náhledu", async () => {
     await page.goto(base + "/app/nastaveni/faktura", { waitUntil: "networkidle" });
     const radios = page.locator("[role=radiogroup] [role=radio]");
-    expect((await radios.count()) === 8, `barev dokladů je ${await radios.count()}, ne 8`);
+    expect((await radios.count()) === 9, `barev dokladů je ${await radios.count()}, ne 9`);
+    expect((await page.locator("[role=radio]", { hasText: "Červená" }).count()) === 1, "chybí červená barva");
     await page.locator("[role=radio]", { hasText: "Vínová" }).click();
     await page.waitForSelector("[role=status]:has-text('Uloženo')", { timeout: 15000 });
     await page.reload({ waitUntil: "networkidle" });
