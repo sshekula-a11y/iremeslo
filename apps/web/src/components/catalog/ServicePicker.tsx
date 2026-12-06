@@ -35,14 +35,16 @@ export function ServicePicker({ id, value, onPick, placeholder = "např. oprava 
     timer.current = setTimeout(() => {
       fetch(`/api/categories/search?q=${encodeURIComponent(term)}&limit=8`).then((r) => r.json()).then((d: CatalogHit[]) => {
         if (my !== seq.current) return;
-        setHits(d.filter((h) => !exclude.includes(h.id)));
-        setActive(0);
+        // už vybrané obory nezahazovat – ukázat je jako „už máte“, ať nevypadá, že v katalogu chybí
+        setHits(d);
+        setActive(Math.max(0, d.findIndex((h) => !exclude.includes(h.id))));
         setOpen(true);
       }).catch(() => {}).finally(() => { if (my === seq.current) setLoading(false); });
     }, 180);
   };
 
   const pick = (h: { id: string; name: string; breadcrumb: string; path: string }) => {
+    if (exclude.includes(h.id)) return;
     onPick({ id: h.id, name: h.name, breadcrumb: h.breadcrumb, path: h.path });
     seq.current++; setQ(""); setHits([]); setOpen(false);
   };
@@ -78,14 +80,20 @@ export function ServicePicker({ id, value, onPick, placeholder = "např. oprava 
             {hits.length === 0 && !loading && (
               <li className="px-3 py-2.5 text-[14px] text-muted">Nic jsme nenašli. Zkuste jiné slovo, např. „malíř“, „instalatér“ nebo „autoservis“.</li>
             )}
-            {hits.map((h, i) => (
-              <li key={h.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}
-                className={`cursor-pointer px-3 py-2 ${i === active ? "bg-accent-soft" : ""}`}
+            {hits.map((h, i) => {
+              const taken = exclude.includes(h.id);
+              return (
+              <li key={h.id} id={`${listId}-${i}`} role="option" aria-selected={i === active} aria-disabled={taken || undefined}
+                data-testid={taken ? `${id}-uz-mate` : undefined}
+                className={`px-3 py-2 ${taken ? "cursor-default" : "cursor-pointer"} ${i === active && !taken ? "bg-accent-soft" : ""}`}
                 onMouseDown={(e) => { e.preventDefault(); pick(h); }} onMouseEnter={() => setActive(i)}>
-                <span className="block text-[15px] font-semibold">{h.name}</span>
+                <span className={`block text-[15px] font-semibold ${taken ? "text-muted" : ""}`}>
+                  {h.name}{taken && <span className="ml-2 rounded-full bg-paper px-2 py-0.5 text-[12px] font-semibold text-ok">✓ už máte</span>}
+                </span>
                 <span className="block text-[12px] text-muted">{h.breadcrumb}{h.matched && h.matched.toLowerCase() !== h.name.toLowerCase() ? ` · „${h.matched}“` : ""}</span>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </div>

@@ -1507,6 +1507,14 @@ async function obor(page) {
     const list = await page.locator("[data-testid=specializace-seznam]").innerText();
     expect(/Malování interiérů/.test(list) && /DSG/.test(list) && /Jihomoravský/.test(list), `specializace se neuložily: ${list}`);
     expect(/Malování interiérů/.test(await page.locator("#upozorneni").innerText()), "upozornění neukazují specializace");
+    // už přidaná služba v našeptávači nezmizí – ukáže se jako „už máte“ a nejde přidat podruhé
+    await page.fill("#specializace-pridat", "malovani interieru");
+    const uz = page.locator("[data-testid=specializace-pridat-uz-mate]", { hasText: "Malování interiérů" }).first();
+    await uz.waitFor({ timeout: 15000 });
+    expect(/už máte/.test(await uz.innerText()) && await uz.getAttribute("aria-disabled") === "true", "přidaná specializace v našeptávači bez „už máte“");
+    await uz.click({ force: true });
+    expect(await page.locator("[data-testid=specializace-seznam] > li", { hasText: "Malování interiérů" }).count() === 1, "specializaci šlo přidat dvakrát");
+    await page.fill("#specializace-pridat", "");
     // Moje obory v seznamu poptávek podle specializací
     await page.goto(base + "/poptavky?moje=1", { waitUntil: "networkidle" });
     expect(/moje=1/.test(page.url()) || /Moje obory/.test(await page.locator("main").innerText()), "filtr Moje obory");
