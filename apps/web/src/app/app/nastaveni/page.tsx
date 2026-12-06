@@ -53,13 +53,11 @@ export default async function SettingsPage() {
 
       <section className="card space-y-5 p-4 sm:p-5" aria-labelledby="obor-title">
         <div>
-          <h2 id="obor-title" className="font-display text-[19px] font-bold">Co děláte a kde</h2>
-          <p className="text-[14px] text-muted">Podle specializací a krajů vám posíláme poptávky a ukazujeme je v seznamu „Moje obory“.</p>
+          <h2 id="obor-title" className="font-display text-[19px] font-bold">Co děláte</h2>
+          <p className="text-[14px] text-muted">Podle specializací a oblasti působení vám posíláme poptávky a ukazujeme je v seznamu „Moje obory“.</p>
         </div>
-        <SpecializationEditor initial={specializations} canEdit={canEdit} alertRegions={a.regions ?? []} />
+        <SpecializationEditor initial={specializations} canEdit={canEdit} />
       </section>
-
-      <TradesSection result={trades} ico={c.ico} />
 
       <AlertSettings
         initial={{ enabled: a.enabled ?? true, frequency: a.frequency ?? "instant", regions: a.regions ?? [] }}
@@ -68,6 +66,8 @@ export default async function SettingsPage() {
         canEdit={canEdit}
         received30d={a.inquiries_30d ?? 0}
       />
+
+      <TradesSection result={trades} ico={c.ico} />
 
       <Link href="/app/nastaveni/faktura" className="card flex items-center justify-between gap-3 p-4 hover:border-ink/30">
         <span>

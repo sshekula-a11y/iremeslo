@@ -1444,7 +1444,6 @@ async function zivnosti(page) {
   }, page);
 }
 
-/** Specializace a kraje v nastavení (katalog služeb), upozornění, filtr „Moje obory“; dřívější profese a průmysl jsou odstraněné. */
 /** Klik do mapy krajů na bod v souřadnicích viewBoxu (0 0 1000 569). */
 async function clickMapPoint(page, svg, x, y) {
   const pt = await svg.evaluate((el, [x, y]) => {
@@ -1454,11 +1453,14 @@ async function clickMapPoint(page, svg, x, y) {
   await page.mouse.click(pt.x, pt.y);
 }
 
+/** Specializace v nastavení (katalog služeb), oblast působení firmy, upozornění, filtr „Moje obory“; dřívější profese a průmysl jsou odstraněné. */
 async function obor(page) {
-  await step("Nastavení: specializace z katalogu s kraji, upozornění, Moje obory", async () => {
+  await step("Nastavení: specializace z katalogu, oblast působení, upozornění, Moje obory", async () => {
     await page.goto(base + "/app/nastaveni#specializace", { waitUntil: "networkidle" });
     const alerts = await page.locator("#upozorneni").innerText();
     expect(!/Jak často/.test(alerts) && /ihned|jednou denně/i.test(alerts), `upozornění: volba „Jak často“ tam nemá být: ${alerts}`);
+    // kraje = jedna „Oblast působení“ pro celou firmu (migrace 079), vidět i při vypnutých upozorněních
+    expect(/Oblast působení/.test(await page.locator("#oblast-pusobeni legend").innerText()), "chybí „Oblast působení“");
     if (await page.locator("[data-testid=kraje-limit]").count()) {
       // kraje jen v mapě (bez tlačítek pod ní); nejvýš 5 krajů: šestý nejde přidat, pak zpět na celou ČR
       const up = page.locator("#upozorneni");
@@ -1488,24 +1490,18 @@ async function obor(page) {
       await page.locator("#upozorneni").locator("text=Uloženo").waitFor({ timeout: 10000 });
     }
     const sec = page.locator("#specializace");
-    // přidat službu přes našeptávač (bez diakritiky) a omezit ji na kraj
+    // přidat službu přes našeptávač (bez diakritiky); kraje se u služby nevybírají
     await page.fill("#specializace-pridat", "malovani interieru");
     await page.locator("[role=option]", { hasText: "Malování interiérů" }).first().click({ timeout: 15000 });
     await page.fill("#specializace-pridat", "oprava dsg");
     await page.locator("[role=option]", { hasText: "DSG" }).first().click({ timeout: 15000 });
     const item = sec.locator("[data-testid=specializace-seznam] > li", { hasText: "DSG" });
-    await item.locator("button:has-text('Kraje')").click();
-    await item.locator("[data-region=jihomoravsky]").click();
-    await item.locator("[data-region=zlinsky]").click();
-    await item.locator("[data-region=zlinsky]").click();
-    expect(await item.locator("[data-region=jihomoravsky]").getAttribute("aria-checked") === "true"
-      && await item.locator("[data-region=zlinsky]").getAttribute("aria-checked") === "false", "výběr kraje specializace v mapě");
-    expect(/Kraje: Jihomoravský/.test(await item.innerText()), "u specializace chybí výčet krajů z mapy");
+    expect(await item.locator("button:has-text('Kraje')").count() === 0 && !/Kraje:/.test(await item.innerText()), "u specializace zůstal výběr krajů");
     await sec.locator("button:has-text('Uložit specializace')").click();
     await sec.locator("[role=status]:has-text('Uloženo')").waitFor({ timeout: 10000 });
     await page.reload({ waitUntil: "networkidle" });
     const list = await page.locator("[data-testid=specializace-seznam]").innerText();
-    expect(/Malování interiérů/.test(list) && /DSG/.test(list) && /Jihomoravský/.test(list), `specializace se neuložily: ${list}`);
+    expect(/Malování interiérů/.test(list) && /DSG/.test(list), `specializace se neuložily: ${list}`);
     expect(/Malování interiérů/.test(await page.locator("#upozorneni").innerText()), "upozornění neukazují specializace");
     // už přidaná služba v našeptávači nezmizí – ukáže se jako „už máte“ a nejde přidat podruhé
     await page.fill("#specializace-pridat", "malovani interieru");

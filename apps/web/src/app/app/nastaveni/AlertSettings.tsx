@@ -13,7 +13,8 @@ export interface AlertState { enabled: boolean; frequency: "instant" | "daily"; 
 /**
  * Upozornění na nové poptávky: zapnout/vypnout a z jakých krajů (nejvýš 5). Každá poptávka chodí
  * v samostatném e-mailu ihned po zveřejnění (bez volby frekvence a bez rozdílu tarifu) – ukládá se vždy „instant“.
- * Obory se berou ze specializací firmy (sekce nad tím), aby se nic nezadávalo dvakrát. Kraje zde platí pro specializace bez vlastních krajů.
+ * Obory se berou ze specializací firmy (sekce nad tím), aby se nic nezadávalo dvakrát. Kraje = oblast působení celé firmy
+ * (platí i pro párování poptávek a nabídky, proto je vidět i při vypnutých upozorněních).
  */
 export function AlertSettings({ initial, professions, verified, canEdit, received30d }: {
   initial: AlertState; professions: string[]; verified: boolean; canEdit: boolean; received30d: number;
@@ -49,7 +50,7 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
           <h2 id="upozorneni-title" className="font-display text-[17px] font-bold">Upozornění na nové poptávky</h2>
           <p className="text-[14px] text-muted">
             {s.enabled
-              ? <>Pošleme e-mail s odkazem na poptávku, když zákazník {allCz ? "kdekoli v ČR" : "ve vybraných krajích"} zadá poptávku, která se hodí k vašim specializacím{fields.length ? <> (<strong className="text-ink">{fields.join(", ")}</strong>)</> : ""}.</>
+              ? <>Pošleme e-mail s odkazem na poptávku, když zákazník {allCz ? "kdekoli v ČR" : "v oblasti vašeho působení"} zadá poptávku, která se hodí k vašim specializacím{fields.length ? <> (<strong className="text-ink">{fields.join(", ")}</strong>)</> : ""}.</>
               : "Upozornění jsou vypnutá – nové poptávky najdete jen v seznamu poptávek."}
           </p>
         </div>
@@ -63,32 +64,30 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
       {s.enabled && blocker && <p className="rounded-xl bg-accent-soft px-3 py-2 text-[14px]">{blocker}</p>}
 
       {s.enabled && (
-        <>
-          <p className="text-[14px]" data-testid="upozorneni-kdy">
-            Posíláme ihned, jakmile zákazník poptávku zveřejní – každou poptávku zvlášť, s orientační cenou a odkazem, kde na ni můžete hned reagovat.
-          </p>
-
-          <fieldset>
-            <legend className="label">Odkud</legend>
-            <div className="mb-2">
-              <RegionMap selected={s.regions} onToggle={toggleRegion} disabled={!canEdit} isBlocked={() => full}
-                label="Kraje, ze kterých posíláme poptávky" testId="mapa-kraju-upozorneni" />
-            </div>
-            <div className="flex flex-wrap gap-x-3 gap-y-1.5">
-              <button type="button" disabled={!canEdit} onClick={() => change({ ...s, regions: [] })} aria-pressed={allCz}
-                className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${allCz ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>Celá ČR</button>
-              {s.regions.length > 0 && (
-                <span className="self-center text-[14px]" data-testid="kraje-vybrano">
-                  {REGIONS.filter(([id]) => s.regions.includes(id)).map(([, l]) => l).join(", ")}
-                </span>
-              )}
-            </div>
-            <p className="mt-1.5 text-[13px] text-muted" data-testid="kraje-limit">
-              Klepněte do mapy – vyberte až {MAX_REGIONS} krajů{s.regions.length > 0 ? <> (vybráno <span className="num">{s.regions.length}</span> z {MAX_REGIONS})</> : null}. Bez výběru posíláme z celé republiky.
-            </p>
-          </fieldset>
-        </>
+        <p className="text-[14px]" data-testid="upozorneni-kdy">
+          Posíláme ihned, jakmile zákazník poptávku zveřejní – každou poptávku zvlášť, s orientační cenou a odkazem, kde na ni můžete hned reagovat.
+        </p>
       )}
+
+      <fieldset id="oblast-pusobeni" className="scroll-mt-20">
+        <legend className="label">Oblast působení</legend>
+        <div className="mb-2">
+          <RegionMap selected={s.regions} onToggle={toggleRegion} disabled={!canEdit} isBlocked={() => full}
+            label="Oblast působení – kraje, kde pracujete" testId="mapa-kraju-upozorneni" />
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+          <button type="button" disabled={!canEdit} onClick={() => change({ ...s, regions: [] })} aria-pressed={allCz}
+            className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[13px] font-semibold ring-1 ${allCz ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>Celá ČR</button>
+          {s.regions.length > 0 && (
+            <span className="self-center text-[14px]" data-testid="kraje-vybrano">
+              {REGIONS.filter(([id]) => s.regions.includes(id)).map(([, l]) => l).join(", ")}
+            </span>
+          )}
+        </div>
+        <p className="mt-1.5 text-[13px] text-muted" data-testid="kraje-limit">
+          Klepněte do mapy, kde pracujete – vyberte až {MAX_REGIONS} krajů{s.regions.length > 0 ? <> (vybráno <span className="num">{s.regions.length}</span> z {MAX_REGIONS})</> : null}. Platí pro všechny vaše specializace; bez výběru působíte v celé republice.
+        </p>
+      </fieldset>
 
       <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted" aria-live="polite">
         {received30d > 0 && <span>Za posledních 30 dní jsme vám poslali {received30d} {received30d === 1 ? "poptávku" : received30d < 5 ? "poptávky" : "poptávek"}.</span>}

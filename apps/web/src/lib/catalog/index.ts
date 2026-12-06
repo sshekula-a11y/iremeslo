@@ -36,7 +36,7 @@ export type CatalogNode = {
   open_inquiries: number;
 };
 
-export type Specialization = { category_id: string; name: string; path: string; breadcrumb: string; regions: string[]; active: boolean; legacy?: string };
+export type Specialization = { category_id: string; name: string; path: string; breadcrumb: string; active: boolean; legacy?: string };
 
 export const TYPE_LABEL: Record<CatalogType, string> = {
   industry: "Hlavní obor", category: "Kategorie", subcategory: "Podkategorie", service: "Služba",

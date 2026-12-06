@@ -3,41 +3,35 @@
 import { useMemo, useState, useTransition } from "react";
 import { MAX_SPECIALIZATIONS, type Specialization } from "@/lib/catalog";
 import { ServicePicker } from "@/components/catalog/ServicePicker";
-import { REGION_LABEL } from "@/lib/inquiries";
-import { RegionMap } from "@/components/RegionMap";
 import { saveSpecializations } from "./actions";
 
 /**
- * Specializace firmy: konkrétní obory, kategorie nebo služby z katalogu (např. „Oprava DSG“) a u každé kraje.
+ * Specializace firmy: konkrétní obory, kategorie nebo služby z katalogu (např. „Oprava DSG“).
+ * Kde firma pracuje, určuje jedna „Oblast působení“ pro celou firmu (v upozorněních), ne kraje u každé služby.
  * Čím konkrétnější výběr, tím přesnější poptávky – firma s jen celým hlavním oborem dostane poptávku,
  * až když v kraji není žádný specialista.
  */
-export function SpecializationEditor({ initial, canEdit, alertRegions }: { initial: Specialization[]; canEdit: boolean; alertRegions: string[] }) {
+export function SpecializationEditor({ initial, canEdit }: { initial: Specialization[]; canEdit: boolean }) {
   const [items, setItems] = useState<Specialization[]>(initial);
-  const [saved, setSaved] = useState(() => JSON.stringify(initial.map((i) => [i.category_id, [...i.regions].sort()])));
-  const [open, setOpen] = useState<string | null>(null);
+  const [saved, setSaved] = useState(() => JSON.stringify(initial.map((i) => i.category_id)));
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string } | null>(null);
   const [pending, start] = useTransition();
-  const key = JSON.stringify(items.map((i) => [i.category_id, [...i.regions].sort()]));
+  const key = JSON.stringify(items.map((i) => i.category_id));
   const dirty = key !== saved;
   const full = items.length >= MAX_SPECIALIZATIONS;
   const exclude = useMemo(() => items.map((i) => i.category_id), [items]);
-  const fallback = alertRegions.length ? alertRegions.map((r) => REGION_LABEL[r]).join(", ") : "celá ČR";
 
-  const update = (id: string, f: (s: Specialization) => Specialization | null) => {
-    setMsg(null);
-    setItems((v) => v.flatMap((s) => (s.category_id === id ? (f(s) ? [f(s)!] : []) : [s])));
-  };
+  const remove = (id: string) => { setMsg(null); setItems((v) => v.filter((s) => s.category_id !== id)); };
 
   return (
     <section id="specializace" className="scroll-mt-4 space-y-3" aria-labelledby="specializace-title">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="specializace-title" className="font-display text-[17px] font-bold">Specializace a kraje</h3>
+        <h3 id="specializace-title" className="font-display text-[17px] font-bold">Specializace</h3>
         <p className="num text-[14px] font-semibold text-muted" aria-live="polite">{items.length} z {MAX_SPECIALIZATIONS}</p>
       </div>
       <p className="text-[14px] text-muted">
         Vyberte, co děláte – obor, kategorii nebo konkrétní službu (např. „Oprava DSG“, „Mytí fasád“). Podle toho vám posíláme poptávky:
-        čím konkrétnější výběr, tím přesnější poptávky. U každé specializace můžete omezit kraje (jinak platí kraje z upozornění: {fallback}).
+        čím konkrétnější výběr, tím přesnější poptávky. Kraje, kde pracujete, nastavíte níže v <a href="#oblast-pusobeni" className="font-semibold text-accent-ink underline">oblasti působení</a>.
       </p>
 
       {items.length > 0 ? (
@@ -48,24 +42,11 @@ export function SpecializationEditor({ initial, canEdit, alertRegions }: { initi
                 <span>
                   <span className="block text-[15px] font-semibold">{s.name}</span>
                   <span className="block text-[13px] text-muted">{s.breadcrumb}{!s.active && " · služba už v katalogu není aktivní"}</span>
-                  <span className="block text-[13px]">
-                    Kraje: <strong>{s.regions.length ? s.regions.map((r) => REGION_LABEL[r]).join(", ") : `podle upozornění (${fallback})`}</strong>
-                  </span>
                 </span>
                 {canEdit && (
-                  <span className="flex gap-3 text-[14px] font-semibold">
-                    <button type="button" className="text-accent-ink underline" aria-expanded={open === s.category_id}
-                      onClick={() => setOpen(open === s.category_id ? null : s.category_id)}>Kraje</button>
-                    <button type="button" className="text-warn underline" onClick={() => update(s.category_id, () => null)} aria-label={`Odebrat ${s.name}`}>Odebrat</button>
-                  </span>
+                  <button type="button" className="text-[14px] font-semibold text-warn underline" onClick={() => remove(s.category_id)} aria-label={`Odebrat ${s.name}`}>Odebrat</button>
                 )}
               </div>
-              {open === s.category_id && canEdit && (
-                <div className="mt-2">
-                  <RegionMap selected={s.regions} label={`Kraje pro ${s.name}`}
-                    onToggle={(id) => update(s.category_id, (x) => ({ ...x, regions: x.regions.includes(id) ? x.regions.filter((r) => r !== id) : [...x.regions, id] }))} />
-                </div>
-              )}
             </li>
           ))}
         </ul>
@@ -77,7 +58,7 @@ export function SpecializationEditor({ initial, canEdit, alertRegions }: { initi
         <div>
           <label className="label" htmlFor="specializace-pridat">Přidat specializaci</label>
           <ServicePicker id="specializace-pridat" value={null} exclude={exclude} placeholder="např. oprava převodovek, malování, úklid kanceláří"
-            onPick={(c) => { if (!c) return; setMsg(null); setItems((v) => [...v, { category_id: c.id, name: c.name, path: c.path, breadcrumb: c.breadcrumb, regions: [], active: true }]); }} />
+            onPick={(c) => { if (!c) return; setMsg(null); setItems((v) => [...v, { category_id: c.id, name: c.name, path: c.path, breadcrumb: c.breadcrumb, active: true }]); }} />
         </div>
       )}
       {full && canEdit && <p className="text-[13px] text-muted">Máte {MAX_SPECIALIZATIONS} specializací. Pro další nejdřív některou odeberte, nebo vyberte nadřazenou kategorii.</p>}
@@ -85,7 +66,7 @@ export function SpecializationEditor({ initial, canEdit, alertRegions }: { initi
       {canEdit ? (
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className="btn-dark min-h-10" disabled={pending || !dirty} onClick={() => start(async () => {
-            const res = await saveSpecializations(items.map((i) => ({ category_id: i.category_id, regions: i.regions })));
+            const res = await saveSpecializations(items.map((i) => i.category_id));
             setMsg(res);
             if (res.ok) setSaved(key);
           })}>{pending ? "Ukládám…" : "Uložit specializace"}</button>

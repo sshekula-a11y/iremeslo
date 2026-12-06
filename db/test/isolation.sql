@@ -1985,10 +1985,10 @@ delete from app.inquiry_categories where inquiry_id = :'inq_dsg' and not is_prim
 -- specializace dodavatelů
 set role authenticated;
 select t_login('00000000-0000-0000-0000-00000000000a');
-select set_provider_categories(:'company_a', format('[{"category_id":"%s","regions":["jihomoravsky"]}]', :'cat_dsg')::jsonb);
-select t_eq(jsonb_array_length(provider_categories_list(:'company_a')), 1, 'firma si nastaví specializaci s krajem');
+select set_provider_categories(:'company_a', format('[{"category_id":"%s"}]', :'cat_dsg')::jsonb);
+select t_eq(jsonb_array_length(provider_categories_list(:'company_a')), 1, 'firma si nastaví specializaci');
+select t_eq((select count(*)::int from information_schema.columns where table_name = 'provider_categories' and column_name = 'regions'), 0, '079: kraje u specializací zrušené (platí oblast působení firmy)');
 select t_fails(format($q$select set_provider_categories(%L, '[{"category_id":"00000000-0000-0000-0000-000000000000"}]')$q$, :'company_a'), 'neznámou specializaci nejde');
-select t_fails(format($q$select set_provider_categories(%L, '[{"category_id":"%s","regions":["mars"]}]')$q$, :'company_a', :'cat_dsg'), 'neznámý kraj nejde');
 select t_fails(format($q$select set_provider_categories(%L, (select jsonb_agg(jsonb_build_object('category_id', id)) from (select id from categories limit 31) x))$q$, :'company_a'), 'víc než 30 specializací nejde');
 select t_fails(format($q$insert into provider_categories (company_id, category_id) values (%L, %L)$q$, :'company_a', :'cat_auto'), 'specializace jen přes funkci');
 select t_fails(format($q$select set_provider_categories(%L, '[]')$q$, :'company_b'), 'cizí firmě specializace nenastaví');
@@ -2000,7 +2000,8 @@ reset role;
 update app.inquiries set status = 'open', confirmed_at = now() where id = :'inq_dsg';
 select t_text((select string_agg(reason, ',') from app.inquiry_candidates(:'inq_dsg') where company_id = :'company_a'), 'specialista', 'párování: specialista na DSG');
 select t_eq((select count(*)::int from app.inquiry_candidates(:'inq_dsg') where company_id = :'company_b'), 0, 'párování: celý obor nedostane poptávku, když je specialista');
-update provider_categories set regions = '{praha}' where company_id = :'company_a';
+insert into inquiry_alert_settings (company_id, enabled, regions) values (:'company_a', true, '{praha}') on conflict (company_id) do update set regions = '{praha}';
+select t_eq((select count(*)::int from app.inquiry_candidates(:'inq_dsg') where company_id = :'company_a'), 0, 'párování: mimo oblast působení specialista poptávku nedostane');
 select t_text((select reason from app.inquiry_candidates(:'inq_dsg') where company_id = :'company_b'), 'nadrazeny_obor', 'párování: bez specialisty v kraji dostane poptávku nadřazený obor');
 update provider_categories set category_id = :'cat_servis' where company_id = :'company_b';
 -- 077: převodovky patří pod autoservisy → firma s celou kategorií Autoservisy pokrývá i převodovky (jako Střechy → Klempířské práce)
@@ -2008,7 +2009,7 @@ select t_text((select reason from app.inquiry_candidates(:'inq_dsg') where compa
 update app.inquiry_categories set category_id = :'cat_brzdy' where inquiry_id = :'inq_dsg';
 select t_text((select reason from app.inquiry_candidates(:'inq_dsg') where company_id = :'company_b'), 'specialista', 'párování: autoservis dostane opravu brzd (konkrétnější služba)');
 update app.inquiry_categories set category_id = :'cat_dsg' where inquiry_id = :'inq_dsg';
-update provider_categories set regions = '{}' where company_id = :'company_a';
+update inquiry_alert_settings set regions = '{}' where company_id = :'company_a';
 -- rozeslání a audit důvodu
 update companies set read_only = false, ico_verified_at = coalesce(ico_verified_at, now()) where id = :'company_a';
 insert into inquiry_alert_settings (company_id, enabled, regions) values (:'company_a', true, '{}') on conflict (company_id) do update set enabled = true, regions = '{}';
