@@ -189,6 +189,9 @@ async function katalog(page, errors) {
   const profIdx = await fetch(`${base}/remeslnici`, { redirect: "manual" });
   expect([301, 308].includes(profIdx.status) && (profIdx.headers.get("location") || "").endsWith("/obory"), `/remeslnici: HTTP ${profIdx.status}`);
   expect(!(await page.content()).includes('href="/remeslnici'), "na webu zůstal odkaz na /remeslnici");
+  // zrušený obor poptávek „Průmysl a služby pro firmy“ (migrace 078) → seznam poptávek
+  const prum = await fetch(`${base}/poptavky/prumysl-a-sluzby-pro-firmy/praha`, { redirect: "manual" });
+  expect([301, 308].includes(prum.status) && (prum.headers.get("location") || "").endsWith("/poptavky"), `/poptavky/prumysl…: HTTP ${prum.status} → ${prum.headers.get("location")}`);
   const xml = await (await fetch(base + "/sitemap.xml")).text();
   expect(xml.includes("/obory/auto-moto<") && !xml.includes("/obory/auto-moto/autoservisy/automaticke-prevodovky/oprava-powershift<"), "sitemap: hlavní obory ano, tenké stránky ne");
   // poptávka ze stránky služby: služba předvybraná, pole podle služby

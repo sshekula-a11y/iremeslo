@@ -17,7 +17,7 @@ export default async function NewInquiryPage({ searchParams }: PageProps<"/popta
   const { obor, sluzba } = await searchParams;
   // ?sluzba=auto-moto/automaticke-prevodovky předvybere službu z katalogu, ?obor=malovani (starší odkazy) nejbližší obor
   const c = typeof sluzba === "string" ? await categoryByPath(sluzba)
-    : typeof obor === "string" && obor !== "prumysl" && CATEGORY_LABEL[obor] ? await categoryForLegacy(obor) : null;
+    : typeof obor === "string" && CATEGORY_LABEL[obor] ? await categoryForLegacy(obor) : null;
   const node = c ? await catalogNode(c.path) : null;
   const initialPick = c ? { id: c.id, name: c.name, path: c.path,
     breadcrumb: node && !("redirect" in node) ? node.breadcrumbs.map((b) => b.name).join(" › ") : c.name } : null;

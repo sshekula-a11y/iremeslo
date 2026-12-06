@@ -42,7 +42,7 @@ export function RepairInquiry({ repair, title, description, street, city, zip, e
       <p className="text-[14px] text-muted">Poptávku pošleme řemeslníkům a firmám z oboru a kraje (jen s IČO ověřeným v ARES). Nabídky uvidíte tady u opravy. Zdarma.</p>
       <label className="block"><span className="label">Obor</span>
         <select name="category" className="field" defaultValue="zednicke" required>
-          {INQUIRY_CATEGORIES.filter(([k]) => k !== "prumysl").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          {INQUIRY_CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select></label>
       <label className="block"><span className="label">Název poptávky</span><input name="title" defaultValue={title.slice(0, 120)} required minLength={5} maxLength={120} className="field" /></label>
       <label className="block"><span className="label">Popis práce (aspoň 20 znaků)</span>

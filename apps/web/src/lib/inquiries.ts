@@ -1,8 +1,7 @@
 import { formatDate } from "@/lib/format";
 
 /**
- * Obory poptávek podle abecedy, „Průmysl…“ a „Jiné“ na konci (stejné hodnoty hlídá databáze, migrace 012, 017, 021 a 062).
- * „prumysl“ = poptávka pro firmy z určitého průmyslu (IT, reklama…); konkrétní průmysl je v poli industry.
+ * Obory poptávek podle abecedy, „Jiné“ na konci (stejné hodnoty hlídá databáze, migrace 012, 017, 021, 062 a 078).
  */
 export const INQUIRY_CATEGORIES = [
   ["auto", "Automobilový průmysl"],
@@ -19,7 +18,6 @@ export const INQUIRY_CATEGORIES = [
   ["instalace", "Voda, topení, plyn"],
   ["zahrada", "Zahrada a terénní úpravy"],
   ["zednicke", "Zednické práce a rekonstrukce"],
-  ["prumysl", "Průmysl a služby pro firmy"],
   ["jine", "Jiné"],
 ] as const;
 
@@ -113,9 +111,6 @@ export interface PublicInquiry {
   title: string;
   quantity: number | null;
   unit: string | null;
-  /** průmysl u poptávky pro firmy (category = „prumysl“) */
-  industry?: string | null;
-  industry_name?: string | null;
   /** orientační cena realizace: rozpětí od–do, nebo pevný rozpočet (min = max); starší poptávky ho nemají */
   budget_kind?: "range" | "fixed" | null;
   budget_min?: number | null;
@@ -143,9 +138,9 @@ export interface InquiryContact {
   zip: string | null;
 }
 
-/** Obor poptávky k zobrazení: u průmyslové poptávky název průmyslu. */
-export function categoryText(q: { category: string; industry_name?: string | null }): string {
-  return q.industry_name || CATEGORY_LABEL[q.category] || q.category;
+/** Obor poptávky k zobrazení. */
+export function categoryText(q: { category: string }): string {
+  return CATEGORY_LABEL[q.category] || q.category;
 }
 
 const kc = (n: number) => `${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 0 }).format(Number(n))} Kč`;
@@ -160,15 +155,15 @@ export function formatBudget(q: { budget_kind?: string | null; budget_min?: numb
 
 /**
  * Výběr nejnovějších poptávek z různých oborů (úvodní stránka): nejdřív nejvýš `perField` z každého oboru
- * (průmyslové poptávky podle průmyslu), zbytek doplní další nejnovější. Výsledek je seřazený od nejnovější.
+ * zbytek doplní další nejnovější. Výsledek je seřazený od nejnovější.
  */
-export function pickVaried<T extends { category: string; industry?: string | null; created_at: string }>(items: T[], n: number, perField = 2): T[] {
+export function pickVaried<T extends { category: string; created_at: string }>(items: T[], n: number, perField = 2): T[] {
   const sorted = [...items].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const used = new Map<string, number>();
   const chosen = new Set<T>();
   for (const q of sorted) {
     if (chosen.size >= n) break;
-    const key = q.industry || q.category;
+    const key = q.category;
     if ((used.get(key) ?? 0) >= perField) continue;
     used.set(key, (used.get(key) ?? 0) + 1);
     chosen.add(q);

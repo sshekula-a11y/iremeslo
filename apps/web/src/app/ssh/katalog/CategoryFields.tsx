@@ -40,7 +40,7 @@ export function CategoryFields({ c, parents, parentId, requireParent = false }: 
         <label className="label" htmlFor="legacy_category">Obor ve starém seznamu poptávek</label>
         <select className="field" id="legacy_category" name="legacy_category" defaultValue={c?.legacy_category ?? ""}>
           <option value="">— zdědit od nadřazené —</option>
-          {INQUIRY_CATEGORIES.filter(([v]) => v !== "prumysl").map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {INQUIRY_CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
       <div className="flex flex-wrap gap-5 sm:col-span-2">

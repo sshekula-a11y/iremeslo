@@ -114,7 +114,6 @@ select t_fails(format($q$insert into job_work_items (company_id, job_id, descrip
   'B nemůže přivěsit položku ke své firmě, ale k zakázce A');
 select t_fails(format($q$insert into memberships (company_id, user_id, role) values (%L, %L, 'owner')$q$, :'company_a', '00000000-0000-0000-0000-00000000000b'),
   'B se nemůže sám přidat do firmy A');
-select t_fails(format($q$select record_material_usage(%L, 1)$q$, :'mat_a'), 'B nemůže zapsat spotřebu materiálu A');
 select t_eq(t_affected(format('update companies set name = %L where id = %L', 'hack', :'company_a')), 0, 'B nemůže přejmenovat firmu A');
 
 select t_fails(format($q$select save_job(%L, '{"title":"podvrh","vat_mode":"standard","vat_rate":21}'::jsonb)$q$, :'company_a'), 'B nemůže přes save_job zapsat do firmy A');
@@ -137,20 +136,12 @@ set role authenticated;
 -- ---------- pracovník A: jen přiřazené zakázky, bez cen ----------
 select t_login('00000000-0000-0000-0000-0000000000a2');
 select t_eq((select count(*) from worker_jobs()), 1, 'pracovník vidí jen zakázku, na kterou je přiřazený');
-select t_eq((select count(*) from worker_job_materials(:'job_a')), 1, 'pracovník vidí materiál své zakázky (bez cen)');
 select t_eq((select count(*) from jobs), 0, 'pracovník nemá přístup k tabulce zakázek s cenami');
 select t_eq((select count(*) from job_materials), 0, 'pracovník nevidí nákupní a prodejní ceny');
 select t_eq((select count(*) from employees), 0, 'pracovník nevidí sazby zaměstnanců');
 select t_eq((select count(*) from clients), 0, 'pracovník nevidí adresář klientů');
 select t_eq((select count(*) from documents), 0, 'pracovník nevidí nabídky ani faktury');
 select t_fails(format($q$insert into documents (company_id, job_id, type, vat_mode, snapshot) values (%L, %L, 'quote', 'standard', '{"x":1}')$q$, :'company_a', :'job_a'), 'pracovník nemůže vystavit nabídku');
-select record_material_usage(:'mat_a', 55);
-select t_eq((select qty_actual::bigint from worker_job_materials(:'job_a') where id = :'mat_a'), 55, 'pracovník zapsal skutečnou spotřebu');
-insert into time_entries (company_id, job_id, employee_id, work_date, hours, created_by)
-  values (:'company_a', :'job_a', :'emp_a', current_date, 8, '00000000-0000-0000-0000-0000000000a2');
-select t_eq((select count(*) from time_entries), 1, 'pracovník zapsal a vidí své hodiny');
-select t_fails(format($q$insert into time_entries (company_id, job_id, employee_id, work_date, hours, created_by) values (%L, %L, %L, current_date, 8, %L)$q$,
-  :'company_a', :'job_a2', :'emp_a', '00000000-0000-0000-0000-0000000000a2'), 'pracovník nemůže psát hodiny na nepřiřazenou zakázku');
 select t_fails(format($q$insert into jobs (company_id, title) values (%L, 'x')$q$, :'company_a'), 'pracovník nemůže zakládat zakázky');
 -- fotky ze zakázky (tabulka attachments + úložiště files/<firma>/jobs/<zakázka>/…)
 insert into storage.objects (bucket_id, name) values ('files', :'company_a' || '/jobs/' || :'job_a' || '/f1a2b3c4.jpg');
@@ -422,7 +413,6 @@ select t_fails($q$select signup_with_password('NOVY.remeslnik@example.cz', 'jine
 select t_fails($q$select signup_with_password('neplatny-email', 'tajneheslo123')$q$, 'neplatný e-mail neprojde');
 select t_fails($q$select signup_with_password('kratke@example.cz', 'kratke')$q$, 'krátké heslo neprojde');
 select t_fails('select * from auth.users', 'anonym nevidí uživatele');
-select t_fails($q$select email_registered('novy.remeslnik@example.cz')$q$, 'zjistit, jestli je e-mail registrovaný, bez přihlášení nejde');
 reset role;
 
 -- ---------- potvrzení e-mailu (010) ----------
@@ -685,10 +675,7 @@ select app.process_ares_checks() \g /dev/null
 select t_eq((select attempts from app.ares_checks where company_id = :'company_b'), 2, 'bez odpovědi se dotaz po 10 minutách zopakuje');
 set role authenticated;
 select t_login('00000000-0000-0000-0000-00000000000b');
-select t_fails('select admin_ares_checks()', 'stav ověření vidí jen provozovatel');
 select t_fails('select * from app.ares_checks', 'fronta ověření není přímo čitelná');
-select t_login('00000000-0000-0000-0000-0000000000ad');
-select t_eq((select (jsonb_array_length(admin_ares_checks()) > 0)::int), 1, 'provozovatel vidí stav ověření');
 reset role;
 
 -- ---------- ukázkové poptávky, kraj a filtry (015) ----------
@@ -769,59 +756,8 @@ select t_eq(:'ok'::boolean::int, 1, 'obor čištění střech, fasád a dlažeb'
 select (submit_inquiry('{"budget_min":"10000","budget_max":"20000","category":"renovace","title":"Renovace fasády a plotu","description":"Renovace exteriéru rodinného domu včetně plotu.","city":"Brno","term":"flexible","contact_name":"Ema","contact_phone":"777 123 456","contact_email":"ema@example.cz"}'::jsonb) ->> 'id') is not null as ok2 \gset
 select t_eq(:'ok2'::boolean::int, 1, 'obor renovace exteriérů');
 
--- ---------- profese (018) ----------
-set role anon;
-select t_eq((select count(*)::int from professions), 24, 'veřejně je 24 profesí');
-select t_fails($q$insert into professions (slug, name, category, meta_title, meta_description, intro) values ('x', 'Hack', 'jine', 'Hack hack hack', repeat('x', 60), repeat('x', 60))$q$, 'veřejnost profesi nepřidá');
-set role authenticated;
-select t_login('00000000-0000-0000-0000-00000000000b');
-select t_fails($q$select admin_save_profession('{"slug":"x"}'::jsonb)$q$, 'běžný uživatel profesi neuloží');
-select t_login('00000000-0000-0000-0000-0000000000ad');
-select admin_save_profession(jsonb_build_object('slug', 'kominik', 'name', 'Kominík', 'category', 'jine', 'meta_title', 'Kominík – poptávka zdarma',
-  'meta_description', 'Kominík na čištění a kontrolu spalinové cesty. Zadejte poptávku zdarma a bez registrace.',
-  'intro', 'Kominík vyčistí a zkontroluje komín a spalinovou cestu, aby topení bylo bezpečné.',
-  'services', jsonb_build_array('Čištění komínů', ' ', 'Kontrola spalinové cesty'), 'faq', jsonb_build_array(jsonb_build_object('q', 'Jak často?', 'a', 'Podle paliva.'), jsonb_build_object('q', '', 'a', 'x')),
-  'published', false)) \g /dev/null
-select t_eq((select jsonb_array_length(admin_professions())), 25, 'provozovatel vidí i skryté');
+-- ---------- filtr více oborů (019) ----------
 reset role;
-select t_eq((select cardinality(services) from professions where slug = 'kominik'), 2, 'prázdné položky seznamu se zahodí');
-select t_eq((select jsonb_array_length(faq) from professions where slug = 'kominik'), 1, 'neúplná otázka se zahodí');
-set role anon;
-select t_eq((select count(*)::int from professions where slug = 'kominik'), 0, 'skrytá profese není veřejná');
-set role authenticated;
-select t_login('00000000-0000-0000-0000-0000000000ad');
-select admin_save_profession(jsonb_build_object('slug', 'kominictvi', 'name', 'Kominík', 'category', 'jine', 'meta_title', 'Kominík – poptávka zdarma',
-  'meta_description', 'Kominík na čištění a kontrolu spalinové cesty. Zadejte poptávku zdarma a bez registrace.',
-  'intro', 'Kominík vyčistí a zkontroluje komín a spalinovou cestu, aby topení bylo bezpečné.', 'published', true), 'kominik') \g /dev/null
-reset role;
-select t_eq((select count(*)::int from professions where slug in ('kominik', 'kominictvi')), 1, 'změna adresy profesi přejmenuje, nezdvojí');
-set role authenticated;
-select t_login('00000000-0000-0000-0000-0000000000ad');
-select t_fails($q$select admin_save_profession('{"slug":"Spatna adresa!","name":"X"}'::jsonb)$q$, 'neplatná adresa neprojde');
-select admin_delete_profession('kominictvi');
-reset role;
-select t_eq((select count(*)::int from professions where slug = 'kominictvi'), 0, 'profesi jde smazat');
-reset role;
-
--- ---------- profese firmy (019) ----------
-set role authenticated;
-select t_login('00000000-0000-0000-0000-00000000000a');
-select set_company_professions(:'company_a', array['malir', 'naterac', 'fasadnik', 'malir']);
-select t_eq((select count(*)::int from company_professions where company_id = :'company_a'), 3, 'majitel nastaví profese (bez duplicit)');
-select t_fails(format('select set_company_professions(%L, array[''malir'',''naterac'',''fasadnik'',''obkladac'',''podlahar'',''zednik''])', :'company_a'), 'víc než 5 profesí nejde');
-select t_fails(format('select set_company_professions(%L, array[''neexistuje''])', :'company_a'), 'neznámou profesi nejde');
-select set_company_professions(:'company_a', array['obkladac']);
-select t_eq((select count(*)::int from company_professions where company_id = :'company_a'), 1, 'nastavení nahradí dosavadní profese');
-select t_fails(format('select set_company_professions(%L, array[''malir''])', :'company_b'), 'cizí firmě profese nastavit nejde');
-select t_fails(format($q$insert into company_professions (company_id, profession_slug) values (%L, 'malir')$q$, :'company_a'), 'přímý zápis mimo funkci nejde');
-select t_login('00000000-0000-0000-0000-00000000000b');
-select t_eq((select count(*)::int from company_professions where company_id = :'company_a'), 0, 'profese cizí firmy nejsou vidět');
-reset role;
-insert into company_professions (company_id, profession_slug) select :'company_b', slug from professions order by sort limit 5;
-select t_fails(format($q$insert into company_professions (company_id, profession_slug) values (%L, 'zednik')$q$, :'company_b'), 'pojistka: 6. profese neprojde ani přímo');
-update professions set slug = 'obkladac-dlazdic' where slug = 'obkladac';
-select t_eq((select count(*)::int from company_professions where company_id = :'company_a' and profession_slug = 'obkladac-dlazdic'), 1, 'přejmenování adresy profese se propíše firmám');
-update professions set slug = 'obkladac' where slug = 'obkladac-dlazdic';
 insert into app.inquiries (status, confirmed_at, category, title, description, city, term, contact_name, contact_email, token_hash)
 values ('open', now(), 'obklady', 'Obklad koupelny 12 m2', 'Obklad stěn v koupelně do výšky stropu.', 'Brno', 'flexible', 'Iva', 'iva@example.cz', 'cat-obklady');
 select t_eq((select (list_inquiries(p_categories => array['obklady', 'podlahy']) ->> 'total')::int), 1, 'filtr více oborů');
@@ -870,9 +806,6 @@ update app.inquiries set expires_at = now() - interval '1 day' where id = :'finq
 select t_eq(app.cleanup_inquiry_photos(), 6, 'úklid smaže i fotky prošlé poptávky');
 
 -- ---------- obor automobilový průmysl (021) ----------
-set role anon;
-select t_eq((select count(*)::int from professions where slug = 'automobilovy-prumysl' and category = 'auto'), 1, 'stránka Automobilový průmysl');
-reset role;
 select t_eq((select (submit_inquiry('{"budget_min":"10000","budget_max":"20000","category":"auto","title":"Oprava brzd Škoda Octavia","description":"Výměna brzdových destiček a kotoučů vpředu.","city":"Brno","term":"flexible","contact_name":"Aleš","contact_phone":"777 123 456","contact_email":"ales@example.cz"}'::jsonb) ->> 'id') is not null)::int, 1, 'poptávka v oboru auto');
 
 -- ---------- importované faktury (022) ----------
@@ -1056,8 +989,10 @@ reset role;
 
 -- ---------- upozornění na nové poptávky (028) ----------
 update companies set read_only = false, ico_verified_at = coalesce(ico_verified_at, now()) where id = :'company_a';
-delete from company_professions where company_id = :'company_a';
-insert into company_professions (company_id, profession_slug) values (:'company_a', 'malir'), (:'company_a', 'fasadnik');
+-- specializace z katalogu (malování a fasády)
+delete from provider_categories where company_id = :'company_a';
+insert into provider_categories (company_id, category_id)
+select distinct on (legacy_category) :'company_a', id from categories where legacy_category in ('malovani', 'fasady') and is_active order by legacy_category, level, sort_order;
 delete from app.inquiry_alerts_sent;
 -- dřívější poptávky z ostatních testů berme jako už rozeslané
 insert into app.inquiry_alerts_sent (company_id, inquiry_id) select :'company_a', id from app.inquiries;
@@ -1066,7 +1001,7 @@ select (select u.email from memberships m join auth.users u on u.id = m.user_id 
 insert into app.inquiries (status, confirmed_at, category, region, title, description, city, term, contact_name, contact_email, token_hash)
 values ('open', now(), 'fasady', 'jihomoravsky', 'Fasáda řadového domu Brno', 'Nová fasáda řadového domu včetně zateplení.', 'Brno', 'month', 'Eva', 'eva@example.cz', 'alert-test-1')
 returning id as al1 \gset
-select t_eq((app.process_inquiry_alerts('instant') >= 1)::int, 1, 'upozornění se odešle firmám s profesí v oboru');
+select t_eq((app.process_inquiry_alerts('instant') >= 1)::int, 1, 'upozornění se odešle firmám se specializací v oboru');
 select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a' and body ->> 'html' like '%Fasáda řadového domu Brno%'), 1, 'majitel firmy dostane e-mail s poptávkou');
 select t_eq((select count(*)::int from app.inquiry_alerts_sent where company_id = :'company_a' and inquiry_id = :'al1'), 1, 'odeslání se zapíše');
 delete from net._test_requests;
@@ -1115,27 +1050,25 @@ delete from net._test_requests;
 select app.process_inquiry_alerts('instant') \g /dev/null
 select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a'), 0, 'po odhlášení nic nechodí');
 
--- ---------- rozpočet, průmysly, 5 krajů, e-mail na každou poptávku (062) ----------
+-- ---------- rozpočet, 5 krajů, e-mail na každou poptávku (062) ----------
 update inquiry_alert_settings set enabled = true, regions = '{}' where company_id = :'company_a';
 insert into app.inquiry_alerts_sent (company_id, inquiry_id) select :'company_a', id from app.inquiries on conflict do nothing;
-delete from company_industries where company_id = :'company_a';
-insert into company_industries (company_id, industry_slug) values (:'company_a', 'it-a-software');
-insert into app.inquiries (status, confirmed_at, category, industry, region, title, description, city, term, budget_kind, budget_min, budget_max, contact_name, contact_email, token_hash)
-values ('open', now(), 'prumysl', 'it-a-software', 'jihomoravsky', 'Webová aplikace pro sklad', 'Evidence skladu a objednávek jako webová aplikace.', 'Brno', 'flexible', 'range', 150000, 250000, 'Eva', 'eva@example.cz', 'alert-062-it')
+insert into app.inquiries (status, confirmed_at, category, region, title, description, city, term, budget_kind, budget_min, budget_max, contact_name, contact_email, token_hash)
+values ('open', now(), 'malovani', 'jihomoravsky', 'Výmalba skladové haly', 'Výmalba skladové haly a kanceláří, 900 m² stěn.', 'Brno', 'flexible', 'range', 150000, 250000, 'Eva', 'eva@example.cz', 'alert-062-mal')
 returning id as it1 \gset
 insert into app.inquiries (status, confirmed_at, category, region, title, description, city, term, budget_kind, budget_min, budget_max, contact_name, contact_email, token_hash)
 values ('open', now(), 'fasady', 'praha', 'Fasáda vily Praha', 'Nová fasáda vily, zateplení 12 cm a omítka.', 'Praha', 'asap', 'fixed', 480000, 480000, 'Eva', 'eva@example.cz', 'alert-062-fas');
-insert into app.inquiries (status, confirmed_at, category, industry, region, title, description, city, term, budget_kind, budget_min, budget_max, contact_name, contact_email, token_hash)
-values ('open', now(), 'prumysl', 'reklamni-prumysl', 'praha', 'Billboardová kampaň', 'Kampaň na deseti billboardech v Praze na jaro.', 'Praha', 'flexible', 'range', 50000, 90000, 'Eva', 'eva@example.cz', 'alert-062-rek');
+insert into app.inquiries (status, confirmed_at, category, region, title, description, city, term, budget_kind, budget_min, budget_max, contact_name, contact_email, token_hash)
+values ('open', now(), 'uklid', 'praha', 'Úklid skladu po stavbě', 'Úklid skladu po stavebních pracích, 300 m².', 'Praha', 'flexible', 'range', 50000, 90000, 'Eva', 'eva@example.cz', 'alert-062-ukl');
 delete from net._test_requests;
 select app.process_inquiry_alerts('instant') \g /dev/null
-select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a'), 2, '062: každá poptávka přijde v samostatném e-mailu (průmysl i profese)');
-select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a' and body ->> 'subject' = 'Nová poptávka: Webová aplikace pro sklad (Brno)'
-  and body ->> 'html' like '%150 000 – 250 000 Kč%' and body ->> 'html' like '%Zobrazit poptávku a reagovat%' and body ->> 'html' like '%/poptavky/webova-aplikace-pro-sklad-brno-%'), 1,
-  '062: e-mail podle průmyslu má rozpočet od–do a odkaz na poptávku');
-select t_eq((select count(*)::int from net._test_requests where body ->> 'subject' like 'Nová poptávka: Webová%' and body ->> 'html' like '%150 000 – 250 000 Kč%'), 1, '062: rozpočet od–do v e-mailu');
+select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a'), 2, '062: každá poptávka přijde v samostatném e-mailu');
+select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a' and body ->> 'subject' = 'Nová poptávka: Výmalba skladové haly (Brno)'
+  and body ->> 'html' like '%150 000 – 250 000 Kč%' and body ->> 'html' like '%Zobrazit poptávku a reagovat%' and body ->> 'html' like '%/poptavky/vymalba-skladove-haly-brno-%'), 1,
+  '062: e-mail má rozpočet od–do a odkaz na poptávku');
+select t_eq((select count(*)::int from net._test_requests where body ->> 'subject' like 'Nová poptávka: Výmalba skladové%' and body ->> 'html' like '%150 000 – 250 000 Kč%'), 1, '062: rozpočet od–do v e-mailu');
 select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a' and body ->> 'html' like '%pevný rozpočet 480 000 Kč%'), 1, '062: pevný rozpočet v e-mailu');
-select t_eq((select count(*)::int from net._test_requests where body ->> 'html' like '%Billboardová kampaň%'), 0, '062: cizí průmysl se neposílá');
+select t_eq((select count(*)::int from net._test_requests where body ->> 'html' like '%Úklid skladu po stavbě%'), 0, '062: cizí obor se neposílá');
 set role authenticated;
 select t_login('00000000-0000-0000-0000-00000000000a');
 select save_alert_settings(:'company_a', true, 'instant', array['praha', 'stredocesky', 'jihomoravsky', 'olomoucky', 'zlinsky']) \g /dev/null
@@ -1144,13 +1077,10 @@ reset role;
 set role anon;
 select t_fails($q$select submit_inquiry('{"category":"fasady","title":"Zateplení fasády domu","description":"Zateplení fasády rodinného domu, 150 m².","city":"Brno","term":"flexible","contact_name":"Jan","contact_phone":"777 123 456","contact_email":"jan@example.cz"}'::jsonb)$q$, '062: poptávka bez rozpočtu neprojde');
 select t_fails($q$select submit_inquiry('{"budget_min":"90000","budget_max":"50000","category":"fasady","title":"Zateplení fasády domu","description":"Zateplení fasády rodinného domu, 150 m².","city":"Brno","term":"flexible","contact_name":"Jan","contact_phone":"777 123 456","contact_email":"jan@example.cz"}'::jsonb)$q$, '062: rozpočet do pod od neprojde');
-select t_fails($q$select submit_inquiry('{"budget_min":"50000","budget_max":"90000","category":"prumysl","title":"Nový firemní web","description":"Firemní web s katalogem produktů a poptávkovým formulářem.","city":"Brno","term":"flexible","contact_name":"Jan","contact_phone":"777 123 456","contact_email":"jan@example.cz"}'::jsonb)$q$, '062: průmyslová poptávka bez průmyslu neprojde');
-select (submit_inquiry('{"budget_kind":"fixed","budget_max":"75 000","category":"prumysl","industry":"it-a-software","title":"Nový firemní web","description":"Firemní web s katalogem produktů a poptávkovým formulářem.","city":"Brno","term":"flexible","contact_name":"Jan","contact_phone":"777 123 456","contact_email":"jan@example.cz"}'::jsonb) ->> 'id') as web1 \gset
+select t_fails($q$select submit_inquiry('{"budget_min":"50000","budget_max":"90000","category":"prumysl","title":"Nový firemní web","description":"Firemní web s katalogem produktů a poptávkovým formulářem.","city":"Brno","term":"flexible","contact_name":"Jan","contact_phone":"777 123 456","contact_email":"jan@example.cz"}'::jsonb)$q$, '078: zrušený obor „průmysl“ neprojde');
+select (submit_inquiry('{"budget_kind":"fixed","budget_max":"75 000","category":"malovani","title":"Výmalba kanceláří","description":"Výmalba čtyř kanceláří včetně stropů, bílá barva.","city":"Brno","term":"flexible","contact_name":"Jan","contact_phone":"777 123 456","contact_email":"jan@example.cz"}'::jsonb) ->> 'id') as web1 \gset
 reset role;
-select t_eq((select (budget_kind = 'fixed' and budget_min = 75000 and budget_max = 75000 and industry = 'it-a-software')::int from app.inquiries where id = :'web1'), 1, '062: pevný rozpočet a průmysl se uloží');
-update app.inquiries set status = 'open', confirmed_at = now() where id = :'web1';
-select t_text((get_inquiry(:'web1') ->> 'industry_name'), 'IT a software', '062: detail poptávky ukazuje průmysl');
-select t_eq(((list_inquiries(p_industry => 'it-a-software') ->> 'total')::int >= 1)::int, 1, '062: filtr seznamu podle průmyslu');
+select t_eq((select (budget_kind = 'fixed' and budget_min = 75000 and budget_max = 75000)::int from app.inquiries where id = :'web1'), 1, '062: pevný rozpočet se uloží');
 
 -- ---------- nabídky v systému (029) ----------
 set app.ares = 'on';
@@ -1263,7 +1193,6 @@ reset role;
 -- ---------- bezpečnost (033) ----------
 set role authenticated;
 select t_login('00000000-0000-0000-0000-00000000000a');
-select t_fails($q$select email_registered('novy.remeslnik@example.cz')$q$, 'ani přihlášený uživatel nezjistí cizí e-mail');
 reset role;
 set role anon;
 select set_config('request.headers', '{"cf-connecting-ip":"192.0.2.44"}', false) \g /dev/null
@@ -1289,7 +1218,7 @@ set role authenticated;
 select t_login('00000000-0000-0000-0000-0000000000ad');
 select t_eq(jsonb_array_length(admin_errors()), 2, 'administrátor vidí chyby');
 reset role;
-select t_eq((select count(*)::int from pg_policies where policyname = 'time_worker_insert' and with_check like '%( SELECT auth.uid()%'), 1, 'pravidla pracovníků vyhodnotí přihlášení jednou za dotaz');
+select t_eq((select count(*)::int from pg_policies where policyname = 'attachments_worker_insert' and with_check like '%( SELECT auth.uid()%'), 1, 'pravidla pracovníků vyhodnotí přihlášení jednou za dotaz');
 
 -- ---------- analytika (034) ----------
 select t_eq((select count(*)::int from app.funnel_log where event = 'offer_sent'), (select count(*)::int from app.inquiry_offers o join app.inquiries i on i.id = o.inquiry_id where not i.is_demo), 'každá nabídka je v trychtýři');
@@ -1801,28 +1730,6 @@ reset role;
 set role anon;
 select t_fails($q$select submit_inquiry(jsonb_build_object('budget_min','10000','budget_max','20000','category','malovani','title','Výmalba bez telefonu','description','Výmalba dvou pokojů a kuchyně, bílá barva.','city','Brno','region','jihomoravsky','term','flexible','contact_name','Jan Bez','contact_email','bez@example.cz'))$q$,
   'poptávka bez telefonu neprojde');
-reset role;
-
--- ---------- průmysly firmy (060) ----------
-set role anon;
-select t_eq((select count(*)::int from industries), 50, 'veřejně je 50 průmyslů');
-select t_fails($q$insert into industries (slug, name) values ('hack', 'Hack')$q$, 'veřejnost průmysl nepřidá');
-reset role;
-set role authenticated;
-select t_login('00000000-0000-0000-0000-00000000000a');
-select set_company_industries(:'company_a', array['it-a-software', 'reklamni-prumysl', 'it-a-software']);
-select t_eq((select count(*)::int from company_industries where company_id = :'company_a'), 2, 'majitel nastaví průmysly (bez duplicit)');
-select t_fails(format('select set_company_industries(%L, array[''it-a-software'',''reklamni-prumysl'',''energetika'',''stavebnictvi'',''zdravotnictvi'',''vzdelavani''])', :'company_a'), 'víc než 5 průmyslů nejde');
-select t_fails(format('select set_company_industries(%L, array[''neexistuje''])', :'company_a'), 'neznámý průmysl nejde');
-select t_fails(format($q$insert into company_industries (company_id, industry_slug) values (%L, 'energetika')$q$, :'company_a'), 'průmysl jen přes funkci');
-select set_company_industries(:'company_a', array[]::text[]);
-select t_eq((select count(*)::int from company_industries where company_id = :'company_a'), 0, 'průmysl jde i odebrat (nepovinný)');
-select set_company_industries(:'company_a', array['energetika']);
-select t_fails(format('select set_company_industries(%L, array[''energetika''])', :'company_b'), 'cizí firmě průmysl nastavit nejde');
-select t_login('00000000-0000-0000-0000-0000000000a1');
-select t_fails(format('select set_company_industries(%L, array[''it-a-software''])', :'company_a'), 'kancelář průmysl nemění');
-select t_login('00000000-0000-0000-0000-00000000000b');
-select t_eq((select count(*)::int from company_industries where company_id = :'company_a'), 0, 'průmysly cizí firmy nejsou vidět');
 reset role;
 
 -- ---------- SVJ (069) ----------

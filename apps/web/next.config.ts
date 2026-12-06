@@ -65,6 +65,8 @@ const nextConfig: NextConfig = {
       // Dřívější stránky „profesí“ nahradil katalog oborů (/obory) – trvalé přesměrování kvůli vyhledávačům.
       ...PROFESSION_REDIRECTS.map(([slug, path]) => ({ source: `/remeslnici/${slug}`, destination: `/obory/${path}`, permanent: true })),
       { source: "/remeslnici/:rest*", destination: "/obory", permanent: true },
+      // Obor poptávek „Průmysl a služby pro firmy“ zrušen (migrace 078) – nahradil ho katalog oborů.
+      { source: "/poptavky/prumysl-a-sluzby-pro-firmy/:kraj*", destination: "/poptavky", permanent: true },
       { source: "/ssh/profese/:rest*", destination: "/ssh/katalog", permanent: true },
     ];
   },

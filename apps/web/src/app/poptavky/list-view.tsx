@@ -84,7 +84,7 @@ export async function InquiryListView({ sp, fixed }: { sp: SP; fixed?: { categor
   const { data } = await supabase.rpc("list_inquiries", {
     p_category: category || null, p_city: city || null, p_limit: PAGE, p_offset: (page - 1) * PAGE,
     p_region: region || null, p_days: days ? Number(days) : null,
-    p_categories: onlyMine ? myCategories : null, p_industries: null,
+    p_categories: onlyMine ? myCategories : null,
   });
   const list = (data ?? { total: 0, real_total: 0, items: [], demo: [] }) as InquiryList;
   const filtered = !!(category || city || region || days || onlyMine);

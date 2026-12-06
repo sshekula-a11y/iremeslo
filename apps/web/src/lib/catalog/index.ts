@@ -32,7 +32,6 @@ export type CatalogNode = {
   children: { id: string; name: string; path: string; description: string | null; children: number }[];
   siblings: { name: string; path: string }[];
   synonyms: string[];
-  professions: { slug: string; name: string }[];
   providers: number;
   open_inquiries: number;
 };

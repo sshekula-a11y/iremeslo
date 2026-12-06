@@ -7,7 +7,7 @@ import { decideOffer } from "./actions";
 import { RatingLine, REVIEW_VERIFIED_NOTE } from "@/components/Stars";
 
 export interface CustomerOffer {
-  id: string; firm: string; ares_name?: string | null; ico: string | null; city: string | null; web: string | null; professions: string[] | null;
+  id: string; firm: string; ares_name?: string | null; ico: string | null; city: string | null; web: string | null;
   price: string; vat_note: "with_vat" | "non_payer"; start_date: string | null; duration: string | null; message: string;
   valid_until: string; status: "sent" | "accepted" | "declined"; created_at: string; phone: string | null; email: string | null;
   rating?: { avg: number | null; count: number };

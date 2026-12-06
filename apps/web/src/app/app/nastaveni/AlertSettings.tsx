@@ -15,8 +15,8 @@ export interface AlertState { enabled: boolean; frequency: "instant" | "daily"; 
  * v samostatném e-mailu ihned po zveřejnění (bez volby frekvence a bez rozdílu tarifu) – ukládá se vždy „instant“.
  * Obory se berou ze specializací firmy (sekce nad tím), aby se nic nezadávalo dvakrát. Kraje zde platí pro specializace bez vlastních krajů.
  */
-export function AlertSettings({ initial, professions, industries = [], verified, canEdit, received30d }: {
-  initial: AlertState; professions: string[]; industries?: string[]; verified: boolean; canEdit: boolean; received30d: number;
+export function AlertSettings({ initial, professions, verified, canEdit, received30d }: {
+  initial: AlertState; professions: string[]; verified: boolean; canEdit: boolean; received30d: number;
 }) {
   const [s, setS] = useState<AlertState>({ ...initial, frequency: "instant" });
   const [saved, setSaved] = useState<string | null>(null);
@@ -24,7 +24,7 @@ export function AlertSettings({ initial, professions, industries = [], verified,
   const [pending, start] = useTransition();
   const allCz = s.regions.length === 0;
   const full = s.regions.length >= MAX_REGIONS;
-  const fields = [...professions, ...industries];
+  const fields = professions;
 
   const change = (next: AlertState) => {
     setS(next); setSaved(null); setError(null);
