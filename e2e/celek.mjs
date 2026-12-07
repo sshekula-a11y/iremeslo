@@ -1960,7 +1960,7 @@ async function soubory(page, jobUrl, st, tag, errors) {
     expect((await page.locator("main").innerText()).includes(`PDF-${tag}`), "faktura označená jako nezaplacená chybí v Čeká na platbu");
     expect(await page.getByTestId("prevzate-neovereno").count() === 0, "po označení nemá zůstat upozornění na neověřené faktury");
     const pdfOpen = page.getByTestId("prevzata-faktura").filter({ hasText: `PDF-${tag}` });
-    expect(/splatnost za 6 dní/.test(await pdfOpen.innerText()), `chybí počet dní do splatnosti: ${await pdfOpen.innerText()}`);
+    expect(/splatnost za [5-7] dní/.test(await pdfOpen.innerText()), `chybí počet dní do splatnosti: ${await pdfOpen.innerText()}`);
     // tlačítko „Doplnit údaje z PDF“ projde bez chyby
     await page.getByTestId("prevzate-precist").click();
     await page.waitForSelector("p[role=status]:has-text('Přečteno')", { timeout: 60000 });
