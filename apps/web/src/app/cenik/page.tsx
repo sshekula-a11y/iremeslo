@@ -8,7 +8,7 @@ import { COMPARISON, PLANS, PRICE_FROM, VAT_PCT, kc, withVat } from "@/lib/prici
 
 export const metadata: Metadata = {
   title: "Ceník",
-  description: `30 dní zdarma se vším bez platební karty, pak tarif Start od ${PRICE_FROM} Kč, Profi 499 Kč nebo Firma 990 Kč měsíčně bez DPH. Platba převodem na fakturu, zrušení kdykoli.`,
+  description: `3 měsíce zdarma se vším bez platební karty, pak tarif Start od ${PRICE_FROM} Kč, Profi 499 Kč nebo Firma 990 Kč měsíčně bez DPH. Platba převodem na fakturu, zrušení kdykoli.`,
   alternates: { canonical: "/cenik" },
 };
 
@@ -53,7 +53,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Co je zkušební období?",
-    a: "30 dní zdarma se všemi funkcemi a bez omezení uživatelů, bez platební karty. Platí jednou pro každé IČO. Na konci si vyberete tarif, nebo účet přejde do režimu jen pro čtení.",
+    a: "3 měsíce zdarma se všemi funkcemi a bez omezení uživatelů, bez platební karty. Platí jednou pro každé IČO. Na konci si vyberete tarif, nebo účet přejde do režimu jen pro čtení.",
   },
   {
     q: "Platí zákazníci za zadání poptávky?",
@@ -70,7 +70,7 @@ export default function PricingPage() {
       <div className="mx-auto max-w-5xl px-5 py-10 sm:py-14">
         <h1 className="font-display text-[32px] font-extrabold leading-tight sm:text-[40px]">Ceník</h1>
         <p className="mt-2 max-w-2xl text-[17px] text-muted">
-          Vyzkoušejte <strong className="text-ink">30 dní zdarma se vším</strong> bez platební karty. Pak si vyberete tarif od{" "}
+          Vyzkoušejte <strong className="text-ink">3 měsíce zdarma se vším</strong> bez platební karty. Pak si vyberete tarif od{" "}
           <strong className="text-ink">{PRICE_FROM} Kč měsíčně</strong> bez DPH.
         </p>
 
@@ -97,7 +97,7 @@ export default function PricingPage() {
                 </ul>
                 <div className="mt-auto pt-5">
                   <Link href="/prihlaseni?rezim=registrace" className={`${p.recommended ? "btn-primary" : "btn-ghost"} w-full`}>
-                    Vyzkoušet 30 dní zdarma
+                    Vyzkoušet 3 měsíce zdarma
                   </Link>
                 </div>
               </section>

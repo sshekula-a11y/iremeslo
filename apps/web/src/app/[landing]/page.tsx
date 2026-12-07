@@ -67,7 +67,7 @@ export default async function LandingPage({ params }: PageProps<"/[landing]">) {
           </h1>
           <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-white/80">{l.intro}</p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet 30 dní zdarma</Link>
+            <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet 3 měsíce zdarma</Link>
             <Link href="/jak-to-funguje" className="btn border border-white/20 text-white hover:bg-white/10">Jak to funguje</Link>
           </div>
           <p className="mt-3 text-[14px] text-white/60">Bez platební karty · pak od {PRICE_FROM} Kč měsíčně bez DPH · zrušení kdykoli</p>
@@ -170,7 +170,7 @@ export default async function LandingPage({ params }: PageProps<"/[landing]">) {
       <section className="mt-14 bg-ink text-white" aria-labelledby="zacit">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-5 px-5 py-10">
           <div>
-            <h2 id="zacit" className="font-display text-[24px] font-extrabold sm:text-[28px]">Vyzkoušejte 30 dní zdarma</h2>
+            <h2 id="zacit" className="font-display text-[24px] font-extrabold sm:text-[28px]">Vyzkoušejte 3 měsíce zdarma</h2>
             <p className="mt-1 text-white/70">Všechny funkce, bez platební karty. Zkušební období se samo nezmění v placené.</p>
           </div>
           <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet zdarma</Link>

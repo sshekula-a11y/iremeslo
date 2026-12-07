@@ -53,7 +53,7 @@ export function SiteMenu({ current }: { current?: SiteSection }) {
                   </Link>
                 </li>
                 <li className="py-3 md:hidden">
-                  <Link href="/prihlaseni?rezim=registrace" onClick={() => setOpen(false)} className="btn-dark w-full">Vyzkoušet 30 dní zdarma</Link>
+                  <Link href="/prihlaseni?rezim=registrace" onClick={() => setOpen(false)} className="btn-dark w-full">Vyzkoušet 3 měsíce zdarma</Link>
                 </li>
               </>
             )}

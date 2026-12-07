@@ -19,7 +19,7 @@ import { PLANS, kc, withVat } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: { absolute: "iRemeslo – poptávky řemeslných prací zdarma a program pro řemeslníky" },
-  description: "Sháníte řemeslníka? Zadejte poptávku zdarma a bez registrace, ozvou se ověření řemeslníci z vašeho kraje. Pro řemeslníky a firmy: zakázky, nabídky, faktury – 30 dní zdarma.",
+  description: "Sháníte řemeslníka? Zadejte poptávku zdarma a bez registrace, ozvou se ověření řemeslníci z vašeho kraje. Pro řemeslníky a firmy: zakázky, nabídky, faktury – 3 měsíce zdarma.",
   alternates: { canonical: "/" },
 };
 
@@ -143,7 +143,7 @@ export default async function Home() {
           </p>
           <ProductCards headingLevel={3} />
           <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[14px] text-muted" aria-label="Proč iRemeslo.cz">
-            <li><span className="text-ok" aria-hidden="true">✓ </span>30 dní zdarma, bez platební karty</li>
+            <li><span className="text-ok" aria-hidden="true">✓ </span>3 měsíce zdarma, bez platební karty</li>
             <li><span className="text-ok" aria-hidden="true">✓ </span>Data v EU, každá firma zvlášť</li>
             <li><span className="text-ok" aria-hidden="true">✓ </span>Česká firma a podpora</li>
           </ul>
@@ -206,7 +206,7 @@ export default async function Home() {
           <div className="card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-4 bg-accent-soft p-5 sm:p-6">
               <div className="max-w-2xl">
-                <h2 id="cena" className="font-display text-[24px] font-extrabold leading-tight sm:text-[28px]">30 dní zdarma se vším</h2>
+                <h2 id="cena" className="font-display text-[24px] font-extrabold leading-tight sm:text-[28px]">3 měsíce zdarma se vším</h2>
                 <p className="mt-1 text-[15px] text-muted">
                   Bez platební karty a bez závazků. Zkušební období se samo nezmění v placené – na konci si vyberete tarif, nebo účet zůstane jen pro čtení a data si stáhnete.
                 </p>

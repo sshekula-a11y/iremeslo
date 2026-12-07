@@ -129,7 +129,7 @@ select t_eq((select count(*) from clients), 0, 'nepřihlášený nevidí nic');
 reset role;
 set role anon;
 select t_fails('select * from jobs', 'anonymní role nemá k tabulkám přístup');
-select t_eq((select count(*) from plans where is_public and id = 'zkusebni'), 1, 'anonymní návštěvník vidí veřejný tarif Zkušební 30 dní');
+select t_eq((select count(*) from plans where is_public and id = 'zkusebni'), 1, 'anonymní návštěvník vidí veřejný tarif Zkušební 3 měsíce');
 reset role;
 set role authenticated;
 
@@ -352,9 +352,9 @@ select t_eq((select count(*)::int from admin_companies('') where id = :'company_
 select t_fails(format($q$select admin_set_read_only(%L, true, '')$q$, :'company_a'), 'zásah bez důvodu nejde');
 
 select t_text((select admin_record_payment(:'company_b', 199, current_date, 'zakladni', 'month', 'faktura 1')::text),
-  (current_date + 30 + interval '1 month')::date::text, 'platba během zkušebního období navazuje na jeho konec');
+  (current_date + 90 + interval '1 month')::date::text, 'platba během zkušebního období navazuje na jeho konec');
 select t_text((select admin_record_payment(:'company_b', 199, current_date, 'zakladni', 'month', 'faktura 2')::text),
-  (current_date + 30 + interval '2 months')::date::text, 'další platba navazuje na konec období');
+  (current_date + 90 + interval '2 months')::date::text, 'další platba navazuje na konec období');
 select t_text((select admin_billing() ->> 'mrr'), '199.00', 'měsíční příjem jen z placeného předplatného (A je ve zkušebním období)');
 select t_fails(format($q$select admin_record_payment(%L, 100, current_date, 'beta', 'month', 'x')$q$, :'company_b'), 'beta se neplatí');
 
@@ -367,21 +367,21 @@ select t_eq((select count(*)::int from admin_actions_recent(50)), 5, 'každý z�
 
 reset role;
 select t_eq((select count(*)::int from auth.sessions where user_id = '00000000-0000-0000-0000-00000000000b'), 0, 'zablokování ukončí přihlášení');
--- ---------- zkušební období 30 dní jednou na IČO ----------
+-- ---------- zkušební období 3 měsíce (90 dní) jednou na IČO ----------
 set role authenticated;
 select t_login('00000000-0000-0000-0000-0000000000ff');
 select t_fails($q$select register_company('Bez IČO', null)$q$, 'firmu bez IČO založit nejde');
 select t_fails($q$select register_company('Krátké IČO', '123')$q$, 'IČO musí mít 8 číslic');
 select t_eq((select (trial_for_ico('12345679') ->> 'used')::boolean::int), 0, 'nové IČO má zkušební období volné');
 select register_company('Nová firma', '12345679') as trial1 \gset
-select t_text((select my_subscription(:'trial1') ->> 'period_end'), (current_date + 30)::text, 'nová firma má 30 dní zdarma');
+select t_text((select my_subscription(:'trial1') ->> 'period_end'), (current_date + 90)::text, 'nová firma má 90 dní zdarma');
 select t_eq((select (trial_for_ico('12345679') ->> 'used')::boolean::int), 1, 'po založení je období pro IČO čerpané');
 select t_eq(t_affected(format($q$insert into clients (company_id, kind, name) values (%L, 'person', 'Zkušební klient')$q$, :'trial1')), 1, 've zkušebním období jde zapisovat');
 
 -- stejné IČO znovu (jiný účet nebo e-mail): dostane jen zbytek původního období
 select t_login('00000000-0000-0000-0000-00000000000b');
 select register_company('Stejná firma jiný e-mail', '12345679') as trial2 \gset
-select t_text((select my_subscription(:'trial2') ->> 'period_end'), (current_date + 30)::text, 'druhá registrace IČO nedostane nových 30 dní');
+select t_text((select my_subscription(:'trial2') ->> 'period_end'), (current_date + 90)::text, 'druhá registrace IČO nedostane nových 90 dní');
 
 -- po vyčerpání: nová registrace stejného IČO už zdarma nic nedostane a nejde zapisovat
 reset role;

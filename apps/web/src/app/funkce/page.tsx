@@ -67,7 +67,7 @@ export default function FeaturesPage() {
       <SiteHeader current="funkce" />
       <PageHero eyebrow="Funkce" title="Všechno, co iRemeslo umí" accent="na jednom místě."
         lead="Od poptávky přes kalkulaci, nabídku a schválení zákazníkem až po smlouvu, fakturu a vyhodnocení zisku. U funkcí, které patří k vyšším tarifům, to uvádíme.">
-        <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet 30 dní zdarma</Link>
+        <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet 3 měsíce zdarma</Link>
         <Link href="/cenik" className="btn border border-white/20 text-white hover:bg-white/10">Ceník a tarify</Link>
       </PageHero>
 
@@ -102,7 +102,7 @@ export default function FeaturesPage() {
         </Section>
       </div>
 
-      <CtaBand title="Vyzkoušejte všechny funkce 30 dní zdarma" text="Ve zkušebním období máte vše bez omezení. Bez platební karty.">
+      <CtaBand title="Vyzkoušejte všechny funkce 3 měsíce zdarma" text="Ve zkušebním období máte vše bez omezení. Bez platební karty.">
         <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet zdarma</Link>
         <Link href="/jak-to-funguje" className={ctaLight}>Jak to funguje</Link>
       </CtaBand>

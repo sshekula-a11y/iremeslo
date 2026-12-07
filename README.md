@@ -52,7 +52,7 @@ Všichni noví zákazníci dostanou tarif **Beta zdarma** (`plans.beta`). Placen
 5. Registrace nečeká na e-mail: účet založí `signup_with_password` (migrace 008) a člověk je hned přihlášený.
 6. Český e-mail pro potvrzení registrace (až se potvrzování zapne), adresa webu a odesílatel info@iremeslo.cz: viz `db/supabase/email/README.md`.
 
-**Zkušební období:** 30 dní zdarma jednou na IČO (`app.trial_claims`, migrace `007_trial.sql`). IČO je při založení firmy
+**Zkušební období:** 3 měsíce zdarma jednou na IČO (`app.trial_claims`, migrace `007_trial.sql`). IČO je při založení firmy
 povinné a ověří se v ARES. Nová registrace se stejným IČO (jiný e-mail) dostane jen zbytek původního období;
 po jeho konci firma data vidí, ale nezapisuje, dokud provozovatel v `/ssh` nezapíše platbu.
 

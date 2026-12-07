@@ -12,7 +12,7 @@ import { CtaBand, FaqSection, FeatureGrid, PageHero, PainList, Section, ctaLight
 
 export const metadata: Metadata = {
   title: "Software pro řemeslnické a stavební firmy – zakázky, pracovníci, ziskovost",
-  description: "Řízení řemeslnické a realizační firmy: zakázky s kalkulací, nabídky se schválením zákazníkem, pracovníci s vlastními právy, kalendář, sklad, stroje, faktury a ziskovost. 30 dní zdarma.",
+  description: "Řízení řemeslnické a realizační firmy: zakázky s kalkulací, nabídky se schválením zákazníkem, pracovníci s vlastními právy, kalendář, sklad, stroje, faktury a ziskovost. 3 měsíce zdarma.",
   alternates: { canonical: "/firmy" },
 };
 
@@ -48,7 +48,7 @@ const FAQ: Faq[] = [
   { q: "Co přesně uvidí pracovník?", a: "Jen zakázky, ke kterým je přiřazený: termín, adresu a popis práce. Ceny, náklady, zisk ani faktury nevidí – to hlídá přímo databáze, ne jen vzhled aplikace." },
   { q: "Jak se počítají náklady na lidi?", a: "U každého zaměstnance zadáte sazbu za hodinu nebo den. V zakázce vyberete, kdo a kolik odpracuje, a náklad se započítá do ceny i marže." },
   { q: "Můžeme přejít z jiného programu?", a: "Faktury převezmete z PDF nebo ISDOC, zákazníky z Excelu nebo vCard. Zakázky zadáte nově – stačí rozpracované." },
-  { q: "Jak dlouho trvá zavedení?", a: "Registrace s načtením firmy z ARES zabere pár minut. Pak pozvete kolegy e-mailem a založíte první zakázku. Zkušební období je 30 dní se všemi funkcemi." },
+  { q: "Jak dlouho trvá zavedení?", a: "Registrace s načtením firmy z ARES zabere pár minut. Pak pozvete kolegy e-mailem a založíte první zakázku. Zkušební období trvá 3 měsíce se všemi funkcemi." },
   { q: "Je zákazníkovo přijetí nabídky podpis smlouvy?", a: "Ne. Přijetí nabídky je souhlas s cenou a rozsahem prací a uloží se s jeho jménem a časem. Smlouvu o dílo vystavíte zvlášť a podepíšete prstem." },
 ];
 
@@ -66,7 +66,7 @@ export default function CompaniesPage() {
       <SiteHeader current="firmy" />
       <PageHero eyebrow="iRemeslo pro firmy" title="Řiďte firmu, ne papíry." accent="Zakázky, lidé a zisk pod kontrolou."
         lead="Pro řemeslnické a realizační firmy s partou nebo kanceláří. Zakázky od poptávky po fakturu, pracovníci s vlastním přístupem, kalendář, sklad, stroje a skutečný zisk každé zakázky – v jedné aplikaci na telefonu i počítači.">
-        <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet 30 dní zdarma</Link>
+        <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet 3 měsíce zdarma</Link>
         <Link href="/cenik" className="btn border border-white/20 text-white hover:bg-white/10">Tarify Profi a Firma</Link>
       </PageHero>
 
@@ -103,7 +103,7 @@ export default function CompaniesPage() {
           </div>
         </Section>
 
-        <Section id="tarify" title="Tarify pro firmy" lead="Ceny jsou bez DPH. Prvních 30 dní máte vše zdarma a bez platební karty.">
+        <Section id="tarify" title="Tarify pro firmy" lead="Ceny jsou bez DPH. První 3 měsíce máte vše zdarma a bez platební karty.">
           <ul className="grid gap-4 sm:grid-cols-2">
             {plans.map((p) => (
               <li key={p.id} className={`card flex flex-col p-5 ${p.recommended ? "ring-2 ring-accent" : ""}`}>
@@ -127,7 +127,7 @@ export default function CompaniesPage() {
         </Section>
       </div>
 
-      <CtaBand title="Vyzkoušejte iRemeslo s celou partou" text="30 dní zdarma se všemi funkcemi a bez omezení uživatelů. Bez platební karty.">
+      <CtaBand title="Vyzkoušejte iRemeslo s celou partou" text="3 měsíce zdarma se všemi funkcemi a bez omezení uživatelů. Bez platební karty.">
         <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet zdarma</Link>
         <Link href="/kontakt?tema=remeslnik" className={ctaLight}>Napsat nám</Link>
       </CtaBand>

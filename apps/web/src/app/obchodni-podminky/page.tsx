@@ -17,7 +17,7 @@ const VERSION = TERMS_VERSION;
 /**
  * Všeobecné obchodní podmínky (VOP) podle § 1751 a násl. zákona č. 89/2012 Sb., občanský zákoník.
  * Smlouva se uzavírá jen s podnikateli (registrace vyžaduje IČO), proto se neuplatní ustanovení o spotřebitelských smlouvách.
- * Text odpovídá tomu, jak platforma funguje: zkušební období 30 dní jednou na IČO, po skončení předplatného
+ * Text odpovídá tomu, jak platforma funguje: zkušební období 3 měsíce (90 dní) jednou na IČO, po skončení předplatného
  * režim jen pro čtení (migrace 007), zpracování údajů zákazníků uživatele (čl. 28 GDPR).
  * Ověřeno proti znění OZ § 435, 1751–1753, 1826, 2898 (zakonyprolidi.cz) a GDPR čl. 28 (eur-lex.europa.eu), 11/2026.
  */
@@ -93,7 +93,7 @@ export default function TermsPage() {
         <Part n={3} title="Zkušební období">
           <ol className="list-decimal space-y-2 pl-5">
             <li>
-              Po založení firmy získává uživatel <strong>bezplatné zkušební období v délce 30 dní</strong>. Zkušební období
+              Po založení firmy získává uživatel <strong>bezplatné zkušební období v délce 3 měsíců (90 dní)</strong>. Zkušební období
               nevyžaduje zadání platební karty a po jeho skončení se automaticky nemění v placené předplatné.
             </li>
             <li>

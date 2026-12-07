@@ -111,7 +111,7 @@ export function CompanyForm({ next }: { next?: string | null }) {
       <button className="btn-primary w-full" disabled={pending}>
         {pending ? "Zakládám…" : "Založit firmu"}
       </button>
-      <p className="text-center text-[13px] text-muted">30 dní zdarma, bez platební karty a bez závazků. Zkušební období platí jednou pro každé IČO.</p>
+      <p className="text-center text-[13px] text-muted">3 měsíce zdarma, bez platební karty a bez závazků. Zkušební období platí jednou pro každé IČO.</p>
     </form>
   );
 }

@@ -2,9 +2,9 @@
 
 | Soubor | Pro koho | Sdělení |
 |---|---|---|
-| 1 – řemeslník z mobilu | řemeslníci | Nabídka, zakázka i faktura z mobilu · 30 dní zdarma |
+| 1 – řemeslník z mobilu | řemeslníci | Nabídka, zakázka i faktura z mobilu · 3 měsíce zdarma |
 | 2 – poptávka zdarma | zákazníci | Sháníte řemeslníka? Poptávka zdarma, bez registrace, firmy ověřené v ARES |
-| 3 – ceník od 249 Kč | řemeslníci | Od 249 Kč měsíčně bez DPH, 30 dní zdarma, bez karty, tarify Start/Profi/Firma |
+| 3 – ceník od 249 Kč | řemeslníci | Od 249 Kč měsíčně bez DPH, 3 měsíce zdarma, bez karty, tarify Start/Profi/Firma |
 | 4 – zisk zakázky | řemeslníci, firmy | Víte, kolik na zakázce opravdu vyděláte? Plán vs. skutečnost |
 | 5 – faktura s QR | řemeslníci | Faktura s QR platbou za minutu (QR na banneru vede na www.iremeslo.cz) |
 

@@ -90,5 +90,5 @@ export async function checkTrial(rawIco: string): Promise<TrialInfo | null> {
   const { data, error } = await supabase.rpc("trial_for_ico", { p_ico: rawIco.trim().padStart(8, "0") });
   if (error || !data) return null;
   const d = data as { used: boolean; days?: number; trial_end?: string; active?: boolean };
-  return d.used ? { used: true, trialEnd: d.trial_end ?? "", active: Boolean(d.active) } : { used: false, days: d.days ?? 30 };
+  return d.used ? { used: true, trialEnd: d.trial_end ?? "", active: Boolean(d.active) } : { used: false, days: d.days ?? 90 };
 }

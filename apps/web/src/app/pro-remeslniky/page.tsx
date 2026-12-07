@@ -14,7 +14,7 @@ import { ProductCards } from "@/components/ProductCards";
 
 export const metadata: Metadata = {
   title: "Program pro řemeslníky – zakázky, nabídky, faktury",
-  description: `Poptávky od zákazníků, kalkulace s marží, nabídky v PDF, faktury, smlouvy s podpisem prstem a kalendář. 30 dní zdarma, pak od ${PRICE_FROM} Kč měsíčně.`,
+  description: `Poptávky od zákazníků, kalkulace s marží, nabídky v PDF, faktury, smlouvy s podpisem prstem a kalendář. 3 měsíce zdarma, pak od ${PRICE_FROM} Kč měsíčně.`,
   alternates: { canonical: "/pro-remeslniky" },
 };
 
@@ -44,7 +44,7 @@ export default function TradesmenPage() {
             smlouvy o dílo a další listiny s podpisem prstem i kalendář – vše na jednom místě, na telefonu i na počítači.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet 30 dní zdarma</Link>
+            <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet 3 měsíce zdarma</Link>
             <Link href="/poptavky" className="btn border border-white/20 text-white hover:bg-white/10">Prohlédnout poptávky</Link>
           </div>
           <p className="mt-4 text-[14px] text-white/60">Bez platební karty · pak od {PRICE_FROM} Kč měsíčně bez DPH</p>
@@ -96,7 +96,7 @@ export default function TradesmenPage() {
           <div className="card flex flex-col p-5 sm:p-6">
             <h2 className="font-display text-[22px] font-extrabold">Cena</h2>
             <p className="mt-2 text-[16px]">
-              <strong>30 dní zdarma</strong>, pak od <strong className="num">{PRICE_FROM} Kč</strong> měsíčně bez DPH.
+              <strong>3 měsíce zdarma</strong>, pak od <strong className="num">{PRICE_FROM} Kč</strong> měsíčně bez DPH.
               Tři tarify podle velikosti firmy, platba převodem na fakturu, zrušení kdykoli.
             </p>
             <div className="mt-auto pt-4"><Link href="/cenik" className="btn-ghost">Zobrazit ceník</Link></div>
@@ -132,7 +132,7 @@ export default function TradesmenPage() {
         </section>
 
         <aside className="card my-12 flex flex-wrap items-center justify-between gap-4 bg-accent-soft p-5 sm:p-6">
-          <p className="text-[17px]"><strong>Vyzkoušejte iRemeslo.cz 30 dní zdarma.</strong> Bez platební karty, začátek za pár minut.</p>
+          <p className="text-[17px]"><strong>Vyzkoušejte iRemeslo.cz 3 měsíce zdarma.</strong> Bez platební karty, začátek za pár minut.</p>
           <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet zdarma</Link>
         </aside>
       </div>
