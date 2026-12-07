@@ -5,13 +5,10 @@ import { REGIONS } from "@/lib/inquiries";
 import { RegionMap } from "@/components/RegionMap";
 import { saveAlertSettings } from "./alert-actions";
 
-/** Nejvýš kolik krajů jde vybrat (hlídá i databáze, migrace 062). Bez výběru = celá ČR. */
-export const MAX_REGIONS = 5;
-
 export interface AlertState { enabled: boolean; frequency: "instant" | "daily"; regions: string[] }
 
 /**
- * Upozornění na nové poptávky: zapnout/vypnout a z jakých krajů (nejvýš 5). Každá poptávka chodí
+ * Upozornění na nové poptávky: zapnout/vypnout a oblast působení (libovolné kraje, bez výběru = celá ČR; 080). Každá poptávka chodí
  * v samostatném e-mailu ihned po zveřejnění (bez volby frekvence a bez rozdílu tarifu) – ukládá se vždy „instant“.
  * Obory se berou ze specializací firmy (sekce nad tím), aby se nic nezadávalo dvakrát. Kraje = oblast působení celé firmy
  * (platí i pro párování poptávek a nabídky, proto je vidět i při vypnutých upozorněních).
@@ -24,7 +21,6 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const allCz = s.regions.length === 0;
-  const full = s.regions.length >= MAX_REGIONS;
   const fields = professions;
 
   const change = (next: AlertState) => {
@@ -36,8 +32,8 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
     });
   };
   const toggleRegion = (id: string) => {
-    if (!s.regions.includes(id) && full) { setError(`Vyberte nejvýše ${MAX_REGIONS} krajů – jiný kraj nejdřív odeberte.`); return; }
-    change({ ...s, regions: s.regions.includes(id) ? s.regions.filter((r) => r !== id) : [...s.regions, id] });
+    const next = s.regions.includes(id) ? s.regions.filter((r) => r !== id) : [...s.regions, id];
+    change({ ...s, regions: next.length >= REGIONS.length ? [] : next });  // všechny kraje = celá ČR
   };
 
   const blocker = !verified ? "Upozornění začnou chodit, jakmile se ověří IČO firmy v ARES."
@@ -72,7 +68,7 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
       <fieldset id="oblast-pusobeni" className="scroll-mt-20">
         <legend className="label">Oblast působení</legend>
         <div className="mb-2">
-          <RegionMap selected={s.regions} onToggle={toggleRegion} disabled={!canEdit} isBlocked={() => full}
+          <RegionMap selected={s.regions} onToggle={toggleRegion} disabled={!canEdit}
             label="Oblast působení – kraje, kde pracujete" testId="mapa-kraju-upozorneni" />
         </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1.5">
@@ -85,7 +81,7 @@ export function AlertSettings({ initial, professions, verified, canEdit, receive
           )}
         </div>
         <p className="mt-1.5 text-[13px] text-muted" data-testid="kraje-limit">
-          Klepněte do mapy, kde pracujete – vyberte až {MAX_REGIONS} krajů{s.regions.length > 0 ? <> (vybráno <span className="num">{s.regions.length}</span> z {MAX_REGIONS})</> : null}. Platí pro všechny vaše specializace; bez výběru působíte v celé republice.
+          Klepněte do mapy na kraje, kde pracujete{s.regions.length > 0 ? <> (vybráno <span className="num">{s.regions.length}</span> z {REGIONS.length})</> : null}. Platí pro všechny vaše specializace; bez výběru působíte v celé republice.
         </p>
       </fieldset>
 

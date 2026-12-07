@@ -1,5 +1,5 @@
 -- iŘemeslo – kraje u jednotlivých specializací zrušené. Kde firma pracuje, určuje jedna „oblast působení“
--- pro celou firmu (inquiry_alert_settings.regions, nejvýš 5 krajů; prázdné = celá ČR).
+-- pro celou firmu (inquiry_alert_settings.regions; prázdné = celá ČR).
 --  1) Firmy, které měly kraje u specializací a celou ČR jako oblast: oblast = sjednocení krajů specializací
 --     (jen když měly kraje u všech specializací a vejdou se do 5 – jinak zůstává celá ČR, ať o nic nepřijdou).
 --  2) Párování poptávek, seznam a ukládání specializací bez krajů; sloupec provider_categories.regions pryč.

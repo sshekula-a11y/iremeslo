@@ -4,10 +4,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { czk, formatDate } from "@/lib/format";
 import { decideOffer } from "./actions";
+import { REGION_LABEL } from "@/lib/inquiries";
 import { RatingLine, REVIEW_VERIFIED_NOTE } from "@/components/Stars";
 
 export interface CustomerOffer {
   id: string; firm: string; ares_name?: string | null; ico: string | null; city: string | null; web: string | null;
+  /** oblast působení firmy (080); prázdné = celá ČR */
+  regions?: string[];
   price: string; vat_note: "with_vat" | "non_payer"; start_date: string | null; duration: string | null; message: string;
   valid_until: string; status: "sent" | "accepted" | "declined"; created_at: string; phone: string | null; email: string | null;
   rating?: { avg: number | null; count: number };
@@ -75,6 +78,9 @@ export function OfferCompare({ token, offers, open }: { token: string; offers: C
               <div className="mt-3 border-t border-line pt-3">
                 <p className="font-semibold">{o.firm}</p>
                 <p className="text-[13px] text-muted">{[o.ico && `IČO ${o.ico} ✓ ARES`, o.city].filter(Boolean).join(" · ")}</p>
+                <p className="text-[13px] text-muted" data-testid="nabidka-oblast">
+                  Působí: {o.regions && o.regions.length ? o.regions.map((r) => REGION_LABEL[r] ?? r).join(", ") : "celá ČR"}
+                </p>
                 {o.ares_name && o.ares_name.trim().toLowerCase() !== o.firm.trim().toLowerCase() && (
                   <p className="text-[13px] text-muted">Podle ARES: {o.ares_name}</p>
                 )}

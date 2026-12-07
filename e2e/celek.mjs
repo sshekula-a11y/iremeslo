@@ -1462,30 +1462,25 @@ async function obor(page) {
     // kraje = jedna „Oblast působení“ pro celou firmu (migrace 079), vidět i při vypnutých upozorněních
     expect(/Oblast působení/.test(await page.locator("#oblast-pusobeni legend").innerText()), "chybí „Oblast působení“");
     if (await page.locator("[data-testid=kraje-limit]").count()) {
-      // kraje jen v mapě (bez tlačítek pod ní); nejvýš 5 krajů: šestý nejde přidat, pak zpět na celou ČR
+      // kraje jen v mapě (bez tlačítek pod ní); oblast působení bez limitu (080): 6 krajů jde, jeden odebrat, pak zpět na celou ČR
       const up = page.locator("#upozorneni");
       const um = up.locator("[data-testid=mapa-kraju-upozorneni]");
       expect(await up.locator("button", { hasText: /^Jihočeský$/ }).count() === 0, "pod mapou zůstala tlačítka krajů");
       // Středočeský má uprostřed díru pro Prahu – klikáme na místo jeho popisku, jako člověk
-      for (const k of ["praha", "stredocesky", "jihocesky", "plzensky", "karlovarsky"]) {
+      for (const k of ["praha", "stredocesky", "jihocesky", "plzensky", "karlovarsky", "vysocina"]) {
         if (k === "stredocesky") await clickMapPoint(page, um, 400, 318); else await um.locator(`[data-region=${k}]`).click();
         await page.waitForTimeout(150);
       }
-      expect(await um.locator("[aria-checked=true]").count() === 5, "mapa neukazuje vybraných 5 krajů (Praha jde vybrat klepnutím)");
-      expect(/Praha, Středočeský, Jihočeský, Plzeňský, Karlovarský/.test(await up.locator("[data-testid=kraje-vybrano]").innerText()), "pod mapou chybí výčet vybraných krajů");
-      expect(await um.locator("[data-region=vysocina]").getAttribute("aria-disabled") === "true", "šestý kraj na mapě má být zablokovaný");
-      await um.locator("[data-region=vysocina]").click({ force: true });
-      await page.waitForTimeout(500);
-      expect(await um.locator("[aria-checked=true]").count() === 5 && await um.locator("[data-region=vysocina]").getAttribute("aria-checked") === "false",
-        "šestý kraj šel přidat přes mapu");
-      expect(/nejvýše 5 krajů/.test(await up.innerText()), "chybí hláška o limitu 5 krajů");
+      expect(await um.locator("[aria-checked=true]").count() === 6, "mapa neukazuje vybraných 6 krajů (víc než 5 musí jít)");
+      expect(await um.locator("[aria-disabled=true]").count() === 0, "na mapě je zablokovaný kraj – oblast působení nemá limit");
+      expect(/Praha, Středočeský, Jihočeský, Plzeňský, Karlovarský, Vysočina/.test(await up.locator("[data-testid=kraje-vybrano]").innerText()), "pod mapou chybí výčet vybraných krajů");
       await um.locator("[data-region=jihocesky]").click();
       await page.waitForTimeout(800);
       await up.locator("text=Uloženo").waitFor({ timeout: 10000 });
       await page.reload({ waitUntil: "networkidle" });
       const um2 = page.locator("#upozorneni [data-testid=mapa-kraju-upozorneni]");
-      expect(await um2.locator("[aria-checked=true]").count() === 4 && await um2.locator("[data-region=jihocesky]").getAttribute("aria-checked") === "false",
-        "kraje z mapy se neuložily");
+      expect(await um2.locator("[aria-checked=true]").count() === 5 && await um2.locator("[data-region=jihocesky]").getAttribute("aria-checked") === "false"
+        && await um2.locator("[data-region=vysocina]").getAttribute("aria-checked") === "true", "kraje z mapy se neuložily");
       await page.locator("#upozorneni button", { hasText: /^Celá ČR$/ }).click();
       await page.locator("#upozorneni").locator("text=Uloženo").waitFor({ timeout: 10000 });
     }

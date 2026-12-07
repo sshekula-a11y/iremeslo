@@ -1050,7 +1050,7 @@ delete from net._test_requests;
 select app.process_inquiry_alerts('instant') \g /dev/null
 select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a'), 0, 'po odhlášení nic nechodí');
 
--- ---------- rozpočet, 5 krajů, e-mail na každou poptávku (062) ----------
+-- ---------- rozpočet, kraje, e-mail na každou poptávku (062, 080) ----------
 update inquiry_alert_settings set enabled = true, regions = '{}' where company_id = :'company_a';
 insert into app.inquiry_alerts_sent (company_id, inquiry_id) select :'company_a', id from app.inquiries on conflict do nothing;
 insert into app.inquiries (status, confirmed_at, category, region, title, description, city, term, budget_kind, budget_min, budget_max, contact_name, contact_email, token_hash)
@@ -1072,7 +1072,17 @@ select t_eq((select count(*)::int from net._test_requests where body ->> 'html' 
 set role authenticated;
 select t_login('00000000-0000-0000-0000-00000000000a');
 select save_alert_settings(:'company_a', true, 'instant', array['praha', 'stredocesky', 'jihomoravsky', 'olomoucky', 'zlinsky']) \g /dev/null
-select t_fails(format($q$select save_alert_settings(%L, true, 'instant', array['praha','stredocesky','jihomoravsky','olomoucky','zlinsky','vysocina'])$q$, :'company_a'), '062: víc než 5 krajů nejde');
+select save_alert_settings(:'company_a', true, 'instant', array['praha','stredocesky','jihomoravsky','olomoucky','zlinsky','vysocina','praha']) \g /dev/null
+reset role;
+select t_eq((select cardinality(regions) from inquiry_alert_settings where company_id = :'company_a'), 6, '080: oblast působení může mít víc než 5 krajů (bez duplicit)');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select save_alert_settings(:'company_a', true, 'instant', array['praha','stredocesky','jihocesky','plzensky','karlovarsky','ustecky','liberecky','kralovehradecky','pardubicky','vysocina','jihomoravsky','olomoucky','zlinsky','moravskoslezsky']) \g /dev/null
+reset role;
+select t_eq((select cardinality(regions) from inquiry_alert_settings where company_id = :'company_a'), 0, '080: všech 14 krajů = celá ČR');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select save_alert_settings(:'company_a', true, 'instant', array['praha', 'stredocesky', 'jihomoravsky', 'olomoucky', 'zlinsky']) \g /dev/null
 reset role;
 set role anon;
 select t_fails($q$select submit_inquiry('{"category":"fasady","title":"Zateplení fasády domu","description":"Zateplení fasády rodinného domu, 150 m².","city":"Brno","term":"flexible","contact_name":"Jan","contact_phone":"777 123 456","contact_email":"jan@example.cz"}'::jsonb)$q$, '062: poptávka bez rozpočtu neprojde');
@@ -1111,6 +1121,8 @@ set role anon;
 select t_eq(jsonb_array_length(inquiry_offers(:'otok')), 2, 'zákazník vidí obě nabídky odkazem z e-mailu');
 select t_text(inquiry_offers(:'otok') -> 0 ->> 'price', '17900.00', 'nejlevnější nabídka je první');
 select t_eq(((inquiry_offers(:'otok') -> 0 ->> 'phone') is null)::int, 1, 'kontakt na firmu je skrytý do výběru');
+select t_eq(((inquiry_offers(:'otok') -> 0 -> 'regions') = '["jihomoravsky", "olomoucky", "praha", "stredocesky", "zlinsky"]'::jsonb
+              and jsonb_typeof(inquiry_offers(:'otok') -> 1 -> 'regions') = 'array')::int, 1, '080: u nabídky je oblast působení firmy');
 select t_eq((inquiry_offers(repeat('0', 64)) is null)::int, 1, 'vymyšlený odkaz nabídky neukáže');
 select t_text(confirm_inquiry(:'otok') ->> 'ok', 'true', 'odkaz z e-mailu o nabídce otevře správu poptávky');
 reset role;
