@@ -10,6 +10,7 @@ import { formatPercent } from "@iremeslo/core";
 import { loadJobProfits, totals } from "@/lib/profit";
 import { toHundredths } from "@/lib/money";
 import { addDays, todayInPrague } from "@/lib/calendar";
+import { StartGuide } from "./StartGuide";
 
 /** Rychlé akce – nejčastější práce na jedno klepnutí (i na telefonu). */
 const QUICK: { href: string; label: string; icon: IconName }[] = [
@@ -50,7 +51,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
   const [
     { count: activeCount }, { count: doneCount }, { count: inquiryCount }, { data: quoteJobs }, { count: staleQuotes },
     { data: open }, { data: upcomingJobs }, { data: expiringQuotes }, { data: pays }, { data: exps }, { data: stockMin }, { count: specializationCount },
-    monthJobs, { data: upcomingEvents },
+    monthJobs, { data: upcomingEvents }, { data: guideData },
   ] = await Promise.all([
     supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", cid).in("status", ["approved", "in_progress"]),
     supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", cid).eq("status", "done"),
@@ -71,7 +72,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
     loadJobProfits(company, `${month}-01`, lastDay(month)),
     supabase.from("calendar_events").select("id, day, day_to, kind, time_from, time_to, title, note, jobs(title)").eq("company_id", cid)
       .lte("day", in14).or(`day_to.gte.${today},and(day_to.is.null,day.gte.${today})`).order("day").order("time_from", { nullsFirst: true }).limit(20),
+    supabase.rpc("my_alert_settings", { p_company: cid }),
   ]);
+  const guide = guideData as { saved?: boolean; verified?: boolean } | null;
 
   const m = totals(monthJobs);
   const finishedThisMonth = monthJobs.filter((j) => ["done", "invoiced", "paid"].includes(j.status)).length;
@@ -149,15 +152,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
         </ul>
       </nav>
 
-      {specializationCount === 0 && company.role === "owner" && (
-        <Link href="/app/nastaveni#specializace" className="card flex items-center justify-between gap-3 border-accent/40 bg-accent-soft p-4 hover:border-accent">
-          <span>
-            <span className="block font-display text-[17px] font-bold">Nastavte specializace své firmy</span>
-            <span className="block text-[14px] text-muted">Vyberte služby, které děláte, a kraje – pošleme vám e-mailem poptávky přesně na ně a v seznamu uvidíte jen ty své.</span>
-          </span>
-          <span className="text-[20px] text-accent-ink" aria-hidden="true">→</span>
-        </Link>
-      )}
+      {company.role === "owner" && <StartGuide specializations={specializationCount ?? 0} areaSaved={!!guide?.saved} verified={!!guide?.verified} />}
 
       {todos.length > 0 && (
         <section className="card" aria-labelledby="ukoly">

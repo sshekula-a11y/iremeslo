@@ -1165,7 +1165,9 @@ async function moduly(page, errors, jobUrl, run) {
   await fakturaPlatce(page, run);
   await aresSamo(page);
   await zivnosti(page);
+  await pruvodce(page, "pred");
   await obor(page);
+  await pruvodce(page, "po");
   await kalendar(page, errors, jobUrl, run);
 }
 
@@ -1454,6 +1456,30 @@ async function clickMapPoint(page, svg, x, y) {
 }
 
 /** Specializace v nastavení (katalog služeb), oblast působení firmy, upozornění, filtr „Moje obory“; dřívější profese a průmysl jsou odstraněné. */
+/**
+ * Průvodce pro novou firmu na přehledu (081): kroky specializace → oblast působení → ověření IČO.
+ * Před nastavením oborů jsou první dva kroky nehotové, po nich hotové (ověření IČO závisí na ARES, jen se zobrazí).
+ */
+async function pruvodce(page, faze) {
+  await step(`Přehled: průvodce „Začněte dostávat poptávky“ (${faze === "pred" ? "před nastavením" : "po nastavení"})`, async () => {
+    await page.goto(base + "/app", { waitUntil: "networkidle" });
+    const g = page.locator("[data-testid=pruvodce]");
+    const stav = async (i) => (await g.locator(`[data-testid=pruvodce-krok-${i}]`).getAttribute("data-hotovo"));
+    if (faze === "pred") {
+      expect(await g.count() === 1, "nová firma nevidí průvodce na přehledu");
+      expect((await stav(1)) === "ne" && (await stav(2)) === "ne", "průvodce: specializace a oblast mají být nehotové");
+      expect(/Ověření IČO/.test(await g.innerText()), "průvodce: chybí krok ověření IČO");
+      await g.locator("[data-testid=pruvodce-krok-1]").click();
+      await page.waitForURL(/\/app\/nastaveni/, { timeout: 30000 });
+      expect(await page.locator("#specializace").isVisible(), "průvodce nevede na specializace");
+    } else if (await g.count()) {
+      expect((await stav(1)) === "ano", "průvodce: specializace nejsou označené jako hotové");
+      expect((await stav(2)) === "ano", "průvodce: oblast působení není označená jako hotová");
+      expect((await stav(3)) === "ne", "průvodce: zobrazený, ač jsou všechny kroky hotové");
+    }
+  }, page);
+}
+
 async function obor(page) {
   await step("Nastavení: specializace z katalogu, oblast působení, upozornění, Moje obory", async () => {
     await page.goto(base + "/app/nastaveni#specializace", { waitUntil: "networkidle" });
