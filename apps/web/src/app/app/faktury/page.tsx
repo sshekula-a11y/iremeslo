@@ -8,22 +8,29 @@ import { toHundredths } from "@/lib/money";
 import { czk, formatDate } from "@/lib/format";
 import { todayInPrague } from "@/lib/calendar";
 import { DOC_TYPE_LABELS } from "@/lib/documents/load";
-import { DocStatusBadge, docState } from "@/components/DocStatusBadge";
+import { DocStatusBadge, docState, type DocState } from "@/components/DocStatusBadge";
 import { ImportedPdfLink } from "./ImportedPdfLink";
+import { ImportedBulkBar, RereadButton } from "./ImportedTools";
 
 export const metadata: Metadata = { title: "Faktury" };
 
-const FILTERS = [
-  ["", "Vše"],
-  ["nezaplacene", "Čeká na platbu"],
-  ["po-splatnosti", "Po splatnosti"],
-  ["zaplacene", "Zaplacené"],
-] as const;
+/** id formuláře hromadné změny stavu (ImportedTools.tsx) – políčka v řádcích se k němu hlásí atributem form */
+const BULK_FORM = "prevzate-stav";
 
-interface Row {
+interface Doc {
   id: string; type: string; number: string; status: string; issue_date: string | null; due_date: string | null;
-  total_due: string; job_id: string | null; clients: { name: string } | null;
+  total_due: string; clients: { name: string } | null;
 }
+interface Imported {
+  id: string; kind: string; number: string; issue_date: string | null; due_date: string | null; customer_name: string;
+  total: string; currency: string; source: string | null; pdf_path: string | null; paid_on: string | null; payment_status: string;
+  variable_symbol: string | null; taxable_date: string | null; vat_base: string | null; vat_amount: string | null;
+}
+
+/** Jeden řádek seznamu – faktura vystavená v iŘemeslu nebo převzatá z jiného programu. */
+type Row =
+  | { from: "app"; key: string; date: string; state: DocState; cents: number; doc: Doc }
+  | { from: "imported"; key: string; date: string; state: DocState; cents: number; inv: Imported };
 
 export default async function InvoicesPage({ searchParams }: PageProps<"/app/faktury">) {
   const company = await requireStaff();
@@ -32,39 +39,59 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
   const today = todayInPrague();
   const supabase = await createClient();
 
-  let q = supabase
-    .from("documents")
-    .select("id, type, number, status, issue_date, due_date, total_due, job_id, clients(name)")
-    .eq("company_id", company.id)
-    .in("type", ["invoice", "invoice_non_payer", "advance", "ddpp"])
-    .not("number", "is", null)
-    .order("issue_date", { ascending: false })
-    .order("number", { ascending: false })
-    .limit(300);
-  if (filter === "zaplacene") q = q.eq("status", "paid");
-  if (filter === "nezaplacene" || filter === "po-splatnosti") q = q.in("status", ["issued", "sent"]).neq("type", "ddpp");
-  if (filter === "po-splatnosti") q = q.lt("due_date", today);
-  const { data } = await q;
-  const rows = (data ?? []) as unknown as Row[];
+  const [{ data: docs }, { data: imp }] = await Promise.all([
+    supabase.from("documents")
+      .select("id, type, number, status, issue_date, due_date, total_due, clients(name)")
+      .eq("company_id", company.id)
+      .in("type", ["invoice", "invoice_non_payer", "advance", "ddpp"])
+      .not("number", "is", null)
+      .neq("status", "canceled")
+      .order("issue_date", { ascending: false })
+      .limit(1000),
+    supabase.from("imported_invoices")
+      .select("id, kind, number, issue_date, due_date, customer_name, total, currency, source, pdf_path, paid_on, payment_status, variable_symbol, taxable_date, vat_base, vat_amount")
+      .eq("company_id", company.id)
+      .order("issue_date", { ascending: false })
+      .limit(1000),
+  ]);
 
-  // Součty nezaplacených (bez ohledu na filtr)
-  const { data: open } = await supabase
-    .from("documents")
-    .select("total_due, due_date")
-    .eq("company_id", company.id)
-    .in("type", ["invoice", "invoice_non_payer", "advance"])
-    .in("status", ["issued", "sent"]);
-  const unpaid = (open ?? []).reduce((s, d) => s + toHundredths(d.total_due), 0);
-  const overdueRows = (open ?? []).filter((d) => d.due_date && d.due_date < today);
-  const overdue = overdueRows.reduce((s, d) => s + toHundredths(d.total_due), 0);
+  const all: Row[] = [
+    ...((docs ?? []) as unknown as Doc[]).map((d): Row => ({
+      from: "app", key: d.id, date: d.issue_date ?? "", doc: d,
+      state: docState(d.type, d.status, d.due_date, today), cents: d.type === "ddpp" ? 0 : toHundredths(d.total_due),
+    })),
+    ...((imp ?? []) as Imported[]).map((i): Row => ({
+      from: "imported", key: i.id, date: i.issue_date ?? "", inv: i, cents: i.currency === "CZK" ? toHundredths(i.total) : 0,
+      state: i.payment_status === "paid" ? "paid" : i.payment_status === "unknown" ? "unknown" : i.due_date && i.due_date < today ? "overdue" : "unpaid",
+    })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
 
-  // Faktury převzaté z jiného programu (archiv s PDF)
-  const { data: imported } = await supabase
-    .from("imported_invoices")
-    .select("id, kind, number, issue_date, due_date, customer_name, total, source, pdf_path")
-    .eq("company_id", company.id)
-    .order("issue_date", { ascending: false })
-    .limit(500);
+  // Součty za všechny faktury (vlastní i převzaté), bez ohledu na filtr
+  const money = all.filter((r) => r.state !== "info");
+  const sum = (rows: Row[]) => rows.reduce((s, r) => s + r.cents, 0);
+  const paid = money.filter((r) => r.state === "paid");
+  const open = money.filter((r) => r.state === "unpaid" || r.state === "overdue");
+  const overdue = money.filter((r) => r.state === "overdue");
+  const unknown = money.filter((r) => r.state === "unknown");
+  const importedCount = all.filter((r) => r.from === "imported").length;
+
+  const FILTERS: [string, string, number][] = [
+    ["", "Vše", all.length],
+    ["nezaplacene", "Čeká na platbu", open.length],
+    ["po-splatnosti", "Po splatnosti", overdue.length],
+    ["zaplacene", "Zaplacené", paid.length],
+    ...(unknown.length ? [["neovereno", "Platba neověřena", unknown.length] as [string, string, number]] : []),
+    ...(importedCount ? [["prevzate", "Převzaté", importedCount] as [string, string, number]] : []),
+  ];
+  const rows = all.filter((r) =>
+    filter === "nezaplacene" ? r.state === "unpaid" || r.state === "overdue"
+    : filter === "po-splatnosti" ? r.state === "overdue"
+    : filter === "zaplacene" ? r.state === "paid"
+    : filter === "neovereno" ? r.state === "unknown"
+    : filter === "prevzate" ? r.from === "imported"
+    : true);
+  const shown = rows.slice(0, 400);
+  const shownImported = shown.filter((r) => r.from === "imported").length;
 
   return (
     <div className="space-y-4">
@@ -84,63 +111,92 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:max-w-xl">
-        <div className="card px-4 py-3">
-          <p className="text-[13px] text-muted">Čeká na platbu</p>
-          <p className="num font-display text-[22px] font-extrabold">{formatCzk(unpaid)}</p>
-        </div>
-        <div className="card px-4 py-3">
-          <p className="text-[13px] text-muted">Po splatnosti{overdueRows.length ? ` (${overdueRows.length})` : ""}</p>
-          <p className={`num font-display text-[22px] font-extrabold ${overdue > 0 ? "text-warn" : ""}`}>{formatCzk(overdue)}</p>
-        </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="faktury-souhrn">
+        <Card label={`Fakturováno celkem (${money.length})`} value={formatCzk(sum(money))} testId="faktury-celkem" />
+        <Card label={`Zaplaceno (${paid.length})`} value={formatCzk(sum(paid))} tone="ok" />
+        <Card label={`Čeká na platbu (${open.length})`} value={formatCzk(sum(open))} />
+        <Card label={`Po splatnosti (${overdue.length})`} value={formatCzk(sum(overdue))} tone={overdue.length ? "warn" : undefined} />
       </div>
 
+      {unknown.length > 0 && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-accent px-4 py-3" data-testid="prevzate-neovereno">
+          <p className="text-[14px]">
+            <b>{unknown.length} převzatých faktur za {formatCzk(sum(unknown))}</b> nemá ověřený stav platby, proto nejsou v „Zaplaceno“ ani „Čeká na platbu“.
+            {filter !== "neovereno" && <> <Link href="?f=neovereno" className="font-semibold text-accent-ink underline">Zobrazit a označit</Link></>}
+          </p>
+        </div>
+      )}
+
       <nav className="flex gap-1 overflow-x-auto" aria-label="Filtr">
-        {FILTERS.map(([key, label]) => (
+        {FILTERS.map(([key, label, n]) => (
           <Link key={key} href={key ? `?f=${key}` : "?"} aria-current={filter === key ? "page" : undefined}
             className={`shrink-0 inline-flex min-h-11 items-center rounded-full px-3 py-1.5 sm:min-h-0 text-[14px] font-medium ${filter === key ? "bg-ink text-white" : "border border-line bg-white text-muted hover:text-ink"}`}>
-            {label}
+            {label} <span className="num ml-1 opacity-70">{n}</span>
           </Link>
         ))}
       </nav>
 
+      {shownImported > 0 && (
+        <div className="space-y-2">
+          <ImportedBulkBar count={shownImported} />
+          <RereadButton />
+        </div>
+      )}
+
+      {filter && rows.length > 0 && (
+        <p className="num text-[14px] text-muted" data-testid="faktury-filtr-soucet">Ve filtru {rows.length} faktur · celkem {formatCzk(sum(rows.filter((r) => r.state !== "info")))}</p>
+      )}
+
       <div className="card divide-y divide-line">
-        {rows.length === 0 && <p className="px-4 py-10 text-center text-muted">{filter ? "Žádné doklady v tomto filtru." : "Zatím žádné faktury. Vystavíte je tlačítkem „Vystavit fakturu“."}</p>}
-        {rows.map((r) => (
-          <Link key={r.id} href={`/app/doklady/${r.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-paper">
+        {shown.length === 0 && <p className="px-4 py-10 text-center text-muted">{filter ? "Žádné faktury v tomto filtru." : "Zatím žádné faktury. Vystavíte je tlačítkem „Vystavit fakturu“, nebo je převezmete z jiného programu (Další → Převzít z jiného programu)."}</p>}
+        {shown.map((r) => r.from === "app" ? (
+          <Link key={r.key} href={`/app/doklady/${r.doc.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-paper">
             <div className="min-w-0">
-              <p className="font-semibold"><span className="num">{r.number}</span> <span className="font-normal text-muted">· {DOC_TYPE_LABELS[r.type]}</span></p>
+              <p className="font-semibold"><span className="num">{r.doc.number}</span> <span className="font-normal text-muted">· {DOC_TYPE_LABELS[r.doc.type]}</span></p>
               <p className="truncate text-[13px] text-muted">
-                {r.clients?.name ?? "—"} · vystaveno {formatDate(r.issue_date)}{r.due_date && r.type !== "ddpp" ? ` · splatnost ${formatDate(r.due_date)}` : ""}
+                {r.doc.clients?.name ?? "—"} · vystaveno {formatDate(r.doc.issue_date)}{r.doc.due_date && r.doc.type !== "ddpp" ? ` · splatnost ${formatDate(r.doc.due_date)}` : ""}
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <span className="num font-semibold">{czk(r.total_due)}</span>
-              <DocStatusBadge state={docState(r.type, r.status, r.due_date, today)} />
+              <span className="num font-semibold">{czk(r.doc.total_due)}</span>
+              <DocStatusBadge state={r.state} />
             </div>
           </Link>
+        ) : (
+          <div key={r.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3" data-testid="prevzata-faktura">
+            <label className="flex min-w-0 flex-1 items-start gap-3">
+              <input type="checkbox" name="ids" value={r.inv.id} form={BULK_FORM} className="mt-1 size-4 shrink-0" aria-label={`Vybrat fakturu ${r.inv.number}`} />
+              <span className="min-w-0">
+                <span className="block font-semibold"><span className="num">{r.inv.number}</span> <span className="font-normal text-muted">· {r.inv.kind === "advance" ? "Zálohová faktura" : "Faktura"} · převzatá{r.inv.source ? ` z ${r.inv.source}` : ""}</span></span>
+                <span className="block truncate text-[13px] text-muted">
+                  {r.inv.customer_name} · vystaveno {formatDate(r.inv.issue_date)}{r.inv.due_date ? ` · splatnost ${formatDate(r.inv.due_date)}` : ""}{r.inv.paid_on ? ` · zaplaceno ${formatDate(r.inv.paid_on)}` : ""}
+                </span>
+                {(r.inv.variable_symbol || r.inv.taxable_date || r.inv.vat_base) && (
+                  <span className="num block truncate text-[13px] text-muted" data-testid="prevzata-udaje">
+                    {[r.inv.variable_symbol && `VS ${r.inv.variable_symbol}`, r.inv.taxable_date && `DUZP ${formatDate(r.inv.taxable_date)}`,
+                      r.inv.vat_base && `základ ${czk(r.inv.vat_base)}`, r.inv.vat_amount && `DPH ${czk(r.inv.vat_amount)}`].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+              </span>
+            </label>
+            <div className="flex items-center gap-3">
+              <span className="num font-semibold">{r.inv.currency === "CZK" ? czk(r.inv.total) : `${r.inv.total} ${r.inv.currency}`}</span>
+              <DocStatusBadge state={r.state} />
+              {r.inv.pdf_path && <ImportedPdfLink id={r.inv.id} />}
+            </div>
+          </div>
         ))}
       </div>
+      {rows.length > shown.length && <p className="text-center text-[13px] text-muted">Zobrazeno prvních {shown.length} z {rows.length} faktur – zužte výběr filtrem.</p>}
+    </div>
+  );
+}
 
-      {(imported?.length ?? 0) > 0 && (
-        <section className="space-y-2 pt-4" aria-labelledby="prevzate">
-          <h2 id="prevzate" className="font-display text-[19px] font-bold">Převzaté z jiného programu ({imported!.length})</h2>
-          <div className="card divide-y divide-line">
-            {imported!.map((r) => (
-              <div key={r.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5">
-                <div className="min-w-0">
-                  <p className="font-semibold"><span className="num">{r.number}</span> <span className="font-normal text-muted">· {r.kind === "advance" ? "Zálohová faktura" : "Faktura"}{r.source ? ` · ${r.source}` : ""}</span></p>
-                  <p className="truncate text-[13px] text-muted">{r.customer_name} · vystaveno {formatDate(r.issue_date)}{r.due_date ? ` · splatnost ${formatDate(r.due_date)}` : ""}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="num font-semibold">{czk(String(r.total))}</span>
-                  {r.pdf_path && <ImportedPdfLink id={r.id} />}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+function Card({ label, value, tone, testId }: { label: string; value: string; tone?: "ok" | "warn"; testId?: string }) {
+  return (
+    <div className="card px-4 py-3" data-testid={testId}>
+      <p className="text-[13px] text-muted">{label}</p>
+      <p className={`num font-display text-[22px] font-extrabold ${tone === "warn" ? "text-warn" : tone === "ok" ? "text-ok" : ""}`}>{value}</p>
     </div>
   );
 }

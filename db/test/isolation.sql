@@ -819,6 +819,10 @@ select t_eq((select count(*)::int from imported_invoices where company_id = :'co
 select t_fails(format($q$insert into imported_invoices (company_id, kind, number, customer_name, total) values (%L, 'invoice', '2026110001', 'Duplicita', 1)$q$, :'company_a'), 'stejné číslo dvakrát nejde');
 select t_fails(format($q$insert into imported_invoices (company_id, kind, number, customer_name, total, pdf_path) values (%L, 'invoice', 'X1', 'Cizí PDF', 1, %L)$q$, :'company_a', :'company_b' || '/imports/11111111-1111-4111-8111-111111111111.pdf'), 'PDF jen ze složky vlastní firmy');
 select t_fails(format($q$insert into imported_invoices (company_id, kind, number, customer_name, total) values (%L, 'invoice', 'X2', 'Cizí firma', 1)$q$, :'company_b'), 'do cizí firmy nejde zapisovat');
+select t_text((select payment_status from imported_invoices where number = '2026110001'), 'unknown', '083: převzatá faktura má stav platby neověřený');
+select t_eq(t_affected($q$update imported_invoices set payment_status = 'paid', paid_on = '2026-11-20', variable_symbol = '2026110001', vat_base = 78297.52, vat_amount = 16442.48 where number = '2026110001'$q$), 1, '083: převzatou fakturu jde označit zaplacenou s údaji z PDF');
+select t_fails($q$update imported_invoices set payment_status = 'unpaid' where number = '2026110001'$q$, '083: nezaplacená faktura nesmí mít datum úhrady');
+select t_fails($q$update imported_invoices set variable_symbol = 'ABC' where number = '2026110001'$q$, '083: variabilní symbol jen číslice');
 select t_login('00000000-0000-0000-0000-00000000000b');
 select t_eq((select count(*)::int from imported_invoices), 0, 'převzaté faktury cizí firmy nejsou vidět');
 reset role;

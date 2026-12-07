@@ -1915,7 +1915,7 @@ async function soubory(page, jobUrl, st, tag, errors) {
     const pdf = await pdfFile(`jina-${tag}.pdf`, `<h1>Faktura č. PDF-${tag}</h1>
       <table style="width:100%"><tr><td style="width:50%"><b>DODAVATEL</b></td><td><b>ODBĚRATEL</b></td></tr>
       <tr><td>Malíř Novák</td><td>Odběratel PDF test</td></tr><tr><td>IČO 00000019</td><td>Brno</td></tr></table>
-      <p>Datum vystavení ${czDate(daysAgo(8))}</p><p>Datum splatnosti ${czDate(daysAgo(-6))}</p><p>Neplátce DPH</p>
+      <p>Datum vystavení ${czDate(daysAgo(8))}</p><p>Datum splatnosti ${czDate(daysAgo(-6))}</p><p>Variabilní symbol: 7700${tag.replace(/\D/g, "").slice(-5)}</p><p>Neplátce DPH</p>
       <p>Celkem k úhradě 2 500,00 Kč</p>`);
     await page.goto(base + "/app/faktury/import", { waitUntil: "networkidle" });
     await page.getByLabel("Vybrat faktury k převzetí").setInputFiles([isdoc, pdf]);
@@ -1931,6 +1931,37 @@ async function soubory(page, jobUrl, st, tag, errors) {
     const list = await page.locator("main").innerText();
     expect(/Převzaté z jiného programu \(\d+\)/.test(list), "chybí sekce převzatých faktur");
     for (const n of [`ISD-${tag}`, `PDF-${tag}`]) expect(list.includes(n), `v seznamu chybí převzatá faktura ${n}`);
+  }, page);
+
+  await step("převzaté faktury v přehledu: součty, filtry, stav platby, údaje z PDF", async () => {
+    await page.goto(base + "/app/faktury", { waitUntil: "networkidle" });
+    const celkem = await page.getByTestId("faktury-celkem").innerText();
+    expect(/Fakturováno celkem \(\d+\)\s+[\d\s\u00a0\u202f]+,\d\d/.test(celkem), `chybí celkový součet: ${celkem}`);
+    const notice = await page.getByTestId("prevzate-neovereno").innerText();
+    expect(/2 převzatých faktur za 3\s710,00/.test(notice.replace(/[\u00a0\u202f]/g, " ")), `upozornění na neověřený stav: ${notice}`);
+    // údaje přečtené z PDF (variabilní symbol)
+    const pdfRow = page.getByTestId("prevzata-faktura").filter({ hasText: `PDF-${tag}` });
+    expect(/VS 7700\d+/.test(await pdfRow.innerText()), "u převzaté faktury chybí variabilní symbol z PDF");
+    // filtr „Platba neověřena“ → označit ISDOC fakturu jako zaplacenou
+    await page.goto(base + "/app/faktury?f=neovereno", { waitUntil: "networkidle" });
+    await page.getByLabel(`Vybrat fakturu ISD-${tag}`).check();
+    await page.getByTestId("prevzate-hromadne").getByRole("button", { name: "Označit zaplacené" }).click();
+    await page.waitForSelector("[data-testid=prevzate-hromadne] [role=status]:has-text('Změněno 1')", { timeout: 30000 });
+    await page.goto(base + "/app/faktury?f=zaplacene", { waitUntil: "networkidle" });
+    const paid = await page.locator("main").innerText();
+    expect(paid.includes(`ISD-${tag}`), "zaplacená převzatá faktura není ve filtru Zaplacené");
+    expect(!paid.includes(`PDF-${tag}`), "neověřená faktura nemá být mezi zaplacenými");
+    // druhou označit jako „čeká na platbu“ → objeví se v Čeká na platbu i v součtu na úvodu
+    await page.goto(base + "/app/faktury?f=neovereno", { waitUntil: "networkidle" });
+    await page.getByLabel(`Vybrat fakturu PDF-${tag}`).check();
+    await page.getByTestId("prevzate-hromadne").getByRole("button", { name: "Čeká na platbu" }).click();
+    await page.waitForSelector("[data-testid=prevzate-hromadne] [role=status]:has-text('Změněno 1')", { timeout: 30000 });
+    await page.goto(base + "/app/faktury?f=nezaplacene", { waitUntil: "networkidle" });
+    expect((await page.locator("main").innerText()).includes(`PDF-${tag}`), "faktura označená jako nezaplacená chybí v Čeká na platbu");
+    expect(await page.getByTestId("prevzate-neovereno").count() === 0, "po označení nemá zůstat upozornění na neověřené faktury");
+    // tlačítko „Doplnit údaje z PDF“ projde bez chyby
+    await page.getByTestId("prevzate-precist").click();
+    await page.waitForSelector("p[role=status]:has-text('Přečteno')", { timeout: 60000 });
   }, page);
 }
 

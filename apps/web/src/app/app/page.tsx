@@ -51,7 +51,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
   const [
     { count: activeCount }, { count: doneCount }, { count: inquiryCount }, { data: quoteJobs }, { count: staleQuotes },
     { data: open }, { data: upcomingJobs }, { data: expiringQuotes }, { data: pays }, { data: exps }, { data: stockMin }, { count: specializationCount },
-    monthJobs, { data: upcomingEvents }, { data: guideData },
+    monthJobs, { data: upcomingEvents }, { data: guideData }, { data: importedOpen },
   ] = await Promise.all([
     supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", cid).in("status", ["approved", "in_progress"]),
     supabase.from("jobs").select("id", { count: "exact", head: true }).eq("company_id", cid).eq("status", "done"),
@@ -73,6 +73,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
     supabase.from("calendar_events").select("id, day, day_to, kind, time_from, time_to, title, note, jobs(title)").eq("company_id", cid)
       .lte("day", in14).or(`day_to.gte.${today},and(day_to.is.null,day.gte.${today})`).order("day").order("time_from", { nullsFirst: true }).limit(20),
     supabase.rpc("my_alert_settings", { p_company: cid }),
+    // převzaté faktury z jiného programu: nezaplacené + zaplacené v posledních 6 měsících (příjmy)
+    supabase.from("imported_invoices").select("total, due_date, paid_on, payment_status").eq("company_id", cid).eq("currency", "CZK")
+      .or(`payment_status.eq.unpaid,paid_on.gte.${firstMonth}-01`).limit(2000),
   ]);
   const guide = guideData as { saved?: boolean; verified?: boolean } | null;
 
@@ -82,16 +85,22 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
 
   type OpenDoc = { id: string; number: string; total_due: string; due_date: string | null; clients: { name: string } | null };
   const openDocs = (open ?? []) as unknown as OpenDoc[];
-  const unpaid = openDocs.reduce((s, d) => s + toHundredths(d.total_due), 0);
+  const imported = (importedOpen ?? []) as { total: string; due_date: string | null; paid_on: string | null; payment_status: string }[];
+  const importedUnpaid = imported.filter((i) => i.payment_status === "unpaid");
+  const importedOverdue = importedUnpaid.filter((i) => i.due_date && i.due_date < today);
+  const unpaid = openDocs.reduce((s, d) => s + toHundredths(d.total_due), 0) + importedUnpaid.reduce((s, i) => s + toHundredths(i.total), 0);
   const overdueDocs = openDocs.filter((d) => d.due_date && d.due_date < today);
-  const overdue = overdueDocs.reduce((s, d) => s + toHundredths(d.total_due), 0);
+  const overdue = overdueDocs.reduce((s, d) => s + toHundredths(d.total_due), 0) + importedOverdue.reduce((s, i) => s + toHundredths(i.total), 0);
+  const overdueCount = overdueDocs.length + importedOverdue.length;
+  const unpaidCount = openDocs.length + importedUnpaid.length;
   const lowStock = (stockMin ?? []).filter((i) => Number(i.qty) <= Number(i.min_qty)).length;
 
   // Příjmy (přijaté platby) a výdaje (účtenky a přijaté faktury) po měsících, s DPH.
   const months = Array.from({ length: 6 }, (_, i) => shiftMonth(firstMonth, i));
   const cash = months.map((ym) => ({
     ym,
-    income: (pays ?? []).filter((p) => p.paid_on.startsWith(ym)).reduce((s, p) => s + toHundredths(p.amount), 0),
+    income: (pays ?? []).filter((p) => p.paid_on.startsWith(ym)).reduce((s, p) => s + toHundredths(p.amount), 0)
+      + imported.filter((i) => i.paid_on?.startsWith(ym)).reduce((s, i) => s + toHundredths(i.total), 0),
     spent: (exps ?? []).filter((e) => e.issue_date.startsWith(ym)).reduce((s, e) => s + toHundredths(e.total), 0),
   }));
   const now = cash[cash.length - 1]!;
@@ -121,7 +130,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
   ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10);
 
   const todos = [
-    overdueDocs.length > 0 && { href: "/app/faktury?f=po-splatnosti", bad: true, text: `${plural(overdueDocs.length, "faktura je", "faktury jsou", "faktur je")} po splatnosti`, action: "Poslat upomínku" },
+    overdueCount > 0 && { href: "/app/faktury?f=po-splatnosti", bad: true, text: `${plural(overdueCount, "faktura je", "faktury jsou", "faktur je")} po splatnosti`, action: "Poslat upomínku" },
     (doneCount ?? 0) > 0 && { href: "/app/zakazky?stav=done", text: `${plural(doneCount ?? 0, "dokončená zakázka čeká", "dokončené zakázky čekají", "dokončených zakázek čeká")} na fakturu`, action: "Vyfakturovat" },
     (inquiryCount ?? 0) > 0 && { href: "/app/zakazky?stav=inquiry", text: `${plural(inquiryCount ?? 0, "poptávka čeká", "poptávky čekají", "poptávek čeká")} na nabídku`, action: "Spočítat a poslat" },
     (staleQuotes ?? 0) > 0 && { href: "/app/zakazky?stav=quote_sent", text: `${plural(staleQuotes ?? 0, "nabídka je", "nabídky jsou", "nabídek je")} bez odpovědi déle než týden`, action: "Připomenout se" },
@@ -174,7 +183,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
         <Stat label="Aktivní zakázky" value={String(activeCount ?? 0)} sub="odsouhlasené a probíhající" href="/app/zakazky?stav=approved" />
         <Stat label="Dokončené tento měsíc" value={String(finishedThisMonth)} sub={(doneCount ?? 0) > 0 ? `${doneCount} čeká na fakturu` : "vše vyfakturováno"} href="/app/zakazky?stav=done" />
         <Stat label="Čekající nabídky" value={String(quoteJobs?.length ?? 0)} sub={(staleQuotes ?? 0) > 0 ? `${staleQuotes} déle než týden` : "zákazník ještě nerozhodl"} href="/app/zakazky?stav=quote_sent" />
-        <Stat label="Neuhrazené faktury" value={kc0(unpaid)} sub={overdue > 0 ? `po splatnosti ${kc0(overdue)}` : `${plural(openDocs.length, "faktura", "faktury", "faktur")}`} href="/app/faktury?f=nezaplacene" bad={overdue > 0} />
+        <Stat label="Neuhrazené faktury" value={kc0(unpaid)} sub={overdue > 0 ? `po splatnosti ${kc0(overdue)}` : `${plural(unpaidCount, "faktura", "faktury", "faktur")}`} href="/app/faktury?f=nezaplacene" bad={overdue > 0} />
       </div>
 
       <section className="card" aria-labelledby="mesic">

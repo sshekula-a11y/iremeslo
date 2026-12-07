@@ -1,5 +1,5 @@
 /** Stav faktury pro člověka: zaplacená, po splatnosti, čeká na platbu. */
-export type DocState = "paid" | "overdue" | "unpaid" | "info";
+export type DocState = "paid" | "overdue" | "unpaid" | "info" | "unknown";
 
 export function docState(type: string, status: string, dueDate: string | null, today: string): DocState {
   if (!["invoice", "invoice_non_payer", "advance"].includes(type)) return "info";
@@ -13,6 +13,7 @@ const STYLES: Record<DocState, [string, string]> = {
   overdue: ["bg-warn-soft text-warn", "Po splatnosti"],
   unpaid: ["bg-accent-soft text-accent-ink", "Čeká na platbu"],
   info: ["bg-paper text-muted ring-1 ring-line", "Vystaveno"],
+  unknown: ["bg-paper text-muted ring-1 ring-line", "Platba neověřena"],
 };
 
 export function DocStatusBadge({ state }: { state: DocState }) {

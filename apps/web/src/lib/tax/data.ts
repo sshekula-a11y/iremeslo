@@ -30,7 +30,7 @@ export async function yearData(companyId: string, year: number, vatPayer: boolea
     supabase.from("payments")
       .select("paid_on, amount, documents(type, number, vat_mode, customer:snapshot->customer->>name, recap:snapshot->recap, rate:snapshot->advanceVatRate)")
       .eq("company_id", companyId).gte("paid_on", from).lte("paid_on", to).limit(5000),
-    supabase.from("imported_invoices").select("number, kind, issue_date, paid_on, total, currency, customer_name")
+    supabase.from("imported_invoices").select("number, kind, issue_date, paid_on, total, currency, customer_name, payment_status")
       .eq("company_id", companyId).or(`and(paid_on.gte.${from},paid_on.lte.${to}),and(paid_on.is.null,issue_date.gte.${from},issue_date.lte.${to})`).limit(5000),
     supabase.from("expenses").select("issue_date, total, vat_base, currency, category, supplier_name, doc_number")
       .eq("company_id", companyId).gte("issue_date", from).lte("issue_date", to).limit(5000),
@@ -59,8 +59,9 @@ export async function yearData(companyId: string, year: number, vatPayer: boolea
     monthly[Number(p.paid_on.slice(5, 7)) - 1].income += amount;
     incomeRows.push({ date: p.paid_on, doc: d.number, customer: d.customer ?? "", amount });
   }
-  for (const i of (imp.data ?? []) as { number: string; kind: string; issue_date: string | null; paid_on: string | null; total: string; currency: string; customer_name: string | null }[]) {
-    if (i.currency !== "CZK") continue;
+  for (const i of (imp.data ?? []) as { number: string; kind: string; issue_date: string | null; paid_on: string | null; total: string; currency: string; customer_name: string | null; payment_status: string }[]) {
+    // označená jako nezaplacená = zatím žádný příjem; neověřená = počítáme se zaplacením v roce vystavení
+    if (i.currency !== "CZK" || i.payment_status === "unpaid") continue;
     const date = i.paid_on ?? i.issue_date;
     if (!date) continue;
     const amount = Number(i.total);

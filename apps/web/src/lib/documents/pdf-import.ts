@@ -18,6 +18,13 @@ export interface ParsedInvoice {
   total: string; // „94740.00“
   vatPayer: boolean | null;
   source: string;
+  /** doplňkové údaje (když je doklad obsahuje) */
+  variableSymbol?: string;
+  taxableDate?: string;
+  vatBase?: string;
+  vatAmount?: string;
+  /** doklad sám říká, že je uhrazený (true), nebo že se má platit (false); null = nevíme */
+  paid?: boolean | null;
 }
 
 /**
@@ -100,9 +107,24 @@ export function parseInvoiceLines(lines: Line[], fileName = ""): ParsedInvoice {
   const vatPayer = /neplátce DPH|není plátce|nejsem plátce/i.test(all) ? false : /DIČ|DPH\s*\d{1,2}\s*%/.test(all) ? true : null;
   const source = all.match(/Vygenerováno pomocí ([\w.-]+)/)?.[1] ?? all.match(/(Fakturoid|iDoklad|Pohoda|Money S3|ABRA)/i)?.[1] ?? "";
 
+  const vs = all.match(/Variabiln[ií]\s+symbol\s*:?\s*(\d{1,10})\b/i)?.[1] ?? "";
+  const lastAmount = (label: RegExp) => {
+    const l = [...lines].reverse().find((x) => label.test(x.text) && /\d/.test(x.text));
+    return l ? amount(l.text) : "";
+  };
+  const vatBase = vatPayer ? lastAmount(/celkem\s+bez\s+DPH|z[aá]klad\s+(?:dan[eě]\s+)?celkem|celkem\s+z[aá]klad/i) : "";
+  const vatAmount = vatPayer ? lastAmount(/^(?:DPH\s+celkem|celkem\s+DPH|v[yý][sš]e\s+DPH\s+celkem)\b/i) : "";
+  const zeroDue = totalLine ? /k\s+úhradě[^\d]*0,00/i.test(totalLine.text) : false;
+  const paid = /\b(?:UHRAZENO|ZAPLACENO)\b(?!\s+z[aá]loh)|Neplaťte|Nehraďte|již\s+(?:bylo\s+)?uhrazen/.test(all) || zeroDue ? true : null;
+
   return {
     kind: advance ? "advance" : "invoice",
     number,
+    variableSymbol: vs,
+    taxableDate: dateAfter(lines, /Datum (?:uskutečnění )?zdaniteln[eé]ho plnění|DUZP|Datum plnění/i),
+    vatBase,
+    vatAmount,
+    paid,
     issueDate: dateAfter(lines, /Datum vystavení/i),
     dueDate: dateAfter(lines, /Datum splatnosti|Splatnost/i),
     customerName,

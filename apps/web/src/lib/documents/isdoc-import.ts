@@ -10,6 +10,11 @@ export function parseIsdoc(xml: string): ParsedInvoice | null {
   const monetary = xml.match(/<LegalMonetaryTotal>([\s\S]*?)<\/LegalMonetaryTotal>/)?.[1] ?? "";
   const total = Number(tag(monetary, "PayableAmount") || tag(monetary, "TaxInclusiveAmount"));
   const docType = tag(xml, "DocumentType");
+  const taxExcl = Number(tag(monetary, "TaxExclusiveAmount"));
+  const taxIncl = Number(tag(monetary, "TaxInclusiveAmount"));
+  const vatApplicable = tag(xml, "VATApplicable") === "true";
+  const payable = Number(tag(monetary, "PayableAmount"));
+  const paidDeposits = Number(tag(monetary, "AlreadyClaimedTaxInclusiveAmount") || tag(monetary, "PaidDepositsAmount") || "0");
   return {
     // 4 = zálohová faktura; FakturaOnline dává zálohám 5 (daňový doklad k platbě)
     kind: docType === "4" || docType === "5" ? "advance" : "invoice",
@@ -19,7 +24,13 @@ export function parseIsdoc(xml: string): ParsedInvoice | null {
     customerName: tag(customer.match(/<PartyName>[\s\S]*?<\/PartyName>/)?.[0] ?? "", "Name"),
     customerIco: ico ? ico.padStart(8, "0").slice(-8) : "",
     total: Number.isFinite(total) ? total.toFixed(2) : "",
-    vatPayer: tag(xml, "VATApplicable") === "true",
+    vatPayer: vatApplicable,
     source: tag(xml, "IssuingSystem") || "ISDOC",
+    variableSymbol: (tag(xml, "VariableSymbol").match(/^\d{1,10}$/) ?? [""])[0],
+    taxableDate: tag(xml, "TaxPointDate"),
+    vatBase: vatApplicable && Number.isFinite(taxExcl) && tag(monetary, "TaxExclusiveAmount") ? taxExcl.toFixed(2) : "",
+    vatAmount: vatApplicable && Number.isFinite(taxExcl) && Number.isFinite(taxIncl) && tag(monetary, "TaxInclusiveAmount") ? (taxIncl - taxExcl).toFixed(2) : "",
+    // k úhradě 0 po odečtení záloh = zaplaceno zálohou
+    paid: tag(monetary, "PayableAmount") && payable === 0 && taxIncl > 0 && paidDeposits > 0 ? true : null,
   };
 }
