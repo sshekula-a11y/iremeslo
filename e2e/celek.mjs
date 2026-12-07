@@ -981,8 +981,11 @@ async function moduly(page, errors, jobUrl, run) {
     await page.fill("#c-city", "Brno");
     await visible(page, "button", /^Uložit zákazníka$/).click();
     await ok("Uloženo: Petra Testová");
+    expect((await page.inputValue("#c-first")) === "", "po uložení se formulář nevyčistil");
     // firma: IČO povinné, název z ARES (zkušební IČO v ARES není – název se doplní ručně), účet, telefon, e-mail
-    await page.locator("[data-testid=zakaznik-company]").check({ force: true });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator("label", { hasText: /^Firma \(IČO\)$/ }).click();
+    await page.waitForSelector("#c-ico");
     expect(await page.locator("#c-first").count() === 0, "u firmy se nemá ptát na jméno a příjmení");
     await page.fill("#c-ico", "00000019");
     await page.fill("#c-name", "TEST e2e zákazník firma");
@@ -1397,7 +1400,7 @@ async function aresSamo(page) {
   const filled = (sel) => page.waitForFunction((s) => (document.querySelector(s)?.value ?? "").trim().length > 2, sel, { timeout: 30000 });
   await step("ARES: IČO doplní údaje samo – zákazník, faktura, výdaj, pokladní doklad, nastavení", async () => {
     await page.goto(base + "/app/zakaznici", { waitUntil: "networkidle" });
-    await page.locator("[data-testid=zakaznik-company]").check({ force: true });
+    await page.locator("label", { hasText: /^Firma \(IČO\)$/ }).click();
     await page.fill("#c-ico", ICO);
     await filled("#c-name");
     expect(/ČEZ/i.test(await page.inputValue("#c-name")), `zákazník: název ${await page.inputValue("#c-name")}`);
