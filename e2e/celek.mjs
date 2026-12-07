@@ -965,15 +965,38 @@ async function moduly(page, errors, jobUrl, run) {
     await ok("Uloženo");
   }, page);
 
-  await step("zákazníci: nový zákazník", async () => {
+  await step("zákazníci: nová soukromá osoba (jméno, příjmení, telefon, e-mail, účet, adresa) a firma podle IČO", async () => {
     await page.goto(base + "/app/zakaznici", { waitUntil: "networkidle" });
-    await page.fill("#c-name", "Petra Testová");
+    // soukromá osoba: bez IČO, jméno a příjmení zvlášť, kontrola čísla účtu už při psaní
+    expect(await page.locator("#c-ico").count() === 0, "u soukromé osoby se nemá ptát na IČO");
+    await page.fill("#c-first", "Petra");
+    await page.fill("#c-last", "Testová");
+    await page.fill("#c-phone", "+420 777 123 456");
     await page.fill("#c-email", "delivered+e2e-zakaznik@resend.dev");
+    await page.fill("#c-account", "123456789/0800");
+    await page.locator("#c-account").blur();
+    await page.waitForSelector("#c-account-err", { timeout: 5000 });
+    await page.fill("#c-account", "2225294002/5500");
     await page.fill("#c-street", "Lipová 12");
+    await page.fill("#c-city", "Brno");
     await visible(page, "button", /^Uložit zákazníka$/).click();
     await ok("Uloženo: Petra Testová");
+    // firma: IČO povinné, název z ARES (zkušební IČO v ARES není – název se doplní ručně), účet, telefon, e-mail
+    await page.locator("[data-testid=zakaznik-company]").check({ force: true });
+    expect(await page.locator("#c-first").count() === 0, "u firmy se nemá ptát na jméno a příjmení");
+    await page.fill("#c-ico", "00000019");
+    await page.fill("#c-name", "TEST e2e zákazník firma");
+    await page.fill("#c-phone", "+420 777 654 321");
+    await page.fill("#c-email", "delivered+e2e-zakaznik-firma@resend.dev");
+    await page.fill("#c-account", "CZ65 0800 0000 1920 0014 5399");
+    await visible(page, "button", /^Uložit zákazníka$/).click();
+    await ok("Uloženo: TEST e2e zákazník firma");
     await page.reload({ waitUntil: "networkidle" });
-    expect((await page.locator("main").innerText()).includes("Petra Testová"), "zákazník chybí v seznamu");
+    const list = await page.locator("main").innerText();
+    expect(list.includes("Petra Testová") && list.includes("TEST e2e zákazník firma"), "zákazníci chybí v seznamu");
+    expect(list.includes("Účet 2225294002/5500"), "u soukromé osoby chybí číslo účtu");
+    expect(list.includes("Účet CZ6508000000192000145399"), "u firmy chybí číslo účtu (IBAN)");
+    expect(list.includes("IČO 00000019"), "u firmy chybí IČO");
   }, page);
 
   await step("zaměstnanci: nový zaměstnanec se sazbou", async () => {
@@ -1374,10 +1397,12 @@ async function aresSamo(page) {
   const filled = (sel) => page.waitForFunction((s) => (document.querySelector(s)?.value ?? "").trim().length > 2, sel, { timeout: 30000 });
   await step("ARES: IČO doplní údaje samo – zákazník, faktura, výdaj, pokladní doklad, nastavení", async () => {
     await page.goto(base + "/app/zakaznici", { waitUntil: "networkidle" });
+    await page.locator("[data-testid=zakaznik-company]").check({ force: true });
     await page.fill("#c-ico", ICO);
     await filled("#c-name");
     expect(/ČEZ/i.test(await page.inputValue("#c-name")), `zákazník: název ${await page.inputValue("#c-name")}`);
     expect(/^CZ\d+/.test(await page.inputValue("#c-dic")), `zákazník: DIČ ${await page.inputValue("#c-dic")}`);
+    expect((await page.inputValue("#c-city")).trim() !== "", "zákazník: sídlo firmy se z ARES nenačetlo");
 
     await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
     if (await page.locator("#q-client").count()) await page.selectOption("#q-client", "");

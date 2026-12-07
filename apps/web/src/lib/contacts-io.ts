@@ -17,6 +17,8 @@ export interface ContactRow {
   zip: string;
   contact_person: string;
   note: string;
+  /** číslo účtu nebo IBAN (jen tabulky; vCard ho nemá) */
+  bank_account?: string;
 }
 
 export const emptyRow = (): ContactRow => ({ kind: "person", name: "", ico: "", dic: "", phone: "", email: "", street: "", city: "", zip: "", contact_person: "", note: "" });
@@ -120,6 +122,7 @@ function columnOf(header: string): Col | null {
   if (/(psc|zip|postal|postcode)/.test(h)) return "zip";
   if (/(obec|mesto|city|town|locality)/.test(h)) return "city";
   if (/(ulice|adresa|street|address)/.test(h)) return h.includes("2") ? "street2" : "street";
+  if (/(cislo uctu|^ucet$|bankovni ucet|bank account|account number|^iban$)/.test(h)) return "bank_account";
   if (/(poznamka|note|notes)/.test(h)) return "note";
   return null;
 }
@@ -219,8 +222,8 @@ export function parseXlsx(bytes: Uint8Array): string[][] {
   return table;
 }
 
-export const TABLE_HEADER = ["Typ", "Jméno nebo název", "IČO", "DIČ", "Telefon", "E-mail", "Ulice", "Obec", "PSČ", "Kontaktní osoba", "Poznámka"];
-export const tableRow = (r: ContactRow) => [r.kind === "company" ? "Firma" : "Osoba", r.name, r.ico, r.dic, r.phone, r.email, r.street, r.city, r.zip, r.contact_person, r.note];
+export const TABLE_HEADER = ["Typ", "Jméno nebo název", "IČO", "DIČ", "Telefon", "E-mail", "Ulice", "Obec", "PSČ", "Kontaktní osoba", "Poznámka", "Číslo účtu"];
+export const tableRow = (r: ContactRow) => [r.kind === "company" ? "Firma" : "Osoba", r.name, r.ico, r.dic, r.phone, r.email, r.street, r.city, r.zip, r.contact_person, r.note, r.bank_account ?? ""];
 
 /** Jednoduchý XLSX (jeden list, tučné záhlaví) – otevře ho Excel, Numbers i LibreOffice. */
 export function buildXlsx(table: string[][], sheetName = "Zákazníci"): Uint8Array {

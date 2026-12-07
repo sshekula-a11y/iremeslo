@@ -66,6 +66,8 @@ select t_login('00000000-0000-0000-0000-00000000000a');
 select register_company('Firma A s.r.o.', '25020137', 'CZ25020137', 'Hybernská 1', 'Praha', '11000', true) as company_a \gset
 
 insert into clients (company_id, kind, name, email) values (:'company_a', 'person', 'Jan Novák', 'jan@novak.cz') returning id as client_a \gset
+select t_eq(t_affected(format($q$update clients set bank_account = '2225294002/5500' where id = %L$q$, :'client_a')), 1, '082: číslo účtu zákazníka jde uložit');
+select t_fails(format($q$update clients set bank_account = 'x' where id = %L$q$, :'client_a'), '082: nesmyslně krátké číslo účtu databáze odmítne');
 insert into employees (company_id, name, rate_day, user_id) values (:'company_a', 'Petr Pracovník', 2500, '00000000-0000-0000-0000-0000000000a2') returning id as emp_a \gset
 select t_fails(format($q$insert into memberships (company_id, user_id, role) values (%L, %L, 'office')$q$, :'company_a', '00000000-0000-0000-0000-0000000000a1'),
   'ani majitel nepřidá člena přímým zápisem (jen přes pozvánku)');

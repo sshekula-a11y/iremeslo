@@ -11,7 +11,7 @@ export default async function ClientsPage() {
   const supabase = await createClient();
   const { data: clients } = await supabase
     .from("clients")
-    .select("id, kind, name, ico, email, phone, city")
+    .select("id, kind, name, ico, email, phone, city, bank_account")
     .eq("company_id", company.id)
     .order("name");
 
@@ -26,7 +26,8 @@ export default async function ClientsPage() {
                 <div className="min-w-0">
                   <p className="font-semibold">{c.name}</p>
                   <p className="text-[13px] text-muted">
-                    {[c.kind === "company" ? (c.ico ? `IČO ${c.ico}` : "Firma") : "Osoba", c.city].filter(Boolean).join(" · ")}
+                    {[c.kind === "company" ? (c.ico ? `IČO ${c.ico}` : "Firma") : "Soukromá osoba", c.city].filter(Boolean).join(" · ")}
+                    {c.bank_account && <span className="num block" data-testid="zakaznik-ucet">Účet {c.bank_account}</span>}
                   </p>
                 </div>
                 <div className="flex min-w-0 flex-wrap gap-x-3 text-[14px]">

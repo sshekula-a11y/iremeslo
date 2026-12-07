@@ -2,17 +2,20 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { isValidIco } from "@iremeslo/core";
+import { isValidIco, isValidIban, normalizeIban, parseCzAccount } from "@iremeslo/core";
 import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
 const schema = z.object({
   kind: z.enum(["person", "company"]),
-  name: z.string().trim().min(1).max(200),
+  first: z.string().trim().max(100),
+  last: z.string().trim().max(100),
+  name: z.string().trim().max(200),
   ico: z.string().trim().refine((v) => v === "" || isValidIco(v)),
   dic: z.string().trim().toUpperCase().max(14),
   phone: z.string().trim().max(40),
   email: z.union([z.literal(""), z.string().trim().email()]),
+  account: z.string().max(60),
   street: z.string().trim().max(200),
   city: z.string().trim().max(100),
   zip: z.string().trim().max(10),
@@ -21,38 +24,62 @@ const schema = z.object({
 
 export type ClientState = { ok?: boolean; error?: string; message?: string };
 
-/** Nový zákazník z formuláře na /app/zakaznici. Chyby vrací jako text – formulář zůstane vyplněný. */
+/** Číslo účtu: český účet [předčíslí-]číslo/kód banky (kontrola modulo 11) nebo IBAN. Vrací uložitelný tvar, nebo chybu. */
+async function normalizeClientAccount(raw: string): Promise<{ value: string | null } | { error: string }> {
+  const s = raw.replace(/\s/g, "");
+  if (!s) return { value: null };
+  if (/^[A-Za-z]{2}\d/.test(s)) {
+    const iban = normalizeIban(s);
+    return isValidIban(iban) ? { value: iban } : { error: "IBAN zákazníka není platný." };
+  }
+  try {
+    const a = parseCzAccount(s);
+    return { value: `${a.prefix ? `${a.prefix}-` : ""}${a.number}/${a.bankCode}` };
+  } catch (e) {
+    return { error: `Číslo účtu: ${e instanceof Error ? e.message : "neplatné"}.` };
+  }
+}
+
+/**
+ * Nový zákazník z formuláře na /app/zakaznici. Soukromá osoba: jméno + příjmení (uloží se jako „Jméno Příjmení“), adresa.
+ * Firma: povinné IČO (název, DIČ a sídlo doplní ARES). Obojí: telefon, e-mail, číslo účtu.
+ * Chyby vrací jako text – formulář zůstane vyplněný.
+ */
 export async function addClient(_: ClientState, form: FormData): Promise<ClientState> {
   const company = await requireStaff();
+  const str = (k: string) => String(form.get(k) ?? "");
   const parsed = schema.safeParse({
     kind: form.get("kind") ?? "person",
-    name: form.get("name"),
-    ico: form.get("ico") ?? "",
-    dic: form.get("dic") ?? "",
-    phone: form.get("phone") ?? "",
-    email: form.get("email") ?? "",
-    street: form.get("street") ?? "",
-    city: form.get("city") ?? "",
-    zip: form.get("zip") ?? "",
+    first: str("first_name"), last: str("last_name"), name: str("name"),
+    ico: str("ico"), dic: str("dic"), phone: str("phone"), email: str("email"), account: str("bank_account"),
+    street: str("street"), city: str("city"), zip: str("zip"),
     consent: form.get("consent") === "on",
   });
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
     return { error: field === "ico" ? "IČO nemá správný tvar – zkontrolujte, prosím, všech 8 číslic."
       : field === "email" ? "E-mail nemá správný tvar."
-      : field === "name" ? "Vyplňte jméno nebo název zákazníka."
       : "Zkontrolujte, prosím, vyplněné údaje." };
   }
   const v = parsed.data;
+  const isCompany = v.kind === "company";
+  if (isCompany && !v.ico) return { error: "U firmy vyplňte IČO – název a sídlo podle něj načteme z ARES." };
+  if (isCompany && !v.name) return { error: "Vyplňte název firmy (načte se z ARES podle IČO)." };
+  if (!isCompany && (!v.first || !v.last)) return { error: "Vyplňte jméno i příjmení zákazníka." };
+  const name = isCompany ? v.name : `${v.first} ${v.last}`.slice(0, 200);
+  const acc = await normalizeClientAccount(v.account);
+  if ("error" in acc) return { error: acc.error };
+
   const supabase = await createClient();
   const { error } = await supabase.from("clients").insert({
     company_id: company.id,
     kind: v.kind,
-    name: v.name,
-    ico: v.ico ? v.ico.padStart(8, "0") : null,
-    dic: v.kind === "company" && v.dic ? v.dic : null,
+    name,
+    ico: isCompany && v.ico ? v.ico.padStart(8, "0") : null,
+    dic: isCompany && v.dic ? v.dic : null,
     phone: v.phone || null,
     email: v.email || null,
+    bank_account: acc.value,
     street: v.street || null,
     city: v.city || null,
     zip: v.zip || null,
@@ -61,7 +88,7 @@ export async function addClient(_: ClientState, form: FormData): Promise<ClientS
   });
   if (error) return { error: "Zákazníka se nepodařilo uložit. Zkuste to prosím znovu." };
   revalidatePath("/app/zakaznici");
-  return { ok: true, message: `Uloženo: ${v.name}` };
+  return { ok: true, message: `Uloženo: ${name}` };
 }
 
 // ---------------------------------------------------------------------------
@@ -70,7 +97,7 @@ export async function addClient(_: ClientState, form: FormData): Promise<ClientS
 
 export interface ImportRow {
   kind: "person" | "company"; name: string; ico: string; dic: string; phone: string; email: string;
-  street: string; city: string; zip: string; contact_person: string; note: string;
+  street: string; city: string; zip: string; contact_person: string; note: string; bank_account?: string;
 }
 export type ImportResult = { ok: true; inserted: number; duplicates: number; fixed: number } | { ok: false; error: string };
 
@@ -111,7 +138,12 @@ export async function importClients(rows: ImportRow[]): Promise<ImportResult> {
       name, ico: ico || null, dic: s(raw.dic, 14).toUpperCase() || null, phone: s(raw.phone, 40) || null, email: mail || null,
       street: s(raw.street, 200) || null, city: s(raw.city, 100) || null, zip: s(raw.zip, 10) || null,
       contact_person: s(raw.contact_person, 200) || null, note: s(raw.note, 1000) || null,
+      bank_account: null as string | null,
     };
+    if (raw.bank_account) {
+      const acc = await normalizeClientAccount(s(raw.bank_account, 60));
+      if ("error" in acc) fixed++; else row.bank_account = acc.value;
+    }
     const k = keys(row);
     if (k.some((x) => seen.has(x))) { duplicates++; continue; }
     for (const x of k) seen.add(x);
@@ -130,10 +162,10 @@ export async function exportClients(): Promise<ImportRow[]> {
   const company = await requireStaff();
   const supabase = await createClient();
   const { data } = await supabase.from("clients")
-    .select("kind, name, ico, dic, phone, email, street, city, zip, contact_person, note")
+    .select("kind, name, ico, dic, phone, email, street, city, zip, contact_person, note, bank_account")
     .eq("company_id", company.id).order("name");
   return (data ?? []).map((c) => ({
     kind: c.kind as ImportRow["kind"], name: c.name, ico: c.ico ?? "", dic: c.dic ?? "", phone: c.phone ?? "", email: c.email ?? "",
-    street: c.street ?? "", city: c.city ?? "", zip: c.zip ?? "", contact_person: c.contact_person ?? "", note: c.note ?? "",
+    street: c.street ?? "", city: c.city ?? "", zip: c.zip ?? "", contact_person: c.contact_person ?? "", note: c.note ?? "", bank_account: c.bank_account ?? "",
   }));
 }
