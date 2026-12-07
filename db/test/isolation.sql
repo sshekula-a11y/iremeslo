@@ -1014,9 +1014,11 @@ values ('open', now(), 'uklid', 'praha', 'Úklid kanceláří Praha', 'Pravideln
 select app.process_inquiry_alerts('instant') \g /dev/null
 select t_eq((select count(*)::int from net._test_requests where body -> 'to' ->> 0 = :'owner_a'), 0, 'ukázky a cizí obory se neposílají');
 
+insert into inquiry_alert_settings (company_id) values (:'company_a') on conflict do nothing;
 set role authenticated;
 select t_login('00000000-0000-0000-0000-00000000000a');
 select t_text(my_alert_settings(:'company_a') ->> 'frequency', 'instant', 'výchozí frekvence je ihned');
+select t_text(my_alert_settings(:'company_a') ->> 'saved', 'false', '081: automaticky založené nastavení není uložená oblast');
 select save_alert_settings(:'company_a', true, 'instant', array['praha']);
 select t_text(my_alert_settings(:'company_a') ->> 'saved', 'true', '081: průvodce pozná uloženou oblast působení');
 select t_fails('select * from inquiry_alert_settings', 'nastavení (s tokenem k odhlášení) není přímo čitelné');

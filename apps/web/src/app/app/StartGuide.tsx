@@ -3,7 +3,7 @@ import Link from "next/link";
 /**
  * Průvodce pro novou firmu na přehledu: tři kroky k prvním poptávkám (specializace → oblast působení → ověření IČO v ARES).
  * Vidí ho jen majitel (jen on může nastavení měnit) a zmizí, jakmile jsou všechny kroky hotové.
- * Oblast působení je „hotová“, když ji firma aspoň jednou uložila – i volba „Celá ČR“ (my_alert_settings.saved, 081).
+ * Oblast působení je „hotová“, když ji firma sama uložila – i volba „Celá ČR“ (area_saved_at → my_alert_settings.saved, 081).
  */
 export function StartGuide({ specializations, areaSaved, verified }: { specializations: number; areaSaved: boolean; verified: boolean }) {
   const steps = [
