@@ -1915,7 +1915,7 @@ async function soubory(page, jobUrl, st, tag, errors) {
     const pdf = await pdfFile(`jina-${tag}.pdf`, `<h1>Faktura č. PDF-${tag}</h1>
       <table style="width:100%"><tr><td style="width:50%"><b>DODAVATEL</b></td><td><b>ODBĚRATEL</b></td></tr>
       <tr><td>Malíř Novák</td><td>Odběratel PDF test</td></tr><tr><td>IČO 00000019</td><td>Brno</td></tr></table>
-      <p>Datum vystavení ${czDate(daysAgo(8))}</p><p>Datum splatnosti ${czDate(daysAgo(-6))}</p><p>Variabilní symbol: 7700${tag.replace(/\D/g, "").slice(-5)}</p><p>Neplátce DPH</p>
+      <p>Datum vystavení ${czDate(daysAgo(8))}</p><p>Datum splatnosti ${czDate(daysAgo(-6))}</p><p>Variabilní symbol: 770012345</p><p>Neplátce DPH</p>
       <p>Celkem k úhradě 2 500,00 Kč</p>`);
     await page.goto(base + "/app/faktury/import", { waitUntil: "networkidle" });
     await page.getByLabel("Vybrat faktury k převzetí").setInputFiles([isdoc, pdf]);
@@ -1929,7 +1929,7 @@ async function soubory(page, jobUrl, st, tag, errors) {
     expect(!/nepodařilo/.test(await msg.innerText()), await msg.innerText());
     await page.goto(base + "/app/faktury", { waitUntil: "networkidle" });
     const list = await page.locator("main").innerText();
-    expect(/Převzaté z jiného programu \(\d+\)/.test(list), "chybí sekce převzatých faktur");
+    expect(/Převzaté\s*2/.test(list), "chybí filtr Převzaté s počtem převzatých faktur");
     for (const n of [`ISD-${tag}`, `PDF-${tag}`]) expect(list.includes(n), `v seznamu chybí převzatá faktura ${n}`);
   }, page);
 
@@ -1941,7 +1941,7 @@ async function soubory(page, jobUrl, st, tag, errors) {
     expect(/2 převzatých faktur za 3\s710,00/.test(notice.replace(/[\u00a0\u202f]/g, " ")), `upozornění na neověřený stav: ${notice}`);
     // údaje přečtené z PDF (variabilní symbol)
     const pdfRow = page.getByTestId("prevzata-faktura").filter({ hasText: `PDF-${tag}` });
-    expect(/VS 7700\d+/.test(await pdfRow.innerText()), "u převzaté faktury chybí variabilní symbol z PDF");
+    expect(/VS 770012345/.test(await pdfRow.innerText()), "u převzaté faktury chybí variabilní symbol z PDF");
     // filtr „Platba neověřena“ → označit ISDOC fakturu jako zaplacenou
     await page.goto(base + "/app/faktury?f=neovereno", { waitUntil: "networkidle" });
     await page.getByLabel(`Vybrat fakturu ISD-${tag}`).check();
