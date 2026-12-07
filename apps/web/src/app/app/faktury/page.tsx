@@ -10,7 +10,7 @@ import { todayInPrague } from "@/lib/calendar";
 import { DOC_TYPE_LABELS } from "@/lib/documents/load";
 import { DocStatusBadge, docState, type DocState } from "@/components/DocStatusBadge";
 import { ImportedPdfLink } from "./ImportedPdfLink";
-import { ImportedBulkBar, RereadButton } from "./ImportedTools";
+import { ImportedBulkBar, QuickPaid, RereadButton } from "./ImportedTools";
 
 export const metadata: Metadata = { title: "Faktury" };
 
@@ -150,18 +150,20 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
       <div className="card divide-y divide-line">
         {shown.length === 0 && <p className="px-4 py-10 text-center text-muted">{filter ? "Žádné faktury v tomto filtru." : "Zatím žádné faktury. Vystavíte je tlačítkem „Vystavit fakturu“, nebo je převezmete z jiného programu (Další → Převzít z jiného programu)."}</p>}
         {shown.map((r) => r.from === "app" ? (
-          <Link key={r.key} href={`/app/doklady/${r.doc.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-paper">
-            <div className="min-w-0">
+          <div key={r.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-paper">
+            <Link href={`/app/doklady/${r.doc.id}`} className="min-w-0 flex-1">
               <p className="font-semibold"><span className="num">{r.doc.number}</span> <span className="font-normal text-muted">· {DOC_TYPE_LABELS[r.doc.type]}</span></p>
               <p className="truncate text-[13px] text-muted">
                 {r.doc.clients?.name ?? "—"} · vystaveno {formatDate(r.doc.issue_date)}{r.doc.due_date && r.doc.type !== "ddpp" ? ` · splatnost ${formatDate(r.doc.due_date)}` : ""}
               </p>
-            </div>
-            <div className="flex items-center gap-3">
+            </Link>
+            <div className="flex flex-wrap items-center justify-end gap-3">
               <span className="num font-semibold">{czk(r.doc.total_due)}</span>
+              <DueInfo state={r.state} due={r.doc.due_date} today={today} />
               <DocStatusBadge state={r.state} />
+              {(r.state === "unpaid" || r.state === "overdue") && <QuickPaid id={r.doc.id} number={r.doc.number} imported={false} today={today} />}
             </div>
-          </Link>
+          </div>
         ) : (
           <div key={r.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3" data-testid="prevzata-faktura">
             <label className="flex min-w-0 flex-1 items-start gap-3">
@@ -179,9 +181,11 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
                 )}
               </span>
             </label>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-end gap-3">
               <span className="num font-semibold">{r.inv.currency === "CZK" ? czk(r.inv.total) : `${r.inv.total} ${r.inv.currency}`}</span>
+              <DueInfo state={r.state} due={r.inv.due_date} today={today} />
               <DocStatusBadge state={r.state} />
+              {r.state !== "paid" && <QuickPaid id={r.inv.id} number={r.inv.number} imported today={today} />}
               {r.inv.pdf_path && <ImportedPdfLink id={r.inv.id} />}
             </div>
           </div>
@@ -199,4 +203,14 @@ function Card({ label, value, tone, testId }: { label: string; value: string; to
       <p className={`num font-display text-[22px] font-extrabold ${tone === "warn" ? "text-warn" : tone === "ok" ? "text-ok" : ""}`}>{value}</p>
     </div>
   );
+}
+
+/** Kolik dní zbývá do splatnosti, nebo kolik dní je faktura po splatnosti (jen u nezaplacených). */
+function DueInfo({ state, due, today }: { state: DocState; due: string | null; today: string }) {
+  if (!due || state === "paid" || state === "info") return null;
+  const days = Math.round((Date.parse(due) - Date.parse(today)) / 86_400_000);
+  const n = Math.abs(days);
+  const dni = n === 1 ? "den" : n >= 2 && n <= 4 ? "dny" : "dní";
+  const text = days === 0 ? "splatná dnes" : days > 0 ? `splatnost za ${n} ${dni}` : `${n} ${dni} po splatnosti`;
+  return <span className={`num text-[13px] font-medium ${days < 0 ? "text-warn" : days <= 3 ? "text-accent-ink" : "text-muted"}`} data-testid="dni-splatnost">{text}</span>;
 }

@@ -1959,9 +1959,17 @@ async function soubory(page, jobUrl, st, tag, errors) {
     await page.goto(base + "/app/faktury?f=nezaplacene", { waitUntil: "networkidle" });
     expect((await page.locator("main").innerText()).includes(`PDF-${tag}`), "faktura označená jako nezaplacená chybí v Čeká na platbu");
     expect(await page.getByTestId("prevzate-neovereno").count() === 0, "po označení nemá zůstat upozornění na neověřené faktury");
+    const pdfOpen = page.getByTestId("prevzata-faktura").filter({ hasText: `PDF-${tag}` });
+    expect(/splatnost za 6 dní/.test(await pdfOpen.innerText()), `chybí počet dní do splatnosti: ${await pdfOpen.innerText()}`);
     // tlačítko „Doplnit údaje z PDF“ projde bez chyby
     await page.getByTestId("prevzate-precist").click();
     await page.waitForSelector("p[role=status]:has-text('Přečteno')", { timeout: 60000 });
+    // rychlé „Zaplaceno“ přímo v řádku (s datem úhrady)
+    await page.getByRole("button", { name: `Označit fakturu PDF-${tag} jako zaplacenou` }).click();
+    await page.getByTestId("rychle-zaplaceno").getByRole("button", { name: "Potvrdit" }).click();
+    await page.waitForSelector("[data-testid=rychle-zaplaceno]", { state: "detached", timeout: 30000 });
+    await page.goto(base + "/app/faktury?f=zaplacene", { waitUntil: "networkidle" });
+    expect((await page.locator("main").innerText()).includes(`PDF-${tag}`), "po rychlém Zaplaceno chybí faktura mezi zaplacenými");
   }, page);
 }
 

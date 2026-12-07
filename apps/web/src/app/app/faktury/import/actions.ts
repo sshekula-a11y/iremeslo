@@ -172,6 +172,8 @@ export async function markImportedInvoices(form: FormData): Promise<MarkResult> 
   const ids = form.getAll("ids").map(String).filter((id) => /^[0-9a-f-]{36}$/.test(id)).slice(0, 500);
   const status = String(form.get("status") ?? "");
   const when = String(form.get("when") ?? "due");
+  const exact = String(form.get("date") ?? "");
+  if (exact && (!/^\d{4}-\d{2}-\d{2}$/.test(exact) || exact > todayInPrague())) return { ok: false, error: "Datum úhrady nemůže být v budoucnosti." };
   if (!ids.length) return { ok: false, error: "Vyberte aspoň jednu fakturu." };
   if (!["paid", "unpaid", "unknown"].includes(status)) return { ok: false, error: "Neplatný stav." };
   const supabase = await createClient();
@@ -180,7 +182,8 @@ export async function markImportedInvoices(form: FormData): Promise<MarkResult> 
   const today = todayInPrague();
   let changed = 0;
   for (const r of rows ?? []) {
-    const paidOn = status !== "paid" ? null : when === "today" ? today : (r.due_date && r.due_date < today ? r.due_date : null) ?? r.issue_date ?? today;
+    // bez přesného data: k datu splatnosti, pokud už minula, jinak dnes
+    const paidOn = status !== "paid" ? null : exact || (when === "today" ? today : r.due_date && r.due_date < today ? r.due_date : today);
     const { error } = await supabase.from("imported_invoices").update({ payment_status: status, paid_on: paidOn })
       .eq("company_id", company.id).eq("id", r.id);
     if (!error) changed++;

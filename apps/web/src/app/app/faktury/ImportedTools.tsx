@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { markImportedInvoices, rereadImportedInvoices } from "./import/actions";
+import { markPaid } from "../doklady/actions";
 
 const BULK_FORM = "prevzate-stav"; // stejné id používá page.tsx u zaškrtávacích políček
 
@@ -63,5 +64,46 @@ export function RereadButton() {
       </button>
       {msg && <p role="status" className="text-[13px] text-muted">{msg}</p>}
     </div>
+  );
+}
+
+/**
+ * Rychlé „Zaplaceno“ v řádku faktury: rozbalí datum úhrady (předvyplněno dnes) a potvrdí.
+ * Vlastní faktura → platba převodem (jako na detailu dokladu), převzatá → stav zaplaceno.
+ */
+export function QuickPaid({ id, number, imported, today }: { id: string; number: string; imported: boolean; today: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState(today);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  if (!open) {
+    return (
+      <button type="button" className="rounded-full border border-line bg-white px-3 py-1 text-[13px] font-semibold hover:bg-paper min-h-11 sm:min-h-0"
+        onClick={() => setOpen(true)} aria-label={`Označit fakturu ${number} jako zaplacenou`}>Zaplaceno</button>
+    );
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-2" data-testid="rychle-zaplaceno">
+      <input type="date" className="rounded-lg border border-line bg-white px-2 py-1 text-[14px]" value={date} max={today}
+        onChange={(e) => setDate(e.target.value)} aria-label="Datum úhrady" />
+      <button type="button" className="btn-dark min-h-11 px-3 py-1 sm:min-h-0" disabled={pending || !date}
+        onClick={() => start(async () => {
+          setError(null);
+          let res: { ok: boolean; error?: string };
+          if (imported) {
+            const fd = new FormData();
+            fd.append("ids", id); fd.append("status", "paid"); fd.append("date", date);
+            res = await markImportedInvoices(fd);
+          } else {
+            res = await markPaid(id, date, "bank");
+          }
+          if (!res.ok) { setError(res.error ?? "Nepodařilo se uložit."); return; }
+          setOpen(false);
+          router.refresh();
+        })}>{pending ? "Ukládám…" : "Potvrdit"}</button>
+      <button type="button" className="text-[13px] text-muted underline" onClick={() => setOpen(false)}>Zrušit</button>
+      {error && <span role="alert" className="w-full text-[13px] text-warn">{error}</span>}
+    </span>
   );
 }
