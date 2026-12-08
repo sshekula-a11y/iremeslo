@@ -141,6 +141,25 @@ async function verejne() {
     const hrefs = await page.locator("[data-testid=novinka], [data-testid=zaver] a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? a.querySelector("a")?.getAttribute("href")));
     expect(hrefs.includes("/funkce#nabidky") && hrefs.includes("/prihlaseni?rezim=registrace"), `/pro-remeslniky: odkazy ${hrefs.join(", ")}`);
   }, page);
+  await step("ověření řemeslníka podle IČO: z úvodu, výsledek z ARES, neplatné IČO, bez indexace výsledků", async () => {
+    await page.goto(base + "/", { waitUntil: "networkidle" });
+    await page.locator("[data-testid=overit-ico-uvod] input").fill("00006947");
+    await Promise.all([page.waitForURL(/\/overit-ico\?ico=00006947/, { timeout: 30000 }), page.locator("[data-testid=overit-ico-uvod] button").click()]);
+    await page.waitForLoadState("networkidle");
+    const out = page.locator("[data-testid=ico-vysledek], [data-testid=ico-chyba]");
+    expect(await out.count() === 1, "po ověření se neukázal výsledek ani chyba");
+    const txt = await out.innerText();
+    if (/ARES .*neodpovídá/.test(txt)) console.log("  (ARES neodpověděl – výsledek nelze zkontrolovat)");
+    else {
+      expect(await page.locator("[data-testid=ico-vysledek]").count() === 1, `IČO 00006947: ${txt.slice(0, 120)}`);
+      expect(/Ministerstvo financí/.test(txt) && /Plátce DPH/.test(txt) && /Existuje/.test(txt), `IČO 00006947: ${txt.slice(0, 200)}`);
+    }
+    expect(/noindex/.test(await page.locator("meta[name=robots]").getAttribute("content") ?? ""), "výsledek ověření IČO se nesmí indexovat");
+    await checkPage(page, "/overit-ico?ico=12345678", errors);
+    expect(/není platné/.test(await page.locator("[data-testid=ico-chyba]").innerText()), "neplatné IČO: chybí chyba");
+    await checkPage(page, "/overit-ico", errors);
+    expect(await page.locator("meta[name=robots]").count() === 0 || !/noindex/.test(await page.locator("meta[name=robots]").getAttribute("content")), "/overit-ico se má indexovat");
+  }, page);
   await step("nepřihlášený vidí v hlavičce Zadat poptávku, ne Do aplikace", async () => {
     await page.goto(base + "/poptavky", { waitUntil: "networkidle" });
     expect(await visible(page, "header a", /^Zadat poptávku$/).count() === 1, "chybí Zadat poptávku");

@@ -155,7 +155,7 @@ export function checkWork(descriptions: string[], trades: Trade[]): WorkCheck[] 
   return out;
 }
 
-const KIND_LABEL: Record<TradeKind, string> = { R: "řemeslná živnost", V: "vázaná živnost", K: "koncese", L: "obor volné živnosti" };
+export const KIND_LABEL: Record<TradeKind, string> = { R: "řemeslná živnost", V: "vázaná živnost", K: "koncese", L: "obor volné živnosti" };
 export const tradeKindLabel = (k: TradeKind) => KIND_LABEL[k];
 
 /** Jak živnost získat – stručně podle živnostenského zákona a sazebníku poplatků. */
