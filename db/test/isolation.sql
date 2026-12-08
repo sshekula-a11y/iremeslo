@@ -2060,6 +2060,7 @@ set role anon;
 select t_text((select path from search_categories('dsg', 1)), 'auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg', 'hledání: zkratka DSG najde konkrétní službu');
 select t_text((select path from search_categories('prevodofka automaticka', 1)), 'auto-moto/autoservisy/automaticke-prevodovky', 'hledání: bez diakritiky a s překlepem');
 select t_eq((select count(*)::int from search_categories('mytí fasady', 5) where path = 'cisteni-uklid/cisteni-fasad'), 1, 'hledání: synonymum „mytí fasády“');
+select t_eq((select count(*)::int from search_categories('nový plot', 1) where path like '%ploty-brany'), 1, 'hledání: celé synonymum ve víceslovném dotazu („nový plot“ → Ploty, brány)');
 select t_eq((select count(*)::int from search_categories('x', 5)), 0, 'hledání: jeden znak nic nevrací');
 select t_text((select classify_text('Cuká mi převodovka DSG na Octavii, prosím o opravu') -> 0 ->> 'path'), 'auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg', 'rozpoznání oboru z textu poptávky');
 select t_eq(((classify_text('Cuká mi převodovka DSG na Octavii') -> 0 ->> 'confidence')::numeric between 0 and 1)::int, 1, 'rozpoznání vrací jistotu 0–1');

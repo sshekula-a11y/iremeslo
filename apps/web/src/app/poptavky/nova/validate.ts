@@ -7,7 +7,8 @@ import { z } from "zod";
 import { REGION_LABEL, parseAmount } from "@/lib/inquiries";
 
 const schema = z.object({
-  title: z.string().trim().min(5, "Napište stručně, co poptáváte (alespoň 5 znaků).").max(120, "Název může mít nejvýše 120 znaků."),
+  title: z.string().trim().min(5, "Napište stručně, co poptáváte (alespoň 5 znaků).").max(120, "Název může mít nejvýše 120 znaků.")
+    .transform((v) => v.charAt(0).toLocaleUpperCase("cs") + v.slice(1)), // „montáž …“ → „Montáž …“ v seznamu
   quantity: z.string().trim().transform((v) => v.replace(/\s/g, "").replace(",", "."))
     .refine((v) => v === "" || (/^\d+(\.\d{1,2})?$/.test(v) && Number(v) > 0), "Rozsah zadejte jako číslo, např. 500."),
   unit: z.enum(["", "m2", "bm", "ks", "hod", "pausal"]),

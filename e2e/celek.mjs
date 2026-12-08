@@ -210,6 +210,9 @@ async function katalog(page, errors) {
   expect(tree.length >= 20 && tree.some((t) => t.children?.length), "/api/categories/tree bez stromu");
   const hits = await j(`/api/categories/search?q=${encodeURIComponent("prevodofka dsg")}`);
   expect(hits[0]?.path === "auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg", `hledání s překlepem: ${hits[0]?.path}`);
+  // víceslovný dotaz se slovem ze synonym: „nový plot“ → Ploty, brány (ne „živý plot“ z výsadby zeleně)
+  const plot = await j(`/api/categories/search?q=${encodeURIComponent("nový plot")}`);
+  expect(/ploty-brany$/.test(plot[0]?.path || ""), `hledání „nový plot“: ${plot[0]?.path}`);
   const node = await j("/api/categories/auto-moto/autoservisy/automaticke-prevodovky");
   expect(node.children?.length >= 3, "/api/categories/:slug bez podkategorií");
   const id = flat.find((c) => c.path === "auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg")?.id;
@@ -309,7 +312,7 @@ async function priprava() {
   // Testovací adresy Resendu: e-mail se opravdu odešle (ověříme ho), ale nikomu nepřijde.
   const email = `delivered+e2e-r-${run}@resend.dev`;
   const inquiryEmail = `delivered+e2e-${run}@resend.dev`;
-  const inquiryTitle = `TEST e2e ${run} Vymalování bytu`;
+  const inquiryTitle = `test e2e ${run} Vymalování bytu`; // malé písmeno: web ho zvětší
   const { page } = await newPage();
 
   await step("registrace řemeslníka", async () => {
@@ -563,6 +566,7 @@ async function testy() {
     expect(/zveřejněn|potvrzen/i.test(await z.locator("main").innerText()), "stránka nepotvrdila zveřejnění");
     await Promise.all([z.waitForURL(/\/poptavky\/[a-z0-9-]+-[0-9a-f]{8}$/, { timeout: 30000 }), z.click("a:has-text('Zobrazit poptávku')")]);
     const slug = new URL(z.url()).pathname.split("/").pop();
+    expect((await z.locator("h1").innerText()).startsWith(`Test e2e ${st.run}`), `název poptávky nezačíná velkým písmenem: ${await z.locator("h1").innerText()}`);
     expect(slug.startsWith(`test-e2e-${st.run}-vymalovani-bytu-brno-`), `adresa poptávky není z textu: ${slug}`);
     // stará adresa s ID (odkazy z e-mailů) trvale přesměruje na čitelnou, i s parametry
     const sb = await supabaseAs(st.email);

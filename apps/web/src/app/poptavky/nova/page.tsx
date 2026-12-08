@@ -28,7 +28,7 @@ export default async function NewInquiryPage({ searchParams }: PageProps<"/popta
         <Link href="/poptavky" className="text-[14px] text-muted hover:text-ink">← Poptávky</Link>
         <div>
           <h1 className="font-display text-[28px] font-extrabold leading-tight sm:text-[34px]">Zadat poptávku</h1>
-          <p className="mt-1 text-[16px] text-muted">Zdarma a bez registrace. Napište, co potřebujete, a kolik zhruba chcete zaplatit – poptávku hned pošleme firmám a řemeslníkům, kteří se na danou službu specializují ve vašem kraji.</p>
+          <p className="mt-1 text-[16px] text-muted">Zdarma a bez registrace. Napište, co potřebujete, a kolik zhruba chcete zaplatit – po potvrzení e-mailem ji hned pošleme firmám a řemeslníkům, kteří se na danou službu specializují ve vašem kraji.</p>
         </div>
         <InquiryForm today={todayInPrague()} initialPick={initialPick} />
       </div>
