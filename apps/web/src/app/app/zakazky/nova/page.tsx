@@ -61,7 +61,7 @@ export default async function NewJobPage({ searchParams }: PageProps<"/app/zakaz
         <p className="mb-4 rounded-xl bg-accent-soft px-4 py-3 text-[14px]" role="note">
           {goal === "kalkulace"
             ? "Spočítejte práci, materiál, lidi a výdaje – souhrn hned ukazuje cenu, náklady, výdělek a marži. Kalkulace se uloží jako zakázka ve stavu Poptávka."
-            : "Vyplňte zákazníka, práci a materiál a klepněte na „Vystavit nabídku“. Nabídka vznikne z této zakázky a pak ji zákazníkovi pošlete e-mailem nebo odkazem ke schválení."}
+            : "Vyplňte zákazníka (s e-mailem) a práci, dole klepněte na „Poslat ke schválení“. Zákazník dostane odkaz, cenu uvidí až v nabídce a jedním kliknutím ji přijme, nebo odmítne."}
         </p>
       )}
       {fromOffer && (

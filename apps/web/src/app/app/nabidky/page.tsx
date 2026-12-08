@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { czk, formatDate } from "@/lib/format";
 import { CATEGORY_LABEL } from "@/lib/inquiries";
 
-export const metadata: Metadata = { title: "Odeslané nabídky" };
+export const metadata: Metadata = { title: "Nabídky k poptávkám" };
 
 interface Offer {
   id: string; inquiry_id: string; title: string; city: string; category: string; inquiry_status: string;
@@ -33,7 +33,7 @@ export default async function OffersPage() {
     <div className="mx-auto max-w-4xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-[24px] font-extrabold">Odeslané nabídky</h1>
+          <h1 className="font-display text-[24px] font-extrabold">Nabídky k poptávkám</h1>
           <p className="text-[14px] text-muted">Nabídky k poptávkám zákazníků. Když vás zákazník vybere, uvidíte tu jeho kontakt.</p>
         </div>
         <Link href="/poptavky?moje=1" className="btn-primary">Najít poptávky</Link>

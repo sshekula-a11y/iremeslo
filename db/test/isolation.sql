@@ -1551,6 +1551,14 @@ reset role;
 select t_text((select status from jobs where id = :'job_a3'), 'quote_sent', '085: odeslání nabídky opraví stav Schváleno bez souhlasu zákazníka');
 select t_eq((select count(*)::int from pg_proc where proname in ('send_quote', 'process_quote_reminders') and prosrc like '%Cena celkem%'), 0, '085: e-mail s nabídkou ani připomínka neuvádí cenu');
 
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq((select count(*)::int from jsonb_array_elements(my_quotes(:'company_a')) e where e ->> 'id' = :'cn7' and e ->> 'sent_to' = 'delivered+cn7@resend.dev'), 1, '086: přehled nabídek ukáže odeslanou nabídku');
+select t_eq((select count(*)::int from jsonb_array_elements(my_quotes(:'company_a')) e where e ->> 'id' = :'cn1' and e ->> 'decision' = 'accepted'), 1, '086: přehled ukáže přijetí zákazníkem');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select my_quotes(%L)', :'company_a'), '086: cizí firma nabídky nevidí');
+reset role;
+
 -- ---------- zájemci o SVJ (042) ----------
 set role anon;
 select t_fails(format('select svj_waitlist_join(%L, %L)', 'spatny', 'vybor'), 'zájemce o SVJ musí mít platný e-mail');

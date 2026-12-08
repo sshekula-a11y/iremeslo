@@ -480,6 +480,12 @@ async function testy() {
     const row = page.locator(`a[href="${new URL(jobUrl).pathname}"]`).first();
     expect(/schválen|odsouhlasen/i.test(await row.innerText()), `stav zakázky se nezměnil: ${(await row.innerText()).replace(/\s+/g, " ")}`);
   }, page);
+  await step("menu Cenové nabídky: přehled se stavem od zákazníka", async () => {
+    await checkPage(page, "/app/cenove-nabidky", errors);
+    expect(await page.locator("a[href='/app/cenove-nabidky']").count() > 0, "v menu chybí Cenové nabídky");
+    const row = page.locator(`[data-testid=cenove-nabidky] a[href="${quoteDoc}"]`);
+    expect(/Přijata zákazníkem/.test(await row.innerText()), `nabídka v přehledu nemá stav přijetí: ${(await row.innerText()).replace(/\s+/g, " ")}`);
+  }, page);
   await step("přijatou nabídku jde upravit (odkaz do zakázky)", async () => {
     await page.goto(base + quoteDoc, { waitUntil: "networkidle" });
     await Promise.all([page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}/, { timeout: 30000 }), page.getByTestId("upravit-nabidku").click()]);
