@@ -1474,7 +1474,7 @@ set role anon;
 select t_text(get_quote(:'q2_token') ->> 'state', 'superseded', 'starší verze nabídky je nahrazená novější');
 select t_fails(format('select decide_quote(%L, %L, %L)', :'q2_token', 'accepted', 'Jan Novák'), 'nahrazenou verzi nejde přijmout');
 reset role;
-select t_text((select status from jobs where id = :'job_a'), 'approved', 'nová verze nevrátí odsouhlasenou zakázku zpět');
+select t_text((select status from jobs where id = :'job_a'), 'quote_sent', '085: nová verze po přijetí čeká znovu na schválení zákazníkem');
 
 -- ---------- připomínka nabídky zákazníkovi (084) ----------
 set role authenticated;
@@ -1530,6 +1530,26 @@ set role authenticated;
 select t_login('00000000-0000-0000-0000-00000000000a');
 select t_fails('select app.process_quote_reminders(true)', '084: plánovač nejde spustit z aplikace');
 reset role;
+
+-- ---------- jednodušší nabídka, stav zakázky (085) ----------
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_text(set_job_done(:'job_a2', true), 'done', '085: Hotovo dokončí zakázku');
+select t_text(set_job_done(:'job_a2', false), 'inquiry', '085: vrácení obnoví předchozí stav (ne Schváleno)');
+select t_fails(format('select set_job_done(%L, false)', :'job_a2'), '085: nedokončenou zakázku nejde „vracet“');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select set_job_done(%L, true)', :'job_a2'), '085: cizí firma zakázku nedokončí');
+reset role;
+insert into jobs (company_id, title, client_id, status) values (:'company_a', 'Omylem schválená', :'client_a', 'approved') returning id as job_a3 \gset
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+insert into documents (company_id, job_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'job_a3', 'quote', 'standard', 3000, '{"kind":"quote","lines":[{"description":"Oprava"}]}') returning id as cn7 \gset
+select issue_document(:'cn7', '2026-12-08') \g /dev/null
+select send_quote(:'cn7', 'delivered+cn7@resend.dev') \g /dev/null
+reset role;
+select t_text((select status from jobs where id = :'job_a3'), 'quote_sent', '085: odeslání nabídky opraví stav Schváleno bez souhlasu zákazníka');
+select t_eq((select count(*)::int from pg_proc where proname in ('send_quote', 'process_quote_reminders') and prosrc like '%Cena celkem%'), 0, '085: e-mail s nabídkou ani připomínka neuvádí cenu');
 
 -- ---------- zájemci o SVJ (042) ----------
 set role anon;

@@ -76,7 +76,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/app/
             ))}
           </ul>
         ) : (
-          <p className="px-4 py-3 text-[14px] text-muted">Zatím zde nejsou žádné doklady. Nabídku vystavíte tlačítkem u souhrnu; smlouvu o dílo (s předávacím protokolem), zálohu a fakturu tlačítky výše. Do dokladu se převezme uložený stav zakázky.</p>
+          <p className="px-4 py-3 text-[14px] text-muted">Zatím zde nejsou žádné doklady. Nabídku zákazníkovi pošlete dole tlačítkem „Poslat ke schválení“; smlouvu o dílo (s předávacím protokolem), zálohu a fakturu tlačítky výše. Do dokladu se převezme uložený stav zakázky.</p>
         )}
       </section>
 
@@ -91,7 +91,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/app/
       </details>
 
       <JobForm key={draft.id} initial={draft} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct}
-        receipts={receipts} vatPayer={company.vatPayer} trades={trades} />
+        receipts={receipts} vatPayer={company.vatPayer} trades={trades} quoteSent={documents.some((x) => x.type === "quote" && x.status === "sent")} />
       <JobHistory companyId={company.id} jobId={id} />
     </>
   );

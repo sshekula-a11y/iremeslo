@@ -8,6 +8,7 @@ import { VAT_MODE_LABELS, type JobStatus } from "@/lib/labels";
 import { parseInput, toInput } from "@/lib/money";
 import { saveJob } from "./actions";
 import { createQuote } from "../doklady/actions";
+import { sendQuoteLink } from "../doklady/[id]/quote-action";
 import { safeSummary } from "./summary";
 import type { JobReceipt } from "./load";
 import type { AssetOption, CatalogOption, ClientOption, EmployeeOption, ExpenseRow, JobDraft, LaborRow, MaterialRow, WorkRow } from "./types";
@@ -22,6 +23,8 @@ const emptyWork = (): WorkRow => ({ key: key(), description: "", qty: "", qtyAct
 
 /** Ve kterých stavech se zakázka už realizuje – pak formulář rovnou ukazuje skutečnost. */
 const ACTUAL_STATUSES: JobStatus[] = ["approved", "in_progress", "done", "invoiced", "paid"];
+/** Dokud se nezačalo pracovat, jde nabídku poslat (znovu) ke schválení. */
+const APPROVAL_STATUSES: JobStatus[] = ["inquiry", "quote_sent", "approved", "rejected"];
 const hasActuals = (d: JobDraft) =>
   [...d.work, ...d.materials, ...d.labor, ...d.expenses].some((r) => r.extra || (r.qtyActual ?? "").trim() !== "");
 /** Množství pro řádek: ve skutečnosti zapsaná hodnota, jinak plán. */
@@ -43,6 +46,7 @@ export function JobForm({
   receipts,
   vatPayer = true,
   trades,
+  quoteSent = false,
 }: {
   initial: JobDraft;
   clients: ClientOption[];
@@ -56,6 +60,8 @@ export function JobForm({
   vatPayer?: boolean;
   /** živnosti firmy z ARES – rada, zda smí práci fakturovat */
   trades?: TradesInfo;
+  /** zakázka už má odeslanou nabídku (další odeslání = nová verze) */
+  quoteSent?: boolean;
 }) {
   const router = useRouter();
   const [d, setD] = useState<JobDraft>(initial);
@@ -70,6 +76,9 @@ export function JobForm({
     expenses: initial.expenses.length > 0,
     extras: Boolean(initial.discountKind || initial.note),
   });
+  // E-mail pro schválení: předvyplní se ze zákazníka, jde přepsat.
+  const [approvalEdit, setApprovalEdit] = useState<string | null>(null);
+  const approvalEmail = approvalEdit ?? ((d.clientId ? clients.find((c) => c.id === d.clientId)?.email : d.newClientEmail) ?? "");
   const reveal = (k: keyof typeof open) => setOpen((o) => ({ ...o, [k]: true }));
   const { summary: plan, actual, error: calcError } = useMemo(() => safeSummary(d, minMarginPct, receipts?.total ?? 0), [d, minMarginPct, receipts?.total]);
   // Plán = původní kalkulace (a nabídka). Skutečnost = zapsaná množství + vícepráce (a faktura).
@@ -185,8 +194,11 @@ export function JobForm({
     });
   }
 
-  // Nabídka se dělá z uložené zakázky: nejdřív uložit, pak vystavit, ať nabídka sedí s tím, co je na obrazovce.
-  function onQuote() {
+  // Poslat ke schválení: uloží zakázku, vystaví z ní nabídku (nebo použije stejnou nerozhodnutou) a pošle ji e-mailem.
+  // Bez e-mailu otevře nabídku s odkazem pro SMS / WhatsApp.
+  function onApprove(withEmail = true) {
+    const mail = withEmail ? approvalEmail.trim() : "";
+    if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { setMessage({ ok: false, text: "Zkontrolujte e-mail zákazníka." }); return; }
     setMessage(null);
     startQuoting(async () => {
       const stored = await saveJob(d);
@@ -196,14 +208,22 @@ export function JobForm({
       }
       markSaved(stored.id);
       if (!d.id) pushEvent("job_create");
-      const res = await createQuote(stored.id);
+      const res = await createQuote(stored.id, true);
       if (!res.ok) {
         setMessage({ ok: false, text: res.error });
         if (!d.id) router.replace(`/app/zakazky/${stored.id}`);
         return;
       }
       pushEvent("quote_create");
-      router.push(`/app/doklady/${res.id}`);
+      if (!mail) { router.push(`/app/doklady/${res.id}?poslat=1`); return; }
+      const sent = await sendQuoteLink(res.id, mail);
+      if (!sent.ok) {
+        setMessage({ ok: false, text: sent.error });
+        if (!d.id) router.replace(`/app/zakazky/${stored.id}`);
+        return;
+      }
+      pushEvent("quote_send", { send_channel: "email" });
+      router.push(`/app/doklady/${res.id}?odeslano=${sent.emailed ? "1" : "0"}`);
     });
   }
 
@@ -477,6 +497,30 @@ export function JobForm({
             </div>
           </section>
         )}
+        {APPROVAL_STATUSES.includes(d.status) && (
+          <section id="schvaleni" className="card scroll-mt-4 space-y-3 border-2 border-accent/40 p-4" aria-labelledby="schvaleni-h" data-testid="poslat-ke-schvaleni">
+            <h2 id="schvaleni-h" className="font-display text-[17px] font-bold">{quoteSent ? "Poslat upravenou nabídku ke schválení" : "Poslat ke schválení"}</h2>
+            <p className="text-[14px] text-muted">
+              {quoteSent
+                ? "Zákazník chce něco přidat nebo ubrat? Upravte položky výše a pošlete mu novou verzi – předchozí odkaz přestane platit."
+                : "Zakázku uložíme, vystavíme z ní nabídku a zákazníkovi pošleme odkaz. Cenu uvidí až v nabídce a jedním kliknutím ji přijme, nebo odmítne."}
+            </p>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-0 flex-1 basis-56">
+                <label className="label" htmlFor="approval-email">E-mail zákazníka</label>
+                <input id="approval-email" type="email" inputMode="email" autoComplete="off" className="field" placeholder="zakaznik@email.cz"
+                  value={approvalEmail} onChange={(e) => setApprovalEdit(e.target.value)} />
+              </div>
+              <button type="button" className="btn-primary" onClick={() => onApprove()} disabled={saving || quoting || !approvalEmail.trim()}>
+                {quoting ? "Posílám…" : "Poslat ke schválení"}
+              </button>
+            </div>
+            <button type="button" className="text-[14px] font-semibold text-accent-ink hover:underline" disabled={saving || quoting} onClick={() => onApprove(false)}>
+              Nemám e-mail – vytvořit odkaz pro SMS nebo WhatsApp
+            </button>
+            {message && !message.ok && <p className="text-[13px] font-medium text-warn" role="alert">{message.text}</p>}
+          </section>
+        )}
       </div>
 
       {/* Souhrn – na počítači vpravo (plný), na mobilu jeden řádek přilepený dole (níže) */}
@@ -512,8 +556,8 @@ export function JobForm({
             <button type="button" className="btn-primary" onClick={onSave} disabled={saving || quoting}>
               {saving ? "Ukládám…" : "Uložit zakázku"}
             </button>
-            <button type="button" className="btn-ghost" onClick={onQuote} disabled={saving || quoting} title="Uloží zakázku a vystaví z ní cenovou nabídku s číslem">
-              {quoting ? "Vystavuji…" : "Vystavit nabídku"}
+            <button type="button" className="btn-ghost" onClick={() => onApprove()} disabled={saving || quoting} title="Uloží zakázku, vystaví nabídku a pošle ji zákazníkovi ke schválení">
+              {quoting ? "Posílám…" : "Poslat ke schválení"}
             </button>
           </div>
           {message && <p className={`mt-2 text-[13px] font-medium ${message.ok ? "text-ok" : "text-warn"}`} role="status">{message.text}</p>}
@@ -533,8 +577,8 @@ export function JobForm({
             </div>}
             <p className="mt-1 text-[13px] text-muted">{d.vatMode === "standard" ? `DPH ${summary.vatRate} % ${formatCzk(summary.vat)}` : VAT_MODE_LABELS[d.vatMode]}</p>
             {summary.lowMargin && <p className="text-[13px] font-medium text-warn">Marže je pod vaší hranicí {minMarginPct.replace(".", ",")} %.</p>}
-            <button type="button" className="btn-ghost mt-2 min-h-10 w-full" onClick={onQuote} disabled={saving || quoting}>
-              {quoting ? "Vystavuji…" : "Vystavit nabídku"}
+            <button type="button" className="btn-ghost mt-2 min-h-10 w-full" onClick={() => onApprove()} disabled={saving || quoting}>
+              {quoting ? "Posílám…" : "Poslat ke schválení"}
             </button>
           </div>
         )}

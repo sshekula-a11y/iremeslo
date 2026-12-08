@@ -416,26 +416,36 @@ async function testy() {
     expect(await page.locator("select[aria-label='Stav zakázky']").count() === 0, "ve formuláři zakázky je zase ruční výběr stavu");
     const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("iremeslo-job-draft:")).length);
     expect(left === 0, "koncept zůstal i po uložení zakázky");
+    // „Hotovo“ u zakázky bez souhlasu zákazníka se nejdřív zeptá; po zrušení se stav nezmění
+    let asked = "";
+    page.once("dialog", (dlg) => { asked = dlg.message(); dlg.dismiss(); });
+    await page.click("button:has-text('✓ Hotovo')");
+    await page.waitForTimeout(800);
+    expect(/neschválil/.test(asked), "Hotovo u neschválené zakázky se nezeptalo");
+    expect(!(await page.locator("button:has-text('Vrátit mezi rozpracované')").count()), "Hotovo po zrušení dotazu zakázku dokončilo");
   }, page);
 
   let quoteUrl = "";
-  await step("nabídka ze zakázky + PDF", async () => {
+  let quoteDoc = "";
+  await step("Poslat ke schválení ze zakázky: uloží, vystaví a pošle e-mailem (bez ceny v e-mailu)", async () => {
     expect(jobUrl, "chybí zakázka");
     await page.goto(jobUrl, { waitUntil: "networkidle" });
-    // Na telefonu je „Vystavit nabídku“ v rozbalovacím souhrnu ve spodní liště.
-    if (!(await visible(page, "button", /^Vystavit nabídku$/).count())) await page.click("button[aria-controls=souhrn-detail]");
-    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}/, { timeout: 60000 }), visible(page, "button", /^Vystavit nabídku$/).click()]);
+    const box = page.getByTestId("poslat-ke-schvaleni");
+    // e-mail zadaný u nového zákazníka se předvyplní
+    expect((await box.locator("#approval-email").inputValue()) === `delivered+e2e-${st.run}-nabidka@resend.dev`, `e-mail zákazníka se nepředvyplnil: ${await box.locator("#approval-email").inputValue()}`);
+    await page.fill("input[aria-label='Popis práce']", "Výmalba stěn a stropů 2× (bílá)"); // neuložená změna se uloží sama
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?odeslano=1/, { timeout: 60000 }), box.getByRole("button", { name: "Poslat ke schválení" }).click()]);
+    quoteDoc = new URL(page.url()).pathname;
+    await page.getByTestId("nabidka-odeslana").waitFor({ timeout: 15000 });
+    expect(/bílá/.test(await page.locator("body").innerText()), "neuložená změna zakázky se do nabídky nepropsala");
     await pdfDownload(page);
   }, page);
-  await step("nabídka zákazníkovi e-mailem + odkaz", async () => {
-    await visible(page, "button", /^Poslat zákazníkovi$/).click();
-    // e-mail zadaný u nového zákazníka v zakázce se předvyplní
-    expect((await page.inputValue("#quote-email")) === `delivered+e2e-${st.run}-nabidka@resend.dev`, `e-mail zákazníka se nepředvyplnil: ${await page.inputValue("#quote-email")}`);
-    await page.click("button:has-text('Poslat e-mailem')");
-    await page.waitForSelector("#quote-url", { timeout: 30000 });
-    expect(/poslali na/.test(await page.locator("[role=status]").first().innerText()), "e-mail s nabídkou neodešel");
-    quoteUrl = await page.inputValue("#quote-url");
-    expect(/\/nabidka\/[0-9a-f]+/.test(quoteUrl), `divný odkaz: ${quoteUrl}`);
+  await step("opakované odeslání beze změny nevystaví novou nabídku", async () => {
+    await page.goto(jobUrl, { waitUntil: "networkidle" });
+    const box = page.getByTestId("poslat-ke-schvaleni");
+    expect(/upravenou/.test(await box.innerText()), "po odeslání má blok nabízet poslání upravené nabídky");
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?odeslano=1/, { timeout: 60000 }), box.getByRole("button", { name: "Poslat ke schválení" }).click()]);
+    expect(new URL(page.url()).pathname === quoteDoc, `beze změny vznikla nová nabídka: ${page.url()}`);
   }, page);
   await step("automatická připomínka nabídky: plán, vypnout, zapnout", async () => {
     await page.reload({ waitUntil: "networkidle" });
@@ -445,6 +455,13 @@ async function testy() {
     await page.waitForFunction(() => /vypnuté/.test(document.querySelector("[data-testid=pripominka-nabidky]")?.textContent ?? ""), null, { timeout: 30000 });
     await box.getByRole("button", { name: "Zapnout připomínky" }).click();
     await page.waitForFunction(() => /pošleme mu připomínku/.test(document.querySelector("[data-testid=pripominka-nabidky]")?.textContent ?? ""), null, { timeout: 30000 });
+  }, page);
+  await step("odkaz na nabídku pro SMS / WhatsApp", async () => {
+    await visible(page, "button", /^Poslat znovu$/).click();
+    await page.click("button:has-text('Jen vytvořit odkaz')");
+    await page.waitForSelector("#quote-url", { timeout: 30000 });
+    quoteUrl = await page.inputValue("#quote-url");
+    expect(/\/nabidka\/[0-9a-f]+/.test(quoteUrl), `divný odkaz: ${quoteUrl}`);
   }, page);
   await step("zákazník nabídku přijme odkazem (bez přihlášení)", async () => {
     expect(quoteUrl, "chybí odkaz");
@@ -462,6 +479,11 @@ async function testy() {
     await page.goto(base + "/app/zakazky", { waitUntil: "networkidle" });
     const row = page.locator(`a[href="${new URL(jobUrl).pathname}"]`).first();
     expect(/schválen|odsouhlasen/i.test(await row.innerText()), `stav zakázky se nezměnil: ${(await row.innerText()).replace(/\s+/g, " ")}`);
+  }, page);
+  await step("přijatou nabídku jde upravit (odkaz do zakázky)", async () => {
+    await page.goto(base + quoteDoc, { waitUntil: "networkidle" });
+    await Promise.all([page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}/, { timeout: 30000 }), page.getByTestId("upravit-nabidku").click()]);
+    expect(/upravenou nabídku/.test(await page.getByTestId("poslat-ke-schvaleni").innerText()), "u zakázky chybí poslání upravené nabídky");
   }, page);
 
   await step("tlačítko Hotovo: dokončí zakázku, uložení formuláře stav nepřepíše, jde vrátit", async () => {

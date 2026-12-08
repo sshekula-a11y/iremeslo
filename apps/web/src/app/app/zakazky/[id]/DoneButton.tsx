@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setJobDone } from "../actions";
 
-/** Ruční uzavření zakázky: „Hotovo“ → Dokončeno (s možností vrátit). Vyfakturovaná / zaplacená zakázka se nemění. */
+/** Ruční uzavření zakázky: „Hotovo“ → Dokončeno (vrácení obnoví předchozí stav). Vyfakturovaná / zaplacená zakázka se nemění. */
 export function DoneButton({ jobId, status }: { jobId: string; status: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -12,6 +12,9 @@ export function DoneButton({ jobId, status }: { jobId: string; status: string })
   if (status === "invoiced" || status === "paid") return null;
   const done = status === "done";
   const run = (v: boolean) => {
+    // Bez souhlasu zákazníka jde o neobvyklý krok – ať se „Hotovo“ nezmáčkne omylem místo uložení.
+    if (v && (status === "inquiry" || status === "quote_sent")
+      && !window.confirm("Zákazník zatím nabídku neschválil. Opravdu označit zakázku jako hotovou (práce je dokončená)?")) return;
     setError(null);
     start(async () => {
       const r = await setJobDone(jobId, v);

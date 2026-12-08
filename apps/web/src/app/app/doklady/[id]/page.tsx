@@ -28,7 +28,8 @@ const METHOD_LABELS: Record<string, string> = { bank: "převodem", cash: "hotov�
 
 export default async function DocumentPage({ params, searchParams }: PageProps<"/app/doklady/[id]">) {
   const { id } = await params;
-  const justIssued = (await searchParams).rychla === "1";
+  const sp = await searchParams;
+  const justIssued = sp.rychla === "1";
   const company = await requireStaff();
   const doc = await loadDocument(company.id, id);
   const today = todayInPrague();
@@ -209,7 +210,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
 
       <p className="text-[13px] text-muted">
         {doc.type === "quote"
-          ? "Vystavený doklad už nejde měnit. Když se cena změní, upravte zakázku a vystavte novou nabídku."
+          ? ""
           : doc.type === "contract"
             ? "Vystavená smlouva už nejde měnit. Podepište ji s objednatelem prstem níže, nebo stáhněte PDF, vytiskněte ho dvakrát a podepište na papíře. Změny řešte dodatkem nebo novou smlouvou."
             : doc.type === "handover"
@@ -217,7 +218,8 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
               : editable ? "" : "Vystavený doklad už nejde měnit ani smazat."}
       </p>
       {editable && doc.number && <InvoiceEditPanel documentId={doc.id} number={doc.number} />}
-      {quote && <QuotePanel documentId={doc.id} docTitle={`cenovou nabídku ${doc.number}`} customerEmail={quoteEmail} status={quote} canceled={doc.status === "canceled"} />}
+      {quote && <QuotePanel documentId={doc.id} docTitle={`cenovou nabídku ${doc.number}`} customerEmail={quoteEmail} status={quote} canceled={doc.status === "canceled"}
+        jobId={doc.jobId} autoOpen={sp.poslat === "1"} justSent={sp.odeslano === "1" ? true : sp.odeslano === "0" ? false : null} />}
       {signable && <SignPanel documentId={doc.id} docTitle={`${DOC_TYPE_LABELS[doc.type]} ${doc.number}`} slots={slots} defaultPlace={party.supplier?.city ?? ""} customerEmail={quoteEmail} link={link} />}
       <DocumentPaper v={doc.view} />
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cancelQuoteLink, sendQuoteLink, setQuoteReminders } from "./quote-action";
 import { pushEvent } from "@/lib/consent";
@@ -14,11 +15,17 @@ export interface QuoteStatus {
 }
 
 /** Nabídka: poslat zákazníkovi ke schválení a sledovat, jestli ji otevřel a jak rozhodl. */
-export function QuotePanel({ documentId, docTitle, customerEmail, status, canceled }: {
+export function QuotePanel({ documentId, docTitle, customerEmail, status, canceled, jobId, autoOpen = false, justSent = null }: {
   documentId: string; docTitle: string; customerEmail: string; status: QuoteStatus; canceled: boolean;
+  /** zakázka, ze které nabídka vznikla – úpravy se dělají v ní */
+  jobId?: string | null;
+  /** otevřít formulář odeslání hned (po vystavení bez e-mailu) */
+  autoOpen?: boolean;
+  /** právě odesláno ze zakázky: true = e-mail odešel, false = nepodařilo se */
+  justSent?: boolean | null;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen && !status.decision && !canceled && status.link?.state !== "active");
   const d = status.decision;
   const l = status.link;
 
@@ -29,6 +36,11 @@ export function QuotePanel({ documentId, docTitle, customerEmail, status, cancel
         {status.version > 1 && <span className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-muted ring-1 ring-line">{status.version}. verze nabídky</span>}
       </div>
 
+      {justSent !== null && !d && l?.state === "active" && (
+        justSent
+          ? <p role="status" className="rounded-[10px] bg-ok-soft px-3 py-2 font-semibold text-ok" data-testid="nabidka-odeslana">✓ Nabídka odeslána ke schválení. Jakmile ji zákazník přijme nebo odmítne, přijde vám e-mail.</p>
+          : <p role="alert" className="rounded-[10px] bg-warn-soft px-3 py-2 text-[14px] text-warn">E-mail se nepodařilo odeslat. Klepněte na „Poslat znovu“, nebo pošlete odkaz SMS či WhatsAppem.</p>
+      )}
       {d ? (
         <div className={`rounded-[10px] p-3 ${d.decision === "accepted" ? "bg-ok-soft" : "bg-warn-soft"}`} role="status">
           <p className={`font-semibold ${d.decision === "accepted" ? "text-ok" : "text-warn"}`}>
@@ -61,6 +73,13 @@ export function QuotePanel({ documentId, docTitle, customerEmail, status, cancel
             <SendForm documentId={documentId} docTitle={docTitle} defaultEmail={customerEmail} hadLink={l?.state === "active"} onClose={() => { setOpen(false); router.refresh(); }} />
           )}
         </>
+      )}
+      {jobId && !canceled && !open && (
+        <p className="border-t border-line pt-3 text-[14px] text-muted">
+          Zákazník chce něco přidat nebo ubrat?{" "}
+          <Link href={`/app/zakazky/${jobId}#schvaleni`} className="font-semibold text-accent-ink underline" data-testid="upravit-nabidku">Upravit nabídku</Link>
+          {" "}– po úpravě mu pošlete novou verzi{d?.decision === "accepted" ? " a znovu ji odsouhlasí" : ""}.
+        </p>
       )}
     </section>
   );

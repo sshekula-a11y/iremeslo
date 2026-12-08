@@ -24,11 +24,17 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 // Cenová nabídka
 // ---------------------------------------------------------------------------
 
+/** Obsah nabídky pro porovnání verzí (bez čísla a dat vystavení). */
+function quoteContent(snap: unknown): string {
+  const q = (snap ?? {}) as Record<string, unknown>;
+  return JSON.stringify([q.title, q.customer, q.siteAddress, q.dateFrom, q.dateTo, q.vatMode, q.lines, q.totals, q.notes]);
+}
+
 /**
- * Vystaví cenovou nabídku z uložené zakázky: obsah se zamrazí do snapshotu, doklad dostane číslo
+ * Vystaví cenovou nabídku z uložené zakázky (reuse: když se obsah od poslední nerozhodnuté nabídky nezměnil, vrátí ji): obsah se zamrazí do snapshotu, doklad dostane číslo
  * z řady CN a od té chvíle ho nejde změnit. Novou cenu = nová nabídka.
  */
-export async function createQuote(jobId: string): Promise<CreateResult> {
+export async function createQuote(jobId: string, reuse = false): Promise<CreateResult> {
   const company = await requireStaff();
   if (!uuid.safeParse(jobId).success) return { ok: false, error: "Neplatná zakázka" };
   const draft = await loadDraft(company.id, jobId);
@@ -48,6 +54,18 @@ export async function createQuote(jobId: string): Promise<CreateResult> {
     });
   } catch (e) {
     return { ok: false, error: e instanceof DocumentError || e instanceof RangeError ? e.message : "Nabídku se nepodařilo spočítat." };
+  }
+
+  if (reuse) {
+    // Stejný obsah jako poslední nabídka, o které zákazník ještě nerozhodl → žádné nové číslo, jen ji pošleme znovu.
+    const supabase = await createClient();
+    const { data: last } = await supabase.from("documents").select("id, status, snapshot")
+      .eq("company_id", company.id).eq("job_id", jobId).eq("type", "quote").not("number", "is", null)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (last && last.status !== "canceled" && quoteContent(last.snapshot) === quoteContent(snapshot)) {
+      const { data: decided } = await supabase.rpc("quote_status", { p_document: last.id });
+      if (!(decided as { decision?: unknown } | null)?.decision) return { ok: true, id: last.id };
+    }
   }
 
   const res = await insertAndIssue(company, {
