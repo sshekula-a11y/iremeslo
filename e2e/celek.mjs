@@ -1961,7 +1961,7 @@ async function soubory(page, jobUrl, st, tag, errors) {
     // filtr „Platba neověřena“ → označit ISDOC fakturu jako zaplacenou
     await page.goto(base + "/app/faktury?f=neovereno", { waitUntil: "networkidle" });
     await page.getByLabel(`Vybrat fakturu ISD-${tag}`).check();
-    await page.getByTestId("prevzate-hromadne").getByRole("button", { name: "Označit zaplacené" }).click();
+    await page.getByTestId("prevzate-hromadne").getByRole("button", { name: "Zaplaceno", exact: true }).click();
     await page.waitForSelector("[data-testid=prevzate-hromadne] [role=status]:has-text('Změněno 1')", { timeout: 30000 });
     await page.goto(base + "/app/faktury?f=zaplacene", { waitUntil: "networkidle" });
     const paid = await page.locator("main").innerText();

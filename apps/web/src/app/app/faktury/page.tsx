@@ -11,7 +11,7 @@ import { todayInPrague } from "@/lib/calendar";
 import { DOC_TYPE_LABELS } from "@/lib/documents/load";
 import { DocStatusBadge, docState, type DocState } from "@/components/DocStatusBadge";
 import { ImportedPdfLink } from "./ImportedPdfLink";
-import { ImportedBulkBar, QuickPaid, RereadButton } from "./ImportedTools";
+import { ImportedBulkBar, QuickPaid } from "./ImportedTools";
 
 export const metadata: Metadata = { title: "Faktury" };
 
@@ -138,10 +138,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
       </nav>
 
       {shownImported > 0 && (
-        <div className="space-y-2">
-          <ImportedBulkBar count={shownImported} />
-          <RereadButton />
-        </div>
+        <ImportedBulkBar count={shownImported} />
       )}
 
       {filter && rows.length > 0 && (
