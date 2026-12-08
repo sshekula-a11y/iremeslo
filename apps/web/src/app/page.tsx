@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { SITE_URL } from "@/lib/site";
 import { JsonLd } from "@/components/JsonLd";
 import { ORGANIZATION, ORG_ID, SOFTWARE_APP } from "@/lib/seo";
@@ -15,6 +14,7 @@ import { CUSTOMER_STEPS, ECOSYSTEM, PROCESS, SECURITY, TRADESMAN_STEPS } from "@
 import { PRODUCTS } from "@/lib/products";
 import { ProductCards } from "@/components/ProductCards";
 import { PLANS, kc, withVat } from "@/lib/pricing";
+import { FeatureTabs } from "@/components/marketing/FeatureTabs";
 
 
 export const metadata: Metadata = {
@@ -31,13 +31,6 @@ const faq = [
   ...FAQ_TRADESMEN.filter((f) => ["Kolik to stojí?", "Funguje to na mobilu?", "Může zákazník podepsat na mobilu?"].includes(f.q)),
 ];
 
-/** Skutečné snímky z aplikace (testovací firma, smyšlená data). */
-const SHOTS = [
-  { src: "/jak-to-funguje/prehled-pocitac.webp", alt: "Přehled podnikání: tento měsíc obrat, zisk a marže, co čeká na platbu a co je potřeba udělat", width: 1600, height: 1113, caption: "Přehled podnikání" },
-  { src: "/jak-to-funguje/zakazka-pocitac.webp", alt: "Kalkulace zakázky: práce a materiál, vpravo náklady, cena, výdělek a marže", width: 1600, height: 1112, caption: "Kalkulace zakázky" },
-  { src: "/jak-to-funguje/nabidka.webp", alt: "Cenová nabídka v PDF s dodavatelem, odběratelem, položkami a součtem s DPH", width: 1240, height: 1753, caption: "Cenová nabídka" },
-  { src: "/jak-to-funguje/faktura.webp", alt: "Faktura – daňový doklad vystavená ze zakázky s položkami a rekapitulací DPH", width: 1120, height: 994, caption: "Faktura ze zakázky" },
-];
 
 function Steps({ label, steps }: { label: string; steps: { title: string; text: string }[] }) {
   return (
@@ -186,21 +179,9 @@ export default async function Home() {
           </ol>
         </section>
 
-        <section className="pt-14" aria-labelledby="ukazky">
-          <h2 id="ukazky" className="font-display text-[26px] font-extrabold sm:text-[30px]">Jak to vypadá v aplikaci</h2>
-          <p className="mt-1 text-[16px] text-muted">Skutečné obrazovky (testovací firma se smyšlenými údaji).</p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {SHOTS.map((s) => (
-              <figure key={s.src} className="card overflow-hidden">
-                <a href={s.src} target="_blank" rel="noopener" className="block aspect-[4/3] overflow-hidden border-b border-line bg-paper" aria-label={`${s.caption} – zobrazit celou obrazovku`}>
-                  <Image src={s.src} alt={s.alt} width={s.width} height={s.height} sizes="(min-width: 1024px) 270px, (min-width: 640px) 50vw, 100vw" className="h-full w-full object-cover object-top" />
-                </a>
-                <figcaption className="px-4 py-3 text-[14px] font-semibold">{s.caption}</figcaption>
-              </figure>
-            ))}
-          </div>
-          <Link href="/jak-to-funguje" className="mt-4 inline-block font-semibold text-accent-ink underline">Projít aplikaci krok za krokem →</Link>
-        </section>
+        <div className="pt-14">
+          <FeatureTabs heading="Jak to vypadá v aplikaci" lead="Skutečné obrazovky z aplikace pro řemeslníky – ukázková firma se smyšlenými údaji." />
+        </div>
 
         <section className="pt-14" aria-labelledby="cena">
           <div className="card overflow-hidden">
@@ -252,10 +233,11 @@ export default async function Home() {
         </section>
       </div>
 
-      <section className="mt-14 bg-ink text-white" aria-labelledby="zacit">
-        <div className="mx-auto max-w-6xl px-5 py-10">
-          <h2 id="zacit" className="font-display text-[24px] font-extrabold sm:text-[28px]">Vyberte si řešení</h2>
-          <div className="mt-5 flex flex-wrap gap-3">
+      <section className="mt-14 border-t-4 border-accent bg-ink text-white" aria-labelledby="zacit">
+        <div className="mx-auto max-w-4xl px-5 py-14 text-center sm:py-20">
+          <h2 id="zacit" className="font-display text-[34px] font-extrabold leading-[1.05] tracking-tight sm:text-[52px]">Vyberte si <span className="text-accent">řešení.</span></h2>
+          <p className="mx-auto mt-3 max-w-xl text-[17px] text-white/75">Zákazníci a SVJ zadávají poptávky zdarma. Řemeslníci a firmy mají 30 dní na vyzkoušení bez platební karty.</p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
             {PRODUCTS.map((p) => (
               <Link key={p.id} href={p.href} className={p.status === "planned" ? "btn border border-white/25 text-white hover:bg-white/10" : "btn bg-white text-ink hover:bg-white/90"}>
                 {p.cta}

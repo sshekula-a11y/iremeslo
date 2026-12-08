@@ -167,7 +167,7 @@ export default async function LandingPage({ params }: PageProps<"/[landing]">) {
         </nav>
       </div>
 
-      <section className="mt-14 bg-ink text-white" aria-labelledby="zacit">
+      <section className="mt-14 border-t-4 border-accent bg-ink text-white" aria-labelledby="zacit">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-5 px-5 py-10">
           <div>
             <h2 id="zacit" className="font-display text-[24px] font-extrabold sm:text-[28px]">Vyzkoušejte 30 dní zdarma</h2>

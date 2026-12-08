@@ -85,7 +85,7 @@ async function verejne() {
   const fromSitemap = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
   const paths = [...new Set(["/", "/poptavky", "/poptavky/nova", "/prihlaseni", "/prihlaseni/zapomenute-heslo", "/cenik", "/kontakt", ...fromSitemap])];
   for (const p of paths) await step(`veřejná stránka ${p}`, () => checkPage(page, p, errors), page);
-  for (const p of ["/", "/poptavky", "/cenik", "/app"]) await step(`počítač 1280 px ${p}`, async () => {
+  for (const p of ["/", "/pro-remeslniky", "/poptavky", "/cenik", "/app"]) await step(`počítač 1280 px ${p}`, async () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await checkPage(page, p, errors, { width: 1280 });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -109,6 +109,31 @@ async function verejne() {
       expect(counts.length === 0 || Math.max(...counts) <= 2 || counts.length * 2 < cats.length, `${list}: málo různých oborů (${cats.join(", ")})`);
     }
     expect(/Posledních 15 zakázek z různých oborů/.test(await page.locator("section[aria-labelledby=poptavky]").innerText()), "chybí popis 15 poptávek z různých oborů");
+  }, page);
+  await step("prezentace: ukázky funkcí v záložkách (úvod i Pro řemeslníky), sekce a závěrečná výzva", async () => {
+    for (const path of ["/", "/pro-remeslniky"]) {
+      await page.goto(base + path, { waitUntil: "networkidle" });
+      const box = page.locator("[data-testid=ukazka-funkci]");
+      expect(await box.count() === 1, `${path}: chybí ukázky funkcí`);
+      const tabs = box.locator("[role=tab]");
+      expect(await tabs.count() === 5, `${path}: ${await tabs.count()} záložek místo 5`);
+      const img = () => box.locator("[role=tabpanel] img").first().getAttribute("src");
+      const first = await img();
+      await tabs.nth(3).click();
+      expect(await tabs.nth(3).getAttribute("aria-selected") === "true", `${path}: záložka se nevybrala`);
+      const fourth = await img();
+      expect(first && fourth && first !== fourth, `${path}: po kliknutí na záložku se nezměnil snímek`);
+      await tabs.nth(3).focus();
+      await page.keyboard.press("ArrowRight");
+      expect(await tabs.nth(4).getAttribute("aria-selected") === "true", `${path}: šipka nepřepne na další záložku`);
+      const broken = await box.locator("img").evaluateAll((xs) => xs.filter((x) => x.complete && x.naturalWidth === 0).length);
+      expect(broken === 0, `${path}: nenačtený snímek v ukázkách`);
+    }
+    for (const id of ["hero-zarizeni", "novinka", "mene-psani", "prechod", "zarizeni", "zaver"])
+      expect(await page.locator(`[data-testid=${id}]`).count() === 1, `/pro-remeslniky: chybí sekce ${id}`);
+    expect(/Více zakázek\.\s*Méně papírů\./.test(await page.locator("h1").innerText()), "/pro-remeslniky: nadpis");
+    const hrefs = await page.locator("[data-testid=novinka], [data-testid=zaver] a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? a.querySelector("a")?.getAttribute("href")));
+    expect(hrefs.includes("/funkce#nabidky") && hrefs.includes("/prihlaseni?rezim=registrace"), `/pro-remeslniky: odkazy ${hrefs.join(", ")}`);
   }, page);
   await step("nepřihlášený vidí v hlavičce Zadat poptávku, ne Do aplikace", async () => {
     await page.goto(base + "/poptavky", { waitUntil: "networkidle" });
