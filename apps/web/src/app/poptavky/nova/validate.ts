@@ -12,7 +12,7 @@ const schema = z.object({
   quantity: z.string().trim().transform((v) => v.replace(/\s/g, "").replace(",", "."))
     .refine((v) => v === "" || (/^\d+(\.\d{1,2})?$/.test(v) && Number(v) > 0), "Rozsah zadejte jako číslo, např. 500."),
   unit: z.enum(["", "m2", "bm", "ks", "hod", "pausal"]),
-  budget_kind: z.enum(["range", "fixed"]),
+  budget_kind: z.enum(["range", "fixed", "none"]),
   budget_min: z.string().trim(),
   budget_max: z.string().trim(),
   description: z.string().trim().min(20, "Popište práci podrobněji (alespoň 20 znaků).").max(3000, "Popis může mít nejvýše 3000 znaků."),
@@ -50,12 +50,13 @@ export function validateInquiry(form: FormData, today: string, catalog: CatalogP
   }
   // Rozsah je nepovinný: bez něj se vybraná jednotka nepoužije (poptávka kvůli tomu nesmí neprojít).
   // Paušál se posílá bez rozsahu, rozsah bez jednotky zůstane jako číslo.
-  return { payload: { ...v, ...catalog, extra_categories: catalog.extra_categories.slice(0, 3), budget_min: String(budget.min), budget_max: String(budget.max),
+  return { payload: { ...v, ...catalog, extra_categories: catalog.extra_categories.slice(0, 3), budget_min: budget.min === null ? "" : String(budget.min), budget_max: budget.max === null ? "" : String(budget.max),
     quantity: v.unit === "pausal" ? "" : v.quantity, unit: v.quantity || v.unit === "pausal" ? v.unit : "" } };
 }
 
 /** Orientační cena realizace: rozpětí od–do, nebo jedna částka (pevný rozpočet, pole „do“). Stejná pravidla hlídá databáze. */
-export function checkBudget(kind: string, minRaw: string, maxRaw: string): { error: string } | { min: number; max: number } {
+export function checkBudget(kind: string, minRaw: string, maxRaw: string): { error: string } | { min: number | null; max: number | null } {
+  if (kind === "none") return { min: null, max: null }; // „Nevím“ – cenu navrhnou řemeslníci v nabídce
   const max = parseAmount(maxRaw);
   const min = kind === "fixed" ? max : parseAmount(minRaw);
   if (kind === "fixed" ? max === null : min === null || max === null) {

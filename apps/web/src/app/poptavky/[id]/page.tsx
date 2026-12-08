@@ -117,7 +117,7 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
 
           <dl className="mt-4 grid gap-3 rounded-xl bg-paper p-4 text-[15px] sm:grid-cols-2">
             <div data-testid="detail-rozpocet"><dt className="text-[13px] text-muted">Orientační cena realizace</dt>
-              <dd className={budget ? "num text-[17px] font-bold" : "text-muted"}>{budget ?? "neuvedena"}</dd></div>
+              <dd className={budget ? "num text-[17px] font-bold" : "text-muted"}>{budget ?? "neuvedena – navrhne řemeslník"}</dd></div>
             {qty && <div><dt className="text-[13px] text-muted">Rozsah</dt><dd className="num font-semibold">{qty}</dd></div>}
             <div><dt className="text-[13px] text-muted">Místo</dt><dd className="font-semibold">{q.city}{q.zip ? `, ${q.zip}` : ""}{q.region && REGION_LABEL[q.region] ? <span className="block text-[13px] font-normal text-muted">{REGION_LABEL[q.region]} kraj</span> : null}</dd></div>
             <div><dt className="text-[13px] text-muted">Termín</dt><dd className="font-semibold">{formatTerm(q.term, q.term_date, q.term_from)}</dd></div>

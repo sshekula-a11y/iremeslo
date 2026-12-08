@@ -261,6 +261,9 @@ async function inquiryFormChecks(page) {
   await page.locator("label:has(input[name=budget_kind][value=fixed])").click();
   expect(await page.locator("#budget_min").count() === 0, "u pevného rozpočtu má být jen jedna částka");
   await page.fill("#budget_max", "55 000");
+  // „Nevím“: bez částky, s vysvětlením, že cenu navrhnou řemeslníci
+  await page.locator("label:has(input[name=budget_kind][value=none])").click();
+  expect(await page.locator("#budget_min, #budget_max").count() === 0 && await page.locator("[data-testid=rozpocet-nevim]").count() === 1, "volba „Nevím“ u ceny: pole nebo vysvětlení");
   await page.locator("label:has(input[name=budget_kind][value=range])").click();
   await page.fill("#budget_min", "40 000");
   await page.fill("#budget_max", "60 000");

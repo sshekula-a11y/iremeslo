@@ -77,7 +77,7 @@ export function InquiryForm({ today, initialPick = null }: { today: string; init
   const [openedAt] = useState(() => Date.now());
   const [step, setStep] = useState(0);
   const [term, setTerm] = useState("flexible");
-  const [budgetKind, setBudgetKind] = useState<"range" | "fixed">("range");
+  const [budgetKind, setBudgetKind] = useState<"range" | "fixed" | "none">("range");
   const [termFrom, setTermFrom] = useState("");
   const [termDate, setTermDate] = useState("");
   // Kraj předvyplníme podle PSČ, dokud ho zadavatel nezmění sám.
@@ -113,7 +113,7 @@ export function InquiryForm({ today, initialPick = null }: { today: string; init
     }
     /* eslint-disable react-hooks/set-state-in-effect -- jednorázové obnovení konceptu z úložiště prohlížeče */
     if (d.term) setTerm(d.term);
-    if (d.budget_kind === "fixed" || d.budget_kind === "range") setBudgetKind(d.budget_kind);
+    if (d.budget_kind === "fixed" || d.budget_kind === "range" || d.budget_kind === "none") setBudgetKind(d.budget_kind);
     if (d.term_from) setTermFrom(d.term_from);
     if (d.term_date) setTermDate(d.term_date);
     if (d.photos_folder && /^[0-9a-f-]{36}$/.test(d.photos_folder)) setPhotosFolder(d.photos_folder);
@@ -329,8 +329,8 @@ export function InquiryForm({ today, initialPick = null }: { today: string; init
         </div>
         <fieldset className="space-y-3" data-testid="rozpocet">
           <legend className="label">Orientační cena realizace<Req /></legend>
-          <div className="grid grid-cols-2 gap-2">
-            {([["range", "Rozpětí od – do"], ["fixed", "Pevný rozpočet"]] as const).map(([v, l]) => (
+          <div className="grid grid-cols-3 gap-2">
+            {([["range", "Od – do"], ["fixed", "Pevná částka"], ["none", "Nevím"]] as const).map(([v, l]) => (
               <label key={v} className="btn border border-line bg-white px-2 text-center has-checked:border-ink has-checked:bg-ink has-checked:text-white">
                 <input type="radio" name="budget_kind" value={v} checked={budgetKind === v} onChange={() => setBudgetKind(v)} className="sr-only" />
                 {l}
@@ -350,6 +350,8 @@ export function InquiryForm({ today, initialPick = null }: { today: string; init
                 {err("budget_max")}
               </div>
             </div>
+          ) : budgetKind === "none" ? (
+            <p className="rounded-xl bg-paper p-3 text-[14px]" data-testid="rozpocet-nevim">Nevadí – cenu vám řemeslníci navrhnou v nabídce. Pokud tušíte aspoň přibližnou částku, nabídky budou přesnější.</p>
           ) : (
             <div>
               <label className="label" htmlFor="budget_max">Rozpočet (Kč)</label>
@@ -357,7 +359,7 @@ export function InquiryForm({ today, initialPick = null }: { today: string; init
               {err("budget_max")}
             </div>
           )}
-          <p className="text-[13px] text-muted">Kolik jste ochotni za realizaci zaplatit včetně materiálu a DPH, nebo jaký máte pevný rozpočet. Řemeslníci podle toho poznají, jestli jim zakázka cenově sedí, a nabídky budou přesnější.</p>
+          {budgetKind !== "none" && <p className="text-[13px] text-muted">Kolik jste ochotni za realizaci zaplatit včetně materiálu a DPH, nebo jaký máte pevný rozpočet. Řemeslníci podle toho poznají, jestli jim zakázka cenově sedí, a nabídky budou přesnější.</p>}
         </fieldset>
         <div>
           <label className="label" htmlFor="description">Popis práce<Req /></label>

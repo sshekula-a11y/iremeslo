@@ -1100,6 +1100,11 @@ select t_fails($q$select submit_inquiry('{"budget_min":"50000","budget_max":"900
 select (submit_inquiry('{"budget_kind":"fixed","budget_max":"75 000","category":"malovani","title":"Výmalba kanceláří","description":"Výmalba čtyř kanceláří včetně stropů, bílá barva.","city":"Brno","term":"flexible","contact_name":"Jan","contact_phone":"777 123 456","contact_email":"jan@example.cz"}'::jsonb) ->> 'id') as web1 \gset
 reset role;
 select t_eq((select (budget_kind = 'fixed' and budget_min = 75000 and budget_max = 75000)::int from app.inquiries where id = :'web1'), 1, '062: pevný rozpočet se uloží');
+-- 088: zákazník cenu neví („Nevím“) – poptávka projde bez rozpočtu, i kdyby formulář poslal starou částku
+set role anon;
+select (submit_inquiry('{"budget_kind":"none","budget_max":"75 000","category":"malovani","title":"Výmalba chodby","description":"Výmalba chodby a schodiště, cenu nevím.","city":"Brno","term":"flexible","contact_name":"Eva","contact_phone":"777 123 457","contact_email":"nevim-088@example.cz"}'::jsonb) ->> 'id') as web2 \gset
+reset role;
+select t_eq((select (budget_kind is null and budget_min is null and budget_max is null)::int from app.inquiries where id = :'web2'), 1, '088: poptávka „Nevím“ se uloží bez rozpočtu');
 
 -- ---------- nabídky v systému (029) ----------
 set app.ares = 'on';
