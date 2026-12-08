@@ -27,7 +27,11 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** Obsah nabídky pro porovnání verzí (bez čísla a dat vystavení). */
 function quoteContent(snap: unknown): string {
   const q = (snap ?? {}) as Record<string, unknown>;
-  return JSON.stringify([q.title, q.customer, q.siteAddress, q.dateFrom, q.dateTo, q.vatMode, q.lines, q.totals, q.notes]);
+  // Databáze (jsonb) ukládá klíče v jiném pořadí a vynechá nedefinované – porovnáváme normalizovaně.
+  const sorted = (v: unknown): unknown => Array.isArray(v) ? v.map(sorted)
+    : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).filter((k) => (v as Record<string, unknown>)[k] !== undefined).sort().map((k) => [k, sorted((v as Record<string, unknown>)[k])]))
+    : v ?? null;
+  return JSON.stringify(sorted([q.title, q.customer, q.siteAddress, q.dateFrom, q.dateTo, q.vatMode, q.lines, q.totals, q.notes]));
 }
 
 /**
