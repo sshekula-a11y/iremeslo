@@ -155,6 +155,14 @@ async function verejne() {
       expect(/Ministerstvo financí/.test(txt) && /Plátce DPH/.test(txt) && /Existuje/.test(txt), `IČO 00006947: ${txt.slice(0, 200)}`);
     }
     expect(/noindex/.test(await page.locator("meta[name=robots]").getAttribute("content") ?? ""), "výsledek ověření IČO se nesmí indexovat");
+    // firma se záznamem v insolvenčním rejstříku (ARES: stavZdrojeIr = AKTIVNI)
+    await page.goto(base + "/overit-ico?ico=08246769", { waitUntil: "networkidle" });
+    if (await page.locator("[data-testid=ico-vysledek]").count())
+      expect(await page.locator("[data-testid=ico-insolvence]").count() === 1, "IČO 08246769: chybí upozornění na insolvenci");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(base + "/", { waitUntil: "networkidle" });
+    expect(await page.locator("header nav[aria-label=Web] a[href='/overit-ico']").count() === 1, "v horním menu chybí Ověřit IČO");
+    await page.setViewportSize({ width: 390, height: 844 });
     await checkPage(page, "/overit-ico?ico=12345678", errors);
     expect(/není platné/.test(await page.locator("[data-testid=ico-chyba]").innerText()), "neplatné IČO: chybí chyba");
     await checkPage(page, "/overit-ico", errors);

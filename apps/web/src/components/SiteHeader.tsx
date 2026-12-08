@@ -20,7 +20,7 @@ export function SiteHeader({ current }: { current?: SiteSection }) {
         <nav className="hidden items-center whitespace-nowrap text-[15px] font-semibold xl:flex" aria-label="Web">
           {SITE_LINKS.map((l) => (
             <Link key={l.href} href={l.href} aria-current={current === l.id ? "page" : undefined}
-              className={`rounded-lg px-2.5 py-2 ${current === l.id ? "text-accent-ink" : "text-ink hover:text-accent-ink"}`}>
+              className={`rounded-lg px-2 py-2 2xl:px-2.5 ${current === l.id ? "text-accent-ink" : "text-ink hover:text-accent-ink"}`}>
               {l.label}
             </Link>
           ))}

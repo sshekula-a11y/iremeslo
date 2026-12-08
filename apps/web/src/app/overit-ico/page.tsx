@@ -45,7 +45,7 @@ export default async function OveritIcoPage({ searchParams }: PageProps<"/overit
   return (
     <main>
       <JsonLd trail={[["Ověřit IČO", "/overit-ico"]]} />
-      <SiteHeader />
+      <SiteHeader current="overit-ico" />
       <header className="bg-ink text-white">
         <div className="mx-auto max-w-3xl px-5 pb-10 pt-8 sm:pt-12">
           <p className="text-[13px] font-bold uppercase tracking-wider text-accent">Zdarma a bez registrace</p>
@@ -120,7 +120,9 @@ function Result({ c }: { c: IcoCheck }) {
         </div>
         {c.ended
           ? <span className="rounded-full bg-warn-soft px-3 py-1 text-[14px] font-bold text-warn">Zaniklá {date(c.ended)}</span>
-          : <span className="rounded-full bg-ok-soft px-3 py-1 text-[14px] font-bold text-ok">✓ Existuje</span>}
+          : c.insolvency
+            ? <span className="rounded-full bg-warn-soft px-3 py-1 text-[14px] font-bold text-warn">⚠ V insolvenci</span>
+            : <span className="rounded-full bg-ok-soft px-3 py-1 text-[14px] font-bold text-ok">✓ Existuje</span>}
       </div>
       <dl className="divide-y divide-line px-5">
         <Row label={c.person ? "Obec sídla" : "Sídlo"}>{c.address || "neuvedeno"}</Row>
