@@ -129,6 +129,12 @@ async function verejne() {
       const broken = await box.locator("img").evaluateAll((xs) => xs.filter((x) => x.complete && x.naturalWidth === 0).length);
       expect(broken === 0, `${path}: nenačtený snímek v ukázkách`);
     }
+    await page.goto(base + "/", { waitUntil: "networkidle" });
+    expect(/Spojujeme vás s ověřenými řemeslníky/.test(await page.locator("h1 + p").first().innerText()), "úvod: chybí koncepce produktu");
+    expect(await page.locator("[data-testid=hero-foto] img").evaluate((i) => i.complete && i.naturalWidth > 0), "úvod: nenačetla se fotka řemeslníka");
+    const koncept = await page.locator("[data-testid=koncept] li h3").allInnerTexts();
+    expect(koncept.join("|") === "AI čtení účtenek|AI účetní|Převod z jiných programů a export", `úvod: přednosti ${koncept.join(", ")}`);
+    await page.goto(base + "/pro-remeslniky", { waitUntil: "networkidle" });
     for (const id of ["hero-zarizeni", "novinka", "mene-psani", "prechod", "zarizeni", "zaver"])
       expect(await page.locator(`[data-testid=${id}]`).count() === 1, `/pro-remeslniky: chybí sekce ${id}`);
     expect(/Více zakázek\.\s*Méně papírů\./.test(await page.locator("h1").innerText()), "/pro-remeslniky: nadpis");
