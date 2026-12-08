@@ -35,9 +35,9 @@ const faq = [
 
 /** Hlavní přednosti aplikace pro řemeslníky (koncepce produktu). Jen to, co aplikace opravdu umí. */
 const HIGHLIGHTS = [
-  { title: "AI čtení účtenek", text: "Vyfoťte účtenku – zbytek přečteme a započteme do zakázky." },
-  { title: "AI účetní", text: "Hlídá DPH a termíny, připraví podklady pro přiznání." },
-  { title: "Převod z jiných programů a export", text: "Faktury a zákazníky převezmete, pro účetní vše v ZIP." },
+  { title: "AI čtení účtenek", text: "Vyfoťte účtenku – přečteme dodavatele, částku i DPH a započteme ji do nákladů zakázky. Bez AI z QR kódu nebo PDF." },
+  { title: "AI účetní", text: "Hlídá DPH a daňové termíny, připraví podklady pro přiznání a odpoví na dotazy. Účetního nenahradí, ale ušetří mu práci." },
+  { title: "Převod z jiných programů a export", text: "Faktury z jiného programu uložíte jako archiv, zákazníky převezmete z Excelu nebo vCard. Pro účetní vše v ZIP (PDF + ISDOC)." },
 ];
 
 function Steps({ label, steps }: { label: string; steps: { title: string; text: string }[] }) {
@@ -82,8 +82,9 @@ export default async function Home() {
             <h1 className="mt-2 font-display text-[32px] font-extrabold leading-[1.08] tracking-tight min-[390px]:text-[36px] sm:text-[50px] lg:text-[56px]">
               Sháníte řemeslníka? <span className="text-accent">Zadejte poptávku zdarma.</span>
             </h1>
-            <p className="mt-4 max-w-xl text-[16px] leading-relaxed text-white/80 sm:text-[19px]">
-              Spojujeme vás s ověřenými řemeslníky. Jim pak pomáháme s celou zakázkou – od nabídky po fakturu.
+            <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-white/80 sm:text-[18px]">
+              iRemeslo spojuje lidi, kteří potřebují nějakou službu, s řemeslníky a firmami – a pak jim v jedné aplikaci pomáhá vést celou zakázku:
+              od spočítání ceny přes cenovou nabídku odsouhlasenou e-mailem a fakturu s vlastním logem až po přehled, kolik na ní vydělali.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/poptavky/nova" className="btn-primary min-h-14 px-7 text-[18px]">Zadat poptávku zdarma</Link>

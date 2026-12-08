@@ -130,7 +130,7 @@ async function verejne() {
       expect(broken === 0, `${path}: nenačtený snímek v ukázkách`);
     }
     await page.goto(base + "/", { waitUntil: "networkidle" });
-    expect(/Spojujeme vás s ověřenými řemeslníky/.test(await page.locator("h1 + p").first().innerText()), "úvod: chybí koncepce produktu");
+    expect(/spojuje lidi, kteří potřebují nějakou službu, s řemeslníky a firmami/.test(await page.locator("h1 + p").first().innerText()), "úvod: chybí koncepce produktu");
     expect(await page.locator("[data-testid=hero-foto] img").evaluate((i) => i.complete && i.naturalWidth > 0), "úvod: nenačetla se fotka řemeslníka");
     const koncept = await page.locator("[data-testid=koncept] li h3").allInnerTexts();
     expect(koncept.join("|") === "AI čtení účtenek|AI účetní|Převod z jiných programů a export", `úvod: přednosti ${koncept.join(", ")}`);
