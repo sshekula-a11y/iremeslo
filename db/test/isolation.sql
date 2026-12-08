@@ -1476,6 +1476,61 @@ select t_fails(format('select decide_quote(%L, %L, %L)', :'q2_token', 'accepted'
 reset role;
 select t_text((select status from jobs where id = :'job_a'), 'approved', 'nová verze nevrátí odsouhlasenou zakázku zpět');
 
+-- ---------- připomínka nabídky zákazníkovi (084) ----------
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'client_a', 'quote', 'standard', 12000, '{"kind":"quote","lines":[{"description":"Obklad"}]}') returning id as cn4 \gset
+select issue_document(:'cn4', '2026-11-24') \g /dev/null
+select regexp_replace(send_quote(:'cn4', 'delivered+pripominka@resend.dev') ->> 'link', '^.*/nabidka/', '') as q4_token \gset
+select t_eq((quote_status(:'cn4') #>> '{link,reminders,sent}')::int, 0, '084: po odeslání žádná připomínka');
+select t_eq((quote_status(:'cn4') #> '{link,reminders,next}' <> 'null'::jsonb)::int, 1, '084: řemeslník vidí, kdy půjde připomínka');
+reset role;
+select t_eq(app.process_quote_reminders(true), 0, '084: čerstvě poslanou nabídku nepřipomíná');
+update app.quote_links set created_at = now() - interval '4 days' where document_id = :'cn4';
+select t_eq(app.process_quote_reminders(true), 1, '084: po 3 dnech bez rozhodnutí odejde první připomínka');
+select t_eq((select count(*)::int from app.quote_links where document_id = :'cn4' and reminder_of is not null), 1, '084: připomínka nese nový odkaz');
+select t_eq(app.process_quote_reminders(true), 0, '084: druhá připomínka až po 7 dnech');
+update app.quote_links set created_at = now() - interval '8 days' where document_id = :'cn4' and reminder_of is null;
+select t_eq(app.process_quote_reminders(true), 1, '084: po 7 dnech druhá (poslední) připomínka');
+update app.quote_links set created_at = now() - interval '20 days' where document_id = :'cn4' and reminder_of is null;
+select t_eq(app.process_quote_reminders(true), 0, '084: víc než dvě připomínky nepošle');
+set role anon;
+select t_text(get_quote(:'q4_token') ->> 'state', 'open', '084: původní odkaz z prvního e-mailu dál platí');
+reset role;
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq((quote_status(:'cn4') #>> '{link,reminders,sent}')::int, 2, '084: řemeslník vidí počet připomínek');
+select t_eq((select count(*)::int from jsonb_array_elements(job_history(:'company_a', :'job_a')) e where e ->> 'kind' = 'quote_reminded'), 0, '084: nabídka bez zakázky není v historii cizí zakázky');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select set_quote_reminders(%L, false)', :'cn4'), '084: cizí firma připomínky nevypne');
+select t_login('00000000-0000-0000-0000-00000000000a');
+-- vypnutí: nová nabídka, vypnout, po 4 dnech nic
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'client_a', 'quote', 'standard', 9000, '{"kind":"quote","lines":[{"description":"Spárování"}]}') returning id as cn5 \gset
+select issue_document(:'cn5', '2026-11-24') \g /dev/null
+select send_quote(:'cn5', 'delivered+pripominka@resend.dev') \g /dev/null
+select t_eq(set_quote_reminders(:'cn5', false)::int, 1, '084: řemeslník připomínky vypne');
+reset role;
+update app.quote_links set created_at = now() - interval '4 days' where document_id = :'cn5';
+select t_eq(app.process_quote_reminders(true), 0, '084: vypnutá připomínka nejde');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select set_quote_reminders(:'cn5', true) \g /dev/null
+-- jen odkaz (bez e-mailu) a rozhodnutá nabídka se nepřipomínají
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'client_a', 'quote', 'standard', 5000, '{"kind":"quote","lines":[{"description":"Silikon"}]}') returning id as cn6 \gset
+select issue_document(:'cn6', '2026-11-24') \g /dev/null
+select send_quote(:'cn6') \g /dev/null
+reset role;
+update app.quote_links set created_at = now() - interval '4 days' where document_id in (:'cn5', :'cn6');
+insert into app.quote_decisions (document_id, company_id, decision, name) values (:'cn5', :'company_a', 'rejected', 'Test');
+select t_eq(app.process_quote_reminders(true), 0, '084: rozhodnutou nabídku ani nabídku poslanou jen odkazem nepřipomíná');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_fails('select app.process_quote_reminders(true)', '084: plánovač nejde spustit z aplikace');
+reset role;
+
 -- ---------- zájemci o SVJ (042) ----------
 set role anon;
 select t_fails(format('select svj_waitlist_join(%L, %L)', 'spatny', 'vybor'), 'zájemce o SVJ musí mít platný e-mail');

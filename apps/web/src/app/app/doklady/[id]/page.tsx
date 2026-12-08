@@ -65,14 +65,24 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
     if (r) link = { state: r.state, sentTo: r.sent_to, expires: formatDate(r.expires_at.slice(0, 10)), opened: r.opened_at ? formatDate(r.opened_at.slice(0, 10)) : null };
   }
   let quote: QuoteStatus | null = null;
+  let quoteEmail = party.customer?.email ?? "";
   if (doc.type === "quote") {
+    // Nabídka má údaje zákazníka z doby vystavení; e-mail doplněný u zákazníka později předvyplníme taky.
+    if (!quoteEmail) {
+      const { data: c } = await (await createClient()).from("documents").select("clients(email)").eq("id", doc.id).maybeSingle();
+      const cl = (c as { clients?: { email?: string | null } | { email?: string | null }[] | null } | null)?.clients;
+      quoteEmail = (Array.isArray(cl) ? cl[0]?.email : cl?.email) ?? "";
+    }
     const { data } = await (await createClient()).rpc("quote_status", { p_document: doc.id });
-    const q = data as { version: number; link: { state: NonNullable<QuoteStatus["link"]>["state"]; sent_to: string | null; created_at: string; expires_at: string; opened_at: string | null; newer: string | null } | null;
+    const q = data as { version: number; link: { state: NonNullable<QuoteStatus["link"]>["state"]; sent_to: string | null; created_at: string; expires_at: string; opened_at: string | null; newer: string | null;
+        reminders?: { sent: number; last: string | null; off: boolean; next: string | null } } | null;
       decision: { decision: "accepted" | "rejected"; name: string; note: string | null; decided_at: string } | null } | null;
     const when = (ts: string) => new Date(ts).toLocaleString("cs-CZ", { timeZone: "Europe/Prague", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
     if (q) quote = {
       version: q.version,
-      link: q.link ? { state: q.link.state, sentTo: q.link.sent_to, sent: when(q.link.created_at), expires: formatDate(q.link.expires_at.slice(0, 10)), opened: q.link.opened_at ? when(q.link.opened_at) : null, newer: q.link.newer } : null,
+      link: q.link ? { state: q.link.state, sentTo: q.link.sent_to, sent: when(q.link.created_at), expires: formatDate(q.link.expires_at.slice(0, 10)), opened: q.link.opened_at ? when(q.link.opened_at) : null, newer: q.link.newer,
+        reminders: q.link.reminders ? { sent: q.link.reminders.sent, last: q.link.reminders.last ? when(q.link.reminders.last) : null, off: q.link.reminders.off,
+          next: q.link.reminders.next ? new Date(q.link.reminders.next).toLocaleDateString("cs-CZ", { timeZone: "Europe/Prague", day: "numeric", month: "numeric" }) : null } : null } : null,
       decision: q.decision ? { decision: q.decision.decision, name: q.decision.name, note: q.decision.note, at: when(q.decision.decided_at) } : null,
     };
   }
@@ -207,8 +217,8 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
               : editable ? "" : "Vystavený doklad už nejde měnit ani smazat."}
       </p>
       {editable && doc.number && <InvoiceEditPanel documentId={doc.id} number={doc.number} />}
-      {quote && <QuotePanel documentId={doc.id} docTitle={`cenovou nabídku ${doc.number}`} customerEmail={party.customer?.email ?? ""} status={quote} canceled={doc.status === "canceled"} />}
-      {signable && <SignPanel documentId={doc.id} docTitle={`${DOC_TYPE_LABELS[doc.type]} ${doc.number}`} slots={slots} defaultPlace={party.supplier?.city ?? ""} customerEmail={party.customer?.email ?? ""} link={link} />}
+      {quote && <QuotePanel documentId={doc.id} docTitle={`cenovou nabídku ${doc.number}`} customerEmail={quoteEmail} status={quote} canceled={doc.status === "canceled"} />}
+      {signable && <SignPanel documentId={doc.id} docTitle={`${DOC_TYPE_LABELS[doc.type]} ${doc.number}`} slots={slots} defaultPlace={party.supplier?.city ?? ""} customerEmail={quoteEmail} link={link} />}
       <DocumentPaper v={doc.view} />
     </div>
   );

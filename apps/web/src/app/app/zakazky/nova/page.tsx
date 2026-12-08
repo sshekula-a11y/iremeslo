@@ -33,6 +33,7 @@ async function draftFromOffer(company: ActiveCompany, offerId: string): Promise<
     status: "approved",
     newClientName: o.contact.name,
     newClientPhone: o.contact.phone ?? "",
+    newClientEmail: o.contact.email ?? "",
     siteAddress: [o.contact.street, [o.contact.zip, o.contact.city].filter(Boolean).join(" ")].filter(Boolean).join(", "),
     dateFrom: o.start_date ?? "",
     note: `Z poptávky na iRemeslo.cz. E-mail zákazníka: ${o.contact.email}.`,

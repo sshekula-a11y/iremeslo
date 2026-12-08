@@ -23,6 +23,11 @@ export async function sendQuoteLink(documentId: string, email: string): Promise<
     return { ok: false, error: "Nabídku se nepodařilo odeslat." };
   }
   const r = data as { link: string; emailed: boolean; job_id?: string };
+  // E-mail zadaný při odeslání si zapamatujeme u zákazníka, pokud tam ještě žádný není (příště se předvyplní).
+  if (mail) {
+    const { data: doc } = await supabase.from("documents").select("client_id").eq("id", documentId).maybeSingle();
+    if (doc?.client_id) await supabase.from("clients").update({ email: mail.toLowerCase() }).eq("id", doc.client_id).is("email", null);
+  }
   revalidatePath(`/app/doklady/${documentId}`);
   revalidatePath("/app/zakazky");
   return { ok: true, link: r.link, emailed: r.emailed };
@@ -34,4 +39,15 @@ export async function cancelQuoteLink(documentId: string): Promise<void> {
   const supabase = await createClient();
   await supabase.rpc("cancel_quote_link", { p_document: documentId });
   revalidatePath(`/app/doklady/${documentId}`);
+}
+
+/** Zapne nebo vypne automatické připomínky zákazníkovi u nabídky poslané e-mailem. */
+export async function setQuoteReminders(documentId: string, on: boolean): Promise<{ ok: boolean; error?: string }> {
+  await requireStaff();
+  if (!UUID.test(documentId)) return { ok: false, error: "Neplatný doklad." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_quote_reminders", { p_document: documentId, p_on: on });
+  if (error) return { ok: false, error: error.message.includes("jen pro čtení") ? "Účet je v režimu jen pro čtení." : "Nastavení se nepodařilo uložit." };
+  revalidatePath(`/app/doklady/${documentId}`);
+  return { ok: true };
 }

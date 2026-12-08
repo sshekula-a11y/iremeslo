@@ -2,13 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { cancelQuoteLink, sendQuoteLink } from "./quote-action";
+import { cancelQuoteLink, sendQuoteLink, setQuoteReminders } from "./quote-action";
 import { pushEvent } from "@/lib/consent";
 import { EmailTypoHint } from "@/components/EmailTypoHint";
 
 export interface QuoteStatus {
   version: number;
-  link: { state: "active" | "canceled" | "expired" | "superseded"; sentTo: string | null; sent: string; expires: string; opened: string | null; newer: string | null } | null;
+  link: { state: "active" | "canceled" | "expired" | "superseded"; sentTo: string | null; sent: string; expires: string; opened: string | null; newer: string | null;
+    reminders: { sent: number; last: string | null; off: boolean; next: string | null } | null } | null;
   decision: { decision: "accepted" | "rejected"; name: string; note: string | null; at: string } | null;
 }
 
@@ -48,6 +49,7 @@ export function QuotePanel({ documentId, docTitle, customerEmail, status, cancel
               <CancelLink documentId={documentId} />
             </p>
           )}
+          {l?.state === "active" && !open && l.sentTo && l.reminders && <Reminders documentId={documentId} r={l.reminders} />}
           {l?.state === "superseded" && <p className="text-[14px] text-muted">Odkaz nahradila novější verze{l.newer ? ` ${l.newer}` : ""}.</p>}
           {l?.state === "expired" && <p className="text-[14px] text-muted">Platnost odkazu vypršela {l.expires}. Můžete poslat nový.</p>}
           {!open ? (
@@ -61,6 +63,35 @@ export function QuotePanel({ documentId, docTitle, customerEmail, status, cancel
         </>
       )}
     </section>
+  );
+}
+
+function Reminders({ documentId, r }: { documentId: string; r: NonNullable<NonNullable<QuoteStatus["link"]>["reminders"]> }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const toggle = (on: boolean) => start(async () => {
+    setError(null);
+    const res = await setQuoteReminders(documentId, on);
+    if (!res.ok) { setError(res.error ?? "Nastavení se nepodařilo uložit."); return; }
+    router.refresh();
+  });
+  const done = r.sent > 0 ? `Připomínka odeslána ${r.sent === 1 ? r.last : `2× (naposledy ${r.last})`}.` : "";
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[10px] bg-paper px-3 py-2 text-[14px] ring-1 ring-line" data-testid="pripominka-nabidky">
+      <p className="min-w-0 flex-1 text-muted">
+        {done && <>{done} </>}
+        {r.off ? "Automatické připomínky jsou vypnuté."
+          : r.next ? <>Pokud zákazník nerozhodne, pošleme mu {r.sent === 0 ? "připomínku" : "poslední připomínku"} <strong className="text-ink">{r.next}</strong>.</>
+          : r.sent >= 2 ? "Další připomínky už nepošleme – zkuste zákazníkovi zavolat." : null}
+      </p>
+      {(r.off || r.next) && (
+        <button type="button" className="min-h-11 font-semibold text-accent-ink underline sm:min-h-0" disabled={pending} onClick={() => toggle(r.off)}>
+          {pending ? "Ukládám…" : r.off ? "Zapnout připomínky" : "Nepřipomínat"}
+        </button>
+      )}
+      {error && <p role="alert" className="w-full text-[13px] text-warn">{error}</p>}
+    </div>
   );
 }
 
@@ -114,6 +145,7 @@ function SendForm({ documentId, docTitle, defaultEmail, hadLink, onClose }: { do
         <>
           <p className="text-[14px] text-muted">
             Odkaz platí do konce platnosti nabídky. Na e-mail vám zákazník může rovnou odpovědět.
+            Když do 3 dnů nerozhodne, pošleme mu připomínku (nejvýš dvě, jde vypnout).
             {hadLink && " Dřívější odkaz tím přestane platit."}
           </p>
           <div className="flex flex-wrap items-end gap-2">

@@ -402,6 +402,7 @@ async function testy() {
     await page.goto(base + "/app/zakazky/nova", { waitUntil: "networkidle" });
     await page.fill("#title", "Výmalba bytu – test e2e");
     await page.fill("#nc-name", "Jan Zákazník");
+    await page.fill("#nc-email", `delivered+e2e-${st.run}-nabidka@resend.dev`);
     await page.fill("input[aria-label='Popis práce']", "Výmalba stěn a stropů 2×");
     const nums = page.locator("input[inputmode=decimal]");
     await nums.nth(0).fill("120");
@@ -426,12 +427,24 @@ async function testy() {
     await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}/, { timeout: 60000 }), visible(page, "button", /^Vystavit nabídku$/).click()]);
     await pdfDownload(page);
   }, page);
-  await step("odkaz na nabídku pro zákazníka", async () => {
+  await step("nabídka zákazníkovi e-mailem + odkaz", async () => {
     await visible(page, "button", /^Poslat zákazníkovi$/).click();
-    await page.click("text=Jen vytvořit odkaz");
+    // e-mail zadaný u nového zákazníka v zakázce se předvyplní
+    expect((await page.inputValue("#quote-email")) === `delivered+e2e-${st.run}-nabidka@resend.dev`, `e-mail zákazníka se nepředvyplnil: ${await page.inputValue("#quote-email")}`);
+    await page.click("button:has-text('Poslat e-mailem')");
     await page.waitForSelector("#quote-url", { timeout: 30000 });
+    expect(/poslali na/.test(await page.locator("[role=status]").first().innerText()), "e-mail s nabídkou neodešel");
     quoteUrl = await page.inputValue("#quote-url");
     expect(/\/nabidka\/[0-9a-f]+/.test(quoteUrl), `divný odkaz: ${quoteUrl}`);
+  }, page);
+  await step("automatická připomínka nabídky: plán, vypnout, zapnout", async () => {
+    await page.reload({ waitUntil: "networkidle" });
+    const box = page.getByTestId("pripominka-nabidky");
+    expect(/pošleme mu připomínku \d+\. \d+\./.test(await box.innerText()), `chybí plán připomínky: ${await box.innerText()}`);
+    await box.getByRole("button", { name: "Nepřipomínat" }).click();
+    await page.waitForFunction(() => /vypnuté/.test(document.querySelector("[data-testid=pripominka-nabidky]")?.textContent ?? ""), null, { timeout: 30000 });
+    await box.getByRole("button", { name: "Zapnout připomínky" }).click();
+    await page.waitForFunction(() => /pošleme mu připomínku/.test(document.querySelector("[data-testid=pripominka-nabidky]")?.textContent ?? ""), null, { timeout: 30000 });
   }, page);
   await step("zákazník nabídku přijme odkazem (bez přihlášení)", async () => {
     expect(quoteUrl, "chybí odkaz");

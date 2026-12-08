@@ -33,6 +33,7 @@ function describe(e: HistoryItem): string {
     }
     case "doc_delete": return "Koncept dokladu smazán";
     case "quote_sent": return `Nabídka ${e.number ?? ""}${e.version && e.version > 1 ? ` (${e.version}. verze)` : ""} odeslána zákazníkovi${e.to ? ` na ${e.to}` : " odkazem"}`;
+    case "quote_reminded": return `Zákazníkovi odešla připomínka nabídky ${e.number ?? ""}${e.to ? ` na ${e.to}` : ""}`;
     case "quote_opened": return `Zákazník otevřel nabídku ${e.number ?? ""}`;
     case "quote_accepted": return `Zákazník přijal nabídku ${e.number ?? ""}`;
     case "quote_rejected": return `Zákazník odmítl nabídku ${e.number ?? ""}`;

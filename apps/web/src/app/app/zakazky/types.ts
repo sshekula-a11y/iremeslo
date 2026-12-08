@@ -18,6 +18,7 @@ export interface JobDraft {
   clientId: string;
   newClientName: string;
   newClientPhone: string;
+  newClientEmail: string;
   siteAddress: string;
   dateFrom: string;
   dateTo: string;

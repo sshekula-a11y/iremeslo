@@ -249,13 +249,18 @@ export function JobForm({
             </div>
             {!d.clientId && (
               <div className="grid grid-cols-2 gap-2">
-                <div>
+                <div className="col-span-2">
                   <label className="label" htmlFor="nc-name">Jméno zákazníka</label>
                   <input className="field" id="nc-name" value={d.newClientName} onChange={(e) => set("newClientName", e.target.value)} />
                 </div>
                 <div>
                   <label className="label" htmlFor="nc-phone">Telefon</label>
                   <input className="field" id="nc-phone" type="tel" value={d.newClientPhone} onChange={(e) => set("newClientPhone", e.target.value)} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="nc-email">E-mail</label>
+                  <input className="field" id="nc-email" type="email" inputMode="email" autoComplete="off" placeholder="na nabídky a faktury"
+                    value={d.newClientEmail ?? ""} onChange={(e) => set("newClientEmail", e.target.value)} />
                 </div>
               </div>
             )}
