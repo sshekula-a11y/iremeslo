@@ -1938,10 +1938,26 @@ async function soubory(page, jobUrl, st, tag, errors) {
     const celkem = await page.getByTestId("faktury-celkem").innerText();
     expect(/Fakturováno celkem \(\d+\)\s+[\d\s\u00a0\u202f]+,\d\d/.test(celkem), `chybí celkový součet: ${celkem}`);
     const notice = await page.getByTestId("prevzate-neovereno").innerText();
-    expect(/2 převzatých faktur za 3\s710,00/.test(notice.replace(/[\u00a0\u202f]/g, " ")), `upozornění na neověřený stav: ${notice}`);
+    expect(/2 převzaté faktury za 3\s710,00 Kč nemají/.test(notice.replace(/[\u00a0\u202f]/g, " ")), `upozornění na neověřený stav: ${notice}`);
     // údaje přečtené z PDF (variabilní symbol)
     const pdfRow = page.getByTestId("prevzata-faktura").filter({ hasText: `PDF-${tag}` });
     expect(/VS 770012345/.test(await pdfRow.innerText()), "u převzaté faktury chybí variabilní symbol z PDF");
+    // telefon: nic nepřetéká do strany, jméno odběratele je celé vidět, řádek se nerozpadá
+    const desk = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(base + "/app/faktury?f=prevzate", { waitUntil: "networkidle" });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow <= 1, `stránka Faktury na telefonu přetéká do strany o ${overflow} px`);
+    const cut = await page.getByTestId("faktury-souhrn").locator(".card p").evaluateAll((ps) => ps.filter((p) => p.scrollWidth > p.parentElement.clientWidth).map((p) => p.textContent));
+    expect(cut.length === 0, `částky v souhrnu na telefonu přetékají z karty: ${cut.join(", ")}`);
+    const name = page.getByTestId("prevzata-odberatel").filter({ hasText: "Odběratel PDF test" });
+    expect(await name.isVisible(), "na telefonu není vidět jméno odběratele");
+    expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "jméno odběratele je na telefonu oříznuté");
+    const numBox = await page.getByTestId("prevzata-faktura").filter({ hasText: `PDF-${tag}` }).locator("p").nth(1).boundingBox();
+    expect(numBox && numBox.width > 150, `řádek s číslem faktury je na telefonu příliš úzký (${numBox?.width} px)`);
+    mkdirSync(new URL("./out/", import.meta.url), { recursive: true });
+    await page.screenshot({ path: new URL("./out/faktury-mobil.png", import.meta.url).pathname, fullPage: false });
+    await page.setViewportSize(desk ?? { width: 1280, height: 800 });
     // filtr „Platba neověřena“ → označit ISDOC fakturu jako zaplacenou
     await page.goto(base + "/app/faktury?f=neovereno", { waitUntil: "networkidle" });
     await page.getByLabel(`Vybrat fakturu ISD-${tag}`).check();

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionMenu } from "@/components/ActionMenu";
+import { plural } from "@/lib/svj-labels";
 import { formatCzk } from "@iremeslo/core";
 import { requireStaff } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
@@ -121,7 +122,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
       {unknown.length > 0 && (
         <div className="card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-accent px-4 py-3" data-testid="prevzate-neovereno">
           <p className="text-[14px]">
-            <b>{unknown.length} převzatých faktur za {formatCzk(sum(unknown))}</b> nemá ověřený stav platby, proto nejsou v „Zaplaceno“ ani „Čeká na platbu“.
+            <b>{unknown.length} {plural(unknown.length, "převzatá faktura", "převzaté faktury", "převzatých faktur")} za {formatCzk(sum(unknown))}</b> {unknown.length === 1 ? "nemá" : unknown.length <= 4 ? "nemají" : "nemá"} ověřený stav platby, proto nejsou v „Zaplaceno“ ani „Čeká na platbu“.
             {filter !== "neovereno" && <> <Link href="?f=neovereno" className="font-semibold text-accent-ink underline">Zobrazit a označit</Link></>}
           </p>
         </div>
@@ -150,40 +151,46 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
       <div className="card divide-y divide-line">
         {shown.length === 0 && <p className="px-4 py-10 text-center text-muted">{filter ? "Žádné faktury v tomto filtru." : "Zatím žádné faktury. Vystavíte je tlačítkem „Vystavit fakturu“, nebo je převezmete z jiného programu (Další → Převzít z jiného programu)."}</p>}
         {shown.map((r) => r.from === "app" ? (
-          <div key={r.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-paper">
-            <Link href={`/app/doklady/${r.doc.id}`} className="min-w-0 flex-1">
-              <p className="font-semibold"><span className="num">{r.doc.number}</span> <span className="font-normal text-muted">· {DOC_TYPE_LABELS[r.doc.type]}</span></p>
-              <p className="truncate text-[13px] text-muted">
-                {r.doc.clients?.name ?? "—"} · vystaveno {formatDate(r.doc.issue_date)}{r.doc.due_date && r.doc.type !== "ddpp" ? ` · splatnost ${formatDate(r.doc.due_date)}` : ""}
-              </p>
-            </Link>
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <span className="num font-semibold">{czk(r.doc.total_due)}</span>
-              <DueInfo state={r.state} due={r.doc.due_date} today={today} />
+          <div key={r.key} className="space-y-2 px-4 py-3 hover:bg-paper" data-testid="faktura-radek">
+            <div className="flex items-start gap-3">
+              <Link href={`/app/doklady/${r.doc.id}`} className="min-w-0 flex-1">
+                <p className="break-words font-semibold">{r.doc.clients?.name ?? "Bez odběratele"}</p>
+                <p className="text-[13px] text-muted"><span className="num">{r.doc.number}</span> · {DOC_TYPE_LABELS[r.doc.type]}</p>
+                <p className="num text-[13px] text-muted">vystaveno {formatDate(r.doc.issue_date)}{r.doc.due_date && r.doc.type !== "ddpp" ? ` · splatnost ${formatDate(r.doc.due_date)}` : ""}</p>
+              </Link>
+              <div className="shrink-0 text-right">
+                <p className="num whitespace-nowrap font-semibold">{czk(r.doc.total_due)}</p>
+                <DueInfo state={r.state} due={r.doc.due_date} today={today} />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <DocStatusBadge state={r.state} />
               {(r.state === "unpaid" || r.state === "overdue") && <QuickPaid id={r.doc.id} number={r.doc.number} imported={false} today={today} />}
             </div>
           </div>
         ) : (
-          <div key={r.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3" data-testid="prevzata-faktura">
-            <label className="flex min-w-0 flex-1 items-start gap-3">
-              <input type="checkbox" name="ids" value={r.inv.id} form={BULK_FORM} className="mt-1 size-4 shrink-0" aria-label={`Vybrat fakturu ${r.inv.number}`} />
-              <span className="min-w-0">
-                <span className="block font-semibold"><span className="num">{r.inv.number}</span> <span className="font-normal text-muted">· {r.inv.kind === "advance" ? "Zálohová faktura" : "Faktura"} · převzatá{r.inv.source ? ` z ${r.inv.source}` : ""}</span></span>
-                <span className="block truncate text-[13px] text-muted">
-                  {r.inv.customer_name} · vystaveno {formatDate(r.inv.issue_date)}{r.inv.due_date ? ` · splatnost ${formatDate(r.inv.due_date)}` : ""}{r.inv.paid_on ? ` · zaplaceno ${formatDate(r.inv.paid_on)}` : ""}
-                </span>
+          <div key={r.key} className="space-y-2 px-4 py-3" data-testid="prevzata-faktura">
+            <div className="flex items-start gap-3">
+              <input type="checkbox" name="ids" value={r.inv.id} form={BULK_FORM} className="mt-1 size-5 shrink-0" aria-label={`Vybrat fakturu ${r.inv.number}`} />
+              <div className="min-w-0 flex-1">
+                <p className="break-words font-semibold" data-testid="prevzata-odberatel">{r.inv.customer_name}</p>
+                <p className="text-[13px] text-muted"><span className="num">{r.inv.number}</span> · {r.inv.kind === "advance" ? "Zálohová faktura" : "Faktura"} · převzatá{r.inv.source ? ` z ${r.inv.source}` : ""}</p>
+                <p className="num text-[13px] text-muted">
+                  vystaveno {formatDate(r.inv.issue_date)}{r.inv.due_date ? ` · splatnost ${formatDate(r.inv.due_date)}` : ""}{r.inv.paid_on ? ` · zaplaceno ${formatDate(r.inv.paid_on)}` : ""}
+                </p>
                 {(r.inv.variable_symbol || r.inv.taxable_date || r.inv.vat_base) && (
-                  <span className="num block truncate text-[13px] text-muted" data-testid="prevzata-udaje">
+                  <p className="num break-words text-[13px] text-muted" data-testid="prevzata-udaje">
                     {[r.inv.variable_symbol && `VS ${r.inv.variable_symbol}`, r.inv.taxable_date && `DUZP ${formatDate(r.inv.taxable_date)}`,
                       r.inv.vat_base && `základ ${czk(r.inv.vat_base)}`, r.inv.vat_amount && `DPH ${czk(r.inv.vat_amount)}`].filter(Boolean).join(" · ")}
-                  </span>
+                  </p>
                 )}
-              </span>
-            </label>
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <span className="num font-semibold">{r.inv.currency === "CZK" ? czk(r.inv.total) : `${r.inv.total} ${r.inv.currency}`}</span>
-              <DueInfo state={r.state} due={r.inv.due_date} today={today} />
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="num whitespace-nowrap font-semibold">{r.inv.currency === "CZK" ? czk(r.inv.total) : `${r.inv.total} ${r.inv.currency}`}</p>
+                <DueInfo state={r.state} due={r.inv.due_date} today={today} />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pl-8">
               <DocStatusBadge state={r.state} />
               {r.state !== "paid" && <QuickPaid id={r.inv.id} number={r.inv.number} imported today={today} />}
               {r.inv.pdf_path && <ImportedPdfLink id={r.inv.id} />}
@@ -198,9 +205,9 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
 
 function Card({ label, value, tone, testId }: { label: string; value: string; tone?: "ok" | "warn"; testId?: string }) {
   return (
-    <div className="card px-4 py-3" data-testid={testId}>
+    <div className="card min-w-0 px-3 py-3 sm:px-4" data-testid={testId}>
       <p className="text-[13px] text-muted">{label}</p>
-      <p className={`num font-display text-[22px] font-extrabold ${tone === "warn" ? "text-warn" : tone === "ok" ? "text-ok" : ""}`}>{value}</p>
+      <p className={`num whitespace-nowrap font-display text-[17px] font-extrabold leading-tight min-[400px]:text-[19px] sm:text-[22px] ${tone === "warn" ? "text-warn" : tone === "ok" ? "text-ok" : ""}`}>{value}</p>
     </div>
   );
 }
@@ -212,5 +219,5 @@ function DueInfo({ state, due, today }: { state: DocState; due: string | null; t
   const n = Math.abs(days);
   const dni = n === 1 ? "den" : n >= 2 && n <= 4 ? "dny" : "dní";
   const text = days === 0 ? "splatná dnes" : days > 0 ? `splatnost za ${n} ${dni}` : `${n} ${dni} po splatnosti`;
-  return <span className={`num text-[13px] font-medium ${days < 0 ? "text-warn" : days <= 3 ? "text-accent-ink" : "text-muted"}`} data-testid="dni-splatnost">{text}</span>;
+  return <span className={`num block text-[13px] font-medium ${days < 0 ? "text-warn" : days <= 3 ? "text-accent-ink" : "text-muted"}`} data-testid="dni-splatnost">{text}</span>;
 }
