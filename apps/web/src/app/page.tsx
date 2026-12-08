@@ -145,13 +145,13 @@ export default async function Home() {
         <section className="pt-8" aria-labelledby="overit">
           <div className="card flex flex-col gap-4 p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
             <div>
-              <h2 id="overit" className="font-display text-[22px] font-extrabold">Ověřte si řemeslníka podle IČO</h2>
-              <p className="text-[15px] text-muted">Živnost, DPH, insolvence – zdarma z ARES, než zaplatíte zálohu.</p>
+              <h2 id="overit" className="font-display text-[22px] font-extrabold">Ověřte si řemeslníka v ARES</h2>
+              <p className="text-[15px] text-muted">Podle IČO nebo názvu: živnost, DPH, insolvence – zdarma, než zaplatíte zálohu.</p>
             </div>
             <form action="/overit-ico" method="get" className="flex w-full gap-2 md:w-auto" data-testid="overit-ico-uvod">
               <label htmlFor="ico-uvod" className="sr-only">IČO firmy</label>
-              <input id="ico-uvod" name="ico" inputMode="numeric" autoComplete="off" required maxLength={12} placeholder="IČO"
-                className="num min-h-12 min-w-0 flex-1 rounded-xl border border-line bg-white px-4 text-[17px] md:w-40" />
+              <input id="ico-uvod" name="ico" autoComplete="off" required maxLength={80} placeholder="IČO nebo název"
+                className="min-h-12 min-w-0 flex-1 rounded-xl border border-line bg-white px-4 text-[17px] md:w-56" />
               <button type="submit" className="btn-primary min-h-12">Ověřit</button>
             </form>
           </div>

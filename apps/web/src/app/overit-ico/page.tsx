@@ -5,13 +5,14 @@ import { KIND_LABEL } from "@iremeslo/core";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/JsonLd";
-import { checkIco, type IcoCheck } from "@/lib/ico-check";
+import { checkIco, searchAres, type IcoCheck, type SearchResult } from "@/lib/ico-check";
 
-const TITLE = "Ověřit řemeslníka podle IČO zdarma";
-const DESCRIPTION = "Než zaplatíte zálohu, ověřte si řemeslníka: existuje firma, je plátce DPH, má potřebnou živnost a není v insolvenci? Údaje z ARES zdarma a bez registrace.";
+const TITLE = "Ověřit firmu a řemeslníka podle IČO nebo názvu";
+const DESCRIPTION = "Vyhledejte firmu v celém ARES podle IČO nebo názvu a ověřte si ji: existuje, je plátce DPH, má potřebnou živnost a není v insolvenci? Zdarma a bez registrace.";
 
 export async function generateMetadata({ searchParams }: PageProps<"/overit-ico">): Promise<Metadata> {
-  const q = (await searchParams).ico;
+  const sp = await searchParams;
+  const q = sp.ico ?? sp.nazev;
   return {
     title: TITLE,
     description: DESCRIPTION,
@@ -36,11 +37,17 @@ const ERRORS = {
 } as const;
 
 export default async function OveritIcoPage({ searchParams }: PageProps<"/overit-ico">) {
-  const raw = (await searchParams).ico;
-  const q = typeof raw === "string" ? raw.replace(/\s+/g, "").slice(0, 12) : "";
+  const sp = await searchParams;
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  // jedno pole: 6–8 číslic = IČO, jinak název firmy
+  const input = (str(sp.ico) || str(sp.nazev)).trim().slice(0, 80);
+  const city = str(sp.obec).trim().slice(0, 60);
+  const digits = input.replace(/\s+/g, "");
+  const isIco = /^\d{1,8}$/.test(digits);
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "neznámá";
-  const result = q ? await checkIco(q, ip) : null;
+  const result = input && isIco ? await checkIco(digits, ip) : null;
+  const found = input && !isIco ? await searchAres(input, city, ip) : null;
 
   return (
     <main>
@@ -53,13 +60,20 @@ export default async function OveritIcoPage({ searchParams }: PageProps<"/overit
             Ověřte si řemeslníka <span className="text-accent">podle IČO</span>
           </h1>
           <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-white/80 sm:text-[18px]">
-            Než zaplatíte zálohu: existuje firma, má živnost na vaši práci, je plátce DPH a není v insolvenci?
+            Hledejte v celém ARES podle IČO nebo názvu. Než zaplatíte zálohu: existuje firma, má živnost na vaši práci, je plátce DPH a není v insolvenci?
           </p>
-          <form action="/overit-ico" method="get" className="mt-6 flex max-w-xl flex-wrap gap-3" role="search" aria-label="Ověřit firmu podle IČO">
-            <label htmlFor="ico" className="sr-only">IČO firmy</label>
-            <input id="ico" name="ico" defaultValue={q} inputMode="numeric" autoComplete="off" required maxLength={12} placeholder="IČO, např. 12345678"
-              className="num min-h-14 min-w-0 flex-1 basis-56 rounded-xl border border-white/20 bg-white px-4 text-[18px] text-ink placeholder:text-muted" />
-            <button type="submit" className="btn-primary min-h-14 px-7 text-[18px]">Ověřit</button>
+          <form action="/overit-ico" method="get" className="mt-6 grid max-w-2xl gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]" role="search" aria-label="Vyhledat firmu v ARES">
+            <div>
+              <label htmlFor="ico" className="mb-1 block text-[13px] font-semibold text-white/70">IČO nebo název firmy</label>
+              <input id="ico" name="ico" defaultValue={input} autoComplete="off" required maxLength={80} placeholder="např. 12345678 nebo Novák elektro"
+                className="min-h-14 w-full rounded-xl border border-white/20 bg-white px-4 text-[18px] text-ink placeholder:text-muted" />
+            </div>
+            <div>
+              <label htmlFor="obec" className="mb-1 block text-[13px] font-semibold text-white/70">Obec <span className="font-normal">(nepovinné)</span></label>
+              <input id="obec" name="obec" defaultValue={city} autoComplete="off" maxLength={60} placeholder="např. Brno"
+                className="min-h-14 w-full rounded-xl border border-white/20 bg-white px-4 text-[18px] text-ink placeholder:text-muted" />
+            </div>
+            <button type="submit" className="btn-primary min-h-14 self-end px-7 text-[18px]">Hledat</button>
           </form>
         </div>
       </header>
@@ -69,6 +83,7 @@ export default async function OveritIcoPage({ searchParams }: PageProps<"/overit
           <p role="alert" data-testid="ico-chyba" className="rounded-xl border border-accent/40 bg-accent-soft p-4 text-[16px]">{ERRORS[result.reason]}</p>
         )}
         {result?.ok && <Result c={result.check} />}
+        {found && <Found r={found} />}
 
         <section aria-labelledby="na-co" className="space-y-3">
           <h2 id="na-co" className="font-display text-[24px] font-extrabold">Na co se při ověření dívat</h2>
@@ -161,6 +176,38 @@ function Result({ c }: { c: IcoCheck }) {
       <p className="border-t border-line px-5 py-3 text-[14px]">
         Je to vaše firma? <Link href="/pro-remeslniky" className="font-semibold text-accent-ink underline">Získávejte zakázky přes iRemeslo – 30 dní zdarma →</Link>
       </p>
+    </section>
+  );
+}
+
+const SEARCH_ERRORS = {
+  short: "Napište aspoň 3 písmena názvu firmy, nebo celé IČO.",
+  too_many: "Takových firem je v ARES přes tisíc. Upřesněte název nebo doplňte obec.",
+  unavailable: ERRORS.unavailable,
+  limit: ERRORS.limit,
+} as const;
+
+function Found({ r }: { r: SearchResult }) {
+  if (!r.ok) return <p role="alert" data-testid="ico-chyba" className="rounded-xl border border-accent/40 bg-accent-soft p-4 text-[16px]">{SEARCH_ERRORS[r.reason]}</p>;
+  if (r.items.length === 0) return <p role="alert" data-testid="ico-chyba" className="rounded-xl border border-accent/40 bg-accent-soft p-4 text-[16px]">Žádnou firmu s takovým názvem jsme v ARES nenašli. Zkuste kratší název nebo jinou obec.</p>;
+  return (
+    <section className="card overflow-hidden" aria-labelledby="nalezeno" data-testid="ico-hledani">
+      <h2 id="nalezeno" className="border-b border-line px-5 py-3 font-display text-[18px] font-extrabold">
+        Nalezeno v ARES: <span className="num">{r.total}</span>{r.total > r.items.length ? ` – ukazujeme prvních ${r.items.length}, upřesněte název nebo obec` : ""}
+      </h2>
+      <ul className="divide-y divide-line">
+        {r.items.map((f) => (
+          <li key={f.ico}>
+            <Link href={`/overit-ico?ico=${f.ico}`} prefetch={false} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-paper">
+              <span className="min-w-0">
+                <span className="block font-semibold">{f.name}</span>
+                <span className="num block text-[14px] text-muted">IČO {f.ico}{f.city ? ` · ${f.city}` : ""}{f.ended ? ` · zaniklá ${date(f.ended)}` : ""}</span>
+              </span>
+              <span className="shrink-0 font-semibold text-accent-ink">Ověřit →</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
