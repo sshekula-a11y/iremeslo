@@ -6,6 +6,7 @@ import { LANDINGS } from "@/lib/landings";
 import { inquiryHref, inquiryListHref, type InquiryList } from "@/lib/inquiries";
 import { catalogSitemap } from "@/lib/catalog/server";
 import { catalogHref } from "@/lib/catalog";
+import { OKRESY } from "@/lib/directory";
 
 // Mapa webu se obnovuje každou hodinu (nové poptávky), ne při každém dotazu robota.
 export const revalidate = 3600;
@@ -25,6 +26,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/cenik`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/jak-to-funguje`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/overit-ico`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${SITE_URL}/adresar`, changeFrequency: "monthly", priority: 0.6 },
+    ...OKRESY.map((o) => ({ url: `${SITE_URL}/adresar/${o.slug}`, changeFrequency: "weekly" as const, priority: 0.5 })),
     { url: `${SITE_URL}/kontakt`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${SITE_URL}/bezpecnost-dat`, changeFrequency: "yearly", priority: 0.4 },
     { url: `${SITE_URL}/obchodni-podminky`, changeFrequency: "yearly", priority: 0.2 },

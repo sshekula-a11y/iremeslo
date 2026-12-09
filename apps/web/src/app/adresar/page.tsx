@@ -1,0 +1,58 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
+import { JsonLd } from "@/components/JsonLd";
+import { OKRESY, REGION_NAME, directoryCounts } from "@/lib/directory";
+
+export const metadata: Metadata = {
+  title: "Adresář řemeslníků a stavebních firem – Jihomoravský kraj",
+  description: "Řemeslníci a stavební firmy z Jihomoravského kraje podle okresů: elektrikáři, instalatéři, malíři, pokrývači, zedníci. U každého ověření DPH, insolvence a živností z ARES zdarma.",
+  alternates: { canonical: "/adresar" },
+};
+
+export default async function AdresarPage({ searchParams }: PageProps<"/adresar">) {
+  const { skryto } = await searchParams;
+  const counts = await directoryCounts();
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  return (
+    <main>
+      <JsonLd trail={[["Adresář řemeslníků", "/adresar"]]} />
+      <SiteHeader />
+      <header className="bg-ink text-white">
+        <div className="mx-auto max-w-3xl px-5 pb-10 pt-8 sm:pt-12">
+          <p className="text-[13px] font-bold uppercase tracking-wider text-accent">{REGION_NAME}</p>
+          <h1 className="mt-2 font-display text-[32px] font-extrabold leading-[1.08] tracking-tight sm:text-[44px]">Adresář řemeslníků a stavebních firem</h1>
+          <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-white/80 sm:text-[18px]">
+            <span className="num">{total.toLocaleString("cs-CZ")}</span> řemeslníků a firem ze stavebních oborů. U každého si zdarma ověříte, jestli je plátce DPH, nemá insolvenci a jaké má živnosti.
+          </p>
+        </div>
+      </header>
+      <div className="mx-auto max-w-3xl space-y-8 px-5 py-8">
+        {skryto === "1" && <p role="status" data-testid="adresar-skryto" className="rounded-xl bg-ok-soft p-4 text-[16px] text-ok">Stránka byla z adresáře odstraněna.</p>}
+        <section aria-labelledby="okresy" className="space-y-3">
+          <h2 id="okresy" className="font-display text-[24px] font-extrabold">Okresy</h2>
+          <ul className="grid gap-3 sm:grid-cols-2" data-testid="adresar-okresy">
+            {OKRESY.map((o) => (
+              <li key={o.code}>
+                <Link href={`/adresar/${o.slug}`} className="card flex items-center justify-between gap-3 p-4 hover:bg-paper">
+                  <span className="font-bold">{o.name}</span>
+                  <span className="num text-[14px] text-muted">{(counts.get(o.code) ?? 0).toLocaleString("cs-CZ")}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="card flex flex-wrap items-center justify-between gap-4 bg-accent-soft p-5">
+          <div>
+            <h2 className="font-display text-[20px] font-extrabold">Firma odjinud?</h2>
+            <p className="text-[15px] text-muted">Ověřte kteroukoli firmu v celém ARES podle IČO nebo názvu.</p>
+          </div>
+          <Link href="/overit-ico" className="btn-primary">Ověřit IČO</Link>
+        </section>
+        <p className="text-[13px] text-muted">Zdroj: Registr ekonomických subjektů (otevřená data ČSÚ), aktivní subjekty s převažující činností CZ-NACE 41 a 43. Nejde o hodnocení ani doporučení.</p>
+      </div>
+      <SiteFooter />
+    </main>
+  );
+}

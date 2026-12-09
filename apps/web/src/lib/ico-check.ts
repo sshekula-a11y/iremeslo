@@ -64,6 +64,25 @@ export async function checkIco(raw: string, ip: string): Promise<IcoCheckResult>
   const hit = cache.get(ico);
   if (hit && Date.now() - hit.at < TTL) return hit.value;
   if (!takeToken(ip)) return { ok: false, reason: "limit" };
+  return loadIco(ico);
+}
+
+/* Stránky adresáře (/firma/…) se ukládají na týden; vlastní strop, aby roboti nevyčerpali limit lidem. */
+let dirCalls: number[] = [];
+const DIR_MAX = 1500;
+
+/** Ověření pro stránku adresáře – bez limitu na adresu (volá ho vykreslení stránky, ne návštěvník). */
+export async function checkIcoForDirectory(ico: string, now = Date.now()): Promise<IcoCheckResult> {
+  if (!isValidIco(ico)) return { ok: false, reason: "invalid" };
+  const hit = cache.get(ico);
+  if (hit && now - hit.at < TTL) return hit.value;
+  dirCalls = dirCalls.filter((t) => now - t < GLOBAL_WINDOW);
+  if (dirCalls.length >= DIR_MAX) return { ok: false, reason: "limit" };
+  dirCalls.push(now);
+  return loadIco(normalizeIco(ico));
+}
+
+async function loadIco(ico: string): Promise<IcoCheckResult> {
 
   let res: Response;
   try {

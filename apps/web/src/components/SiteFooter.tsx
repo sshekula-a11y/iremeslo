@@ -20,6 +20,7 @@ export function SiteFooter() {
           <Link href="/poptavky/nova" className={link}>Zadat poptávku zdarma</Link>
           <Link href="/poptavky" className={link}>Všechny poptávky</Link>
           <Link href="/overit-ico" className={link}>Ověřit řemeslníka (IČO)</Link>
+          <Link href="/adresar" className={link}>Adresář řemeslníků</Link>
           <Link href="/obory" className={link}>Obory a služby</Link>
           <Link href="/obory/stavebnictvi" className={link}>Stavebnictví a rekonstrukce</Link>
           <Link href="/obory/remeslne-prace" className={link}>Řemeslné práce</Link>

@@ -8,7 +8,7 @@
 //                                         → faktura → zaplaceno → přehledy, SVJ (závada odkazem → oprava → revize → náklady, rozpočet, pozvánka do výboru),
 //                                         potvrzení poptávky, předplatné, odhlášení
 //   → e2e/sql/kontrola.sql (všechny e-maily z běhu Resend přijal: ověření účtu, poptávka, přijetí nabídky)
-//   → e2e/sql/uklid.sql (smaže zkušební firmu, účet, poptávky a zkušební SVJ)
+//   → e2e/sql/uklid.sql (smaže zkušební firmu, účet, poptávky, zkušební SVJ a firmu v adresáři)
 //
 // Výstup: řádek ✓/✗ za každý krok, na konci souhrn; při chybě snímek do e2e/out/. Kód 1 = něco selhalo.
 import { createRequire } from "node:module";
@@ -167,6 +167,42 @@ async function verejne() {
     expect(/není platné/.test(await page.locator("[data-testid=ico-chyba]").innerText()), "neplatné IČO: chybí chyba");
     await checkPage(page, "/overit-ico", errors);
     expect(await page.locator("meta[name=robots]").count() === 0 || !/noindex/.test(await page.locator("meta[name=robots]").getAttribute("content")), "/overit-ico se má indexovat");
+  }, page);
+  await step("adresář řemeslníků: okresy, stránkování, stránka firmy, 404, sitemap a robots", async () => {
+    await checkPage(page, "/adresar", errors);
+    expect(await page.locator("[data-testid=adresar-okresy] a").count() === 7, "adresář: čekám 7 okresů JMK");
+    await checkPage(page, "/adresar/brno-mesto?strana=2", errors);
+    const links = await page.locator("[data-testid=adresar-seznam] a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+    expect(links.length === 100 && links.every((h) => /^\/firma\/\d{8}$/.test(h)), `seznam okresu: ${links.length} odkazů`);
+    expect(await page.locator("link[rel=canonical]").getAttribute("href") === "https://www.iremeslo.cz/adresar/brno-mesto?strana=2", "canonical strany 2");
+    await checkPage(page, links[0], errors);
+    expect((await page.locator("[data-testid=firma-nazev]").innerText()).length > 2, "stránka firmy bez názvu");
+    expect(await page.locator("[data-testid=ico-vysledek], [data-testid=firma-zakladni]").count() === 1, "stránka firmy bez ověření i bez základních údajů");
+    expect(await page.locator("meta[name=robots]").count() === 0 || !/noindex/.test(await page.locator("meta[name=robots]").getAttribute("content")), "stránka firmy se má indexovat");
+    expect(await page.locator("link[rel=canonical]").getAttribute("href") === "https://www.iremeslo.cz" + links[0], "canonical stránky firmy");
+    expect(await page.locator("[data-testid=firma-skryt]").count() === 1 && await page.locator("[data-testid=firma-prevzit]").count() === 1, "chybí Skrýt stránku / Je to vaše firma");
+    expect(/Adres[aá]ř|HomeAndConstructionBusiness/.test(await page.locator("script[type='application/ld+json']").first().innerHTML()), "chybí strukturovaná data");
+    expect((await fetch(base + "/firma/99999999")).status === 404 && (await fetch(base + "/adresar/nic")).status === 404, "neznámé IČO / okres má být 404");
+    const xml = await (await fetch(base + "/firma/sitemap/0.xml")).text();
+    expect((xml.match(/<loc>[^<]*\/firma\/\d{8}<\/loc>/g) ?? []).length > 30000, "sitemap adresáře má málo adres");
+    expect(/firma\/sitemap\/0\.xml/.test(await (await fetch(base + "/robots.txt")).text()), "robots.txt neodkazuje na sitemap adresáře");
+    await page.goto(base + "/", { waitUntil: "networkidle" });
+    expect(await page.locator("footer a[href='/adresar']").count() === 1, "patička bez odkazu na adresář");
+  }, page);
+  await step("Ověřit IČO: hledání podle názvu a obce, příliš obecný dotaz", async () => {
+    await page.goto(base + "/overit-ico", { waitUntil: "networkidle" });
+    await page.fill("#ico", "elektro novák");
+    await Promise.all([page.waitForURL(/\/overit-ico\?ico=elektro/, { timeout: 30000 }), page.locator("main form button[type=submit]").first().click()]);
+    await page.waitForLoadState("networkidle");
+    const out = page.locator("[data-testid=ico-hledani], [data-testid=ico-chyba]");
+    expect(await out.count() === 1, "hledání podle názvu: žádný výsledek ani chyba");
+    if (/neodpovídá/.test(await out.innerText())) console.log("  (ARES neodpověděl – hledání nelze zkontrolovat)");
+    else expect(await page.locator("[data-testid=ico-hledani] a[href^='/overit-ico?ico=']").count() >= 1, "hledání „elektro novák“ nic nenašlo");
+    await page.goto(base + "/overit-ico?ico=stav", { waitUntil: "networkidle" });
+    const t = await page.locator("[data-testid=ico-chyba]").innerText();
+    expect(/Upřesněte|neodpovídá/.test(t), `příliš obecný dotaz: ${t.slice(0, 100)}`);
+    await page.goto(base + "/overit-ico?ico=instalat%C3%A9rstv%C3%AD&obec=Brno", { waitUntil: "networkidle" });
+    expect(await page.locator("#obec").inputValue() === "Brno", "obec se nepředvyplnila");
   }, page);
   await step("nepřihlášený vidí v hlavičce Zadat poptávku, ne Do aplikace", async () => {
     await page.goto(base + "/poptavky", { waitUntil: "networkidle" });
@@ -621,6 +657,18 @@ async function testy() {
     expect(/Účtenky k zakázkám/.test(row) && !/Účtenky k zakázkám 0,00/.test(row), `ziskovost bez účtenek: ${row.slice(0, 120)}`);
   }, page);
 
+  await step("adresář: zkušební firma jde skrýt (námitka) a pak je 404", async () => {
+    const p2 = await newPage();
+    try {
+      await p2.page.goto(base + "/firma/00000019", { waitUntil: "networkidle" });
+      expect((await p2.page.locator("[data-testid=firma-nazev]").innerText()) === COMPANY, "zkušební firma v adresáři chybí (priprava.sql)");
+      await p2.page.locator("[data-testid=firma-skryt] summary").click();
+      await p2.page.locator("[data-testid=firma-skryt] input[name=souhlas]").check();
+      await Promise.all([p2.page.waitForURL(/\/adresar\?skryto=1/, { timeout: 30000 }), p2.page.locator("[data-testid=firma-skryt] button").click()]);
+      expect(await p2.page.locator("[data-testid=adresar-skryto]").count() === 1, "chybí potvrzení skrytí");
+      expect((await fetch(base + "/firma/00000019")).status === 404, "skrytá firma má být 404");
+    } finally { await p2.page.context().close(); }
+  }, page);
   await step("potvrzení poptávky odkazem z e-mailu", async () => {
     const { page: z, errors: ze } = await newPage();
     await checkPage(z, `/poptavky/sprava?t=${st.token}`, ze);

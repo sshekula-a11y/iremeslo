@@ -18,3 +18,8 @@ select (select count(*) from u) as overeno_uctu, (select count(*) from i) as pri
 insert into public.category_redirects (old_path, category_id)
 select 'e2e-test-presmerovani', id from public.categories where path = 'remeslne-prace/maliri-naterace/malovani-interieru'
 on conflict (old_path) do nothing;
+
+-- 4) zkušební firma v adresáři řemeslníků (test skrytí stránky); smaže ji e2e/sql/uklid.sql
+insert into public.firm_directory (ico, name, obec, okres, nace, person)
+values ('00000019', 'TEST e2e (smazat)', 'Brno', 'CZ0642', '4321', false)
+on conflict (ico) do update set name = excluded.name, hidden_at = null, updated_at = now();

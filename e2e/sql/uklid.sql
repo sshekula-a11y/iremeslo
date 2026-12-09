@@ -38,6 +38,7 @@ begin
   delete from public.category_redirects where old_path = 'e2e-test-presmerovani';
   delete from app.catalog_audit where table_name = 'category_redirects'
     and coalesce(after ->> 'old_path', before ->> 'old_path') = 'e2e-test-presmerovani';
+  delete from public.firm_directory where ico = '00000019' and name = 'TEST e2e (smazat)';
   raise notice 'smazáno firem: %', n_firm;
 end $$;
 
@@ -46,5 +47,6 @@ select
   (select count(*) from auth.users where email like 'test-e2e-%@example.com' or email like 'delivered+e2e-%@resend.dev') as zbyle_ucty,
   (select count(*) from app.inquiries where contact_email like 'delivered+e2e-%@resend.dev') as zbyle_poptavky,
   (select count(*) from public.svj where name = 'TEST e2e SVJ (smazat)') as zbyla_svj,
+  (select count(*) from public.firm_directory where name = 'TEST e2e (smazat)') as zbyle_v_adresari,
   (select count(*) from storage.objects where bucket_id in ('svj-files', 'svj-photos')
      and split_part(name, '/', 1) not in (select id::text from public.svj union all select photos_folder::text from public.svj_defects where photos_folder is not null)) as sirotci_soubory_svj;

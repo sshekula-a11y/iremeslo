@@ -6,3 +6,6 @@ select l.kind, l.created_at, l.error, r.status_code, (r.status_code = 200 and l.
 from app.email_log l left join net._http_response r on r.id = l.request_id
 where l.to_email like '%e2e%' || '{{run}}' || '%'
 order by l.created_at;
+
+-- adresář: zkušební firmu test skryl (hidden_at vyplněné)
+select ico, hidden_at is not null as skryta from public.firm_directory where ico = '00000019';
