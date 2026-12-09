@@ -11,6 +11,8 @@ import { JobHistory } from "./JobHistory";
 import { DoneButton } from "./DoneButton";
 import { JobPhotos } from "@/components/JobPhotos";
 import { loadJobPhotos } from "@/lib/job-photos";
+import { JobChat } from "@/components/JobChat";
+import { loadThread } from "@/lib/job-messages";
 import { lookupTrades } from "@/lib/ares-trades";
 
 export const metadata: Metadata = { title: "Zakázka" };
@@ -19,9 +21,9 @@ export default async function JobPage({ params, searchParams }: PageProps<"/app/
   const { id } = await params;
   const sp = await searchParams;
   const company = await requireStaff();
-  const [draft, { clients, employees, catalog, assets }, documents, photoMap, receipts, trades] = await Promise.all([
+  const [draft, { clients, employees, catalog, assets }, documents, photoMap, receipts, trades, messages] = await Promise.all([
     loadDraft(company.id, id), loadOptions(company.id), listJobDocuments(company.id, id), loadJobPhotos(company.id, [id]),
-    loadJobReceipts(company.id, id, company.vatPayer), lookupTrades(company.ico),
+    loadJobReceipts(company.id, id, company.vatPayer), lookupTrades(company.ico), loadThread(id),
   ]);
   const photos = photoMap.get(id) ?? [];
   const today = todayInPrague();
@@ -79,6 +81,17 @@ export default async function JobPage({ params, searchParams }: PageProps<"/app/
           <p className="px-4 py-3 text-[14px] text-muted">Zatím zde nejsou žádné doklady. Nabídku zákazníkovi pošlete dole tlačítkem „Poslat ke schválení“; smlouvu o dílo (s předávacím protokolem), zálohu a fakturu tlačítky výše. Do dokladu se převezme uložený stav zakázky.</p>
         )}
       </section>
+
+      <details id="zpravy" className="card mb-5 group" open={(messages?.length ?? 0) > 0 || undefined}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
+          <span className="text-[14px] font-semibold text-muted">Zprávy s pracovníky ({messages?.length ?? 0})</span>
+          <span aria-hidden="true" className="text-[20px] text-muted transition group-open:rotate-45">+</span>
+        </summary>
+        <div className="border-t border-line p-4">
+          <JobChat companyId={company.id} jobId={id} messages={messages ?? []}
+            placeholder="Zatím žádné zprávy. Napište pracovníkům přiřazeným k zakázce, kdy a kde začínají a co je potřeba. Oni vám sem pošlou fotky a popis práce; e-mailem dostanou upozornění." />
+        </div>
+      </details>
 
       <details className="card mb-5 group" open={photos.length > 0 || undefined}>
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 [&::-webkit-details-marker]:hidden">

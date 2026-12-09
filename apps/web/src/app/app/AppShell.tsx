@@ -17,9 +17,10 @@ const COLLAPSED_KEY = "iremeslo-nav-collapsed";
  * - tablet a telefon: horní lišta s menu (výsuvný panel se stejnými skupinami) a „+ Nový“,
  * - telefon navíc dolní lišta: Přehled, Zakázky, +, Faktury, Menu.
  */
-export function AppShell({ worker, companyName, banners, children }: {
-  worker: boolean; companyName: string; banners: React.ReactNode; children: React.ReactNode;
+export function AppShell({ worker, companyName, unread = 0, banners, children }: {
+  worker: boolean; companyName: string; unread?: number; banners: React.ReactNode; children: React.ReactNode;
 }) {
+  const messagesHref = worker ? "/app/moje-zakazky" : "/app/zpravy";
   const path = usePathname();
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -32,7 +33,7 @@ export function AppShell({ worker, companyName, banners, children }: {
     <div className="min-h-dvh lg:pl-64 print:pl-0">
       {/* Boční panel – počítač */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-white lg:flex print:!hidden" aria-label="Menu aplikace">
-        <SideContent worker={worker} companyName={companyName} path={path} />
+        <SideContent worker={worker} companyName={companyName} path={path} unread={unread} messagesHref={messagesHref} />
       </aside>
 
       {/* Horní lišta – tablet a telefon */}
@@ -43,6 +44,12 @@ export function AppShell({ worker, companyName, banners, children }: {
         <Link href={worker ? "/app/moje-zakazky" : "/app"} aria-label="Přehled" className="mr-auto">
           <Logo height={26} priority />
         </Link>
+        {unread > 0 && (
+          <Link href={messagesHref} className="relative flex size-11 items-center justify-center rounded-xl text-ink hover:bg-paper" aria-label={`Nepřečtené zprávy: ${unread}`} data-testid="zpravy-odznak">
+            <Icon name="send" />
+            <span className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-accent px-1 text-center text-[11px] font-bold leading-5 text-ink">{unread > 99 ? "99+" : unread}</span>
+          </Link>
+        )}
         {!worker && <>
           <Link href="/app/hledat" className="flex size-11 items-center justify-center rounded-xl text-ink hover:bg-paper" aria-label="Hledat"><Icon name="search" /></Link>
           <button type="button" className="hidden h-10 items-center gap-1.5 rounded-xl bg-accent px-3 font-semibold text-ink sm:flex" aria-haspopup="dialog" onClick={() => setSheet(true)}>
@@ -76,7 +83,7 @@ export function AppShell({ worker, companyName, banners, children }: {
             <button type="button" className="absolute right-2 top-2 z-10 flex size-10 items-center justify-center rounded-xl hover:bg-paper" aria-label="Zavřít menu" onClick={() => setDrawer(false)}>
               <Icon name="close" />
             </button>
-            <SideContent worker={worker} companyName={companyName} path={path} onNew={() => { setDrawer(false); setSheet(true); }} />
+            <SideContent worker={worker} companyName={companyName} path={path} unread={unread} messagesHref={messagesHref} onNew={() => { setDrawer(false); setSheet(true); }} />
           </div>
         </div>
       )}
@@ -94,7 +101,7 @@ function BottomLink({ href, label, icon, active }: { href: string; label: string
 }
 
 /** Obsah bočního panelu (stejný na počítači i ve výsuvném menu). */
-function SideContent({ worker, companyName, path, onNew }: { worker: boolean; companyName: string; path: string; onNew?: () => void }) {
+function SideContent({ worker, companyName, path, unread, messagesHref, onNew }: { worker: boolean; companyName: string; path: string; unread: number; messagesHref: string; onNew?: () => void }) {
   const current = activeHref(path);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [popover, setPopover] = useState(false);
@@ -118,6 +125,7 @@ function SideContent({ worker, companyName, path, onNew }: { worker: boolean; co
           {!nested && it.icon && <Icon name={it.icon} className="size-5 shrink-0 text-muted" />}
           <span className="min-w-0 flex-1 truncate">{it.label}</span>
           {it.hint && <span className="shrink-0 rounded-full bg-paper px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-ink ring-1 ring-line">{it.hint}</span>}
+          {it.href === messagesHref && unread > 0 && <span className="shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-bold text-ink" aria-label={`${unread} nepřečtených`}>{unread}</span>}
         </Link>
       </li>
     );

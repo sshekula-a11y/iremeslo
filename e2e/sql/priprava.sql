@@ -23,3 +23,25 @@ on conflict (old_path) do nothing;
 insert into public.firm_directory (ico, name, obec, okres, nace, person)
 values ('00000019', 'TEST e2e (smazat)', 'Brno', 'CZ0642', '4321', false)
 on conflict (ico) do update set name = excluded.name, hidden_at = null, updated_at = now();
+
+-- 5) komunikátor u zakázky: zkušební pracovník (účet delivered+e2e-w-<run>, zaregistrovaný v kroku priprava) se přidá
+--    do zkušební firmy jako Pracovník a dostane zakázku se zákazníkem; smaže je e2e/sql/uklid.sql spolu s firmou.
+do $$
+declare
+  co uuid; w uuid; e uuid; cl uuid; j uuid;
+begin
+  delete from app.unverified_users where email = 'delivered+e2e-w-' || '{{run}}' || '@resend.dev';
+  select m.company_id into co from public.memberships m join auth.users u on u.id = m.user_id
+    join public.companies c on c.id = m.company_id
+    where u.email = 'delivered+e2e-r-' || '{{run}}' || '@resend.dev' and m.role = 'owner' and c.name = 'TEST e2e (smazat)';
+  select id into w from auth.users where email = 'delivered+e2e-w-' || '{{run}}' || '@resend.dev';
+  if co is null or w is null then raise exception 'chybí zkušební firma nebo pracovník – spusťte znovu priprava'; end if;
+  insert into public.memberships (company_id, user_id, role) values (co, w, 'worker') on conflict do nothing;
+  insert into public.employees (company_id, name, user_id) values (co, 'TEST pracovník e2e', w) returning id into e;
+  insert into public.clients (company_id, kind, name, phone) values (co, 'person', 'TEST zákazník e2e', '777 999 888') returning id into cl;
+  insert into public.jobs (company_id, number, title, status, client_id, site_address, date_from, date_to)
+    values (co, 'Z-TEST-E2E', 'TEST komunikátor e2e', 'approved', cl, 'Polní 8, Brno', current_date + 1, current_date + 3)
+    returning id into j;
+  insert into public.job_labor (company_id, job_id, employee_id, qty_planned, unit) values (co, j, e, 2, 'den');
+  raise notice 'komunikátor připraven: zakázka %', j;
+end $$;

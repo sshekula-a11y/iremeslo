@@ -138,6 +138,7 @@ set role authenticated;
 -- ---------- pracovník A: jen přiřazené zakázky, bez cen ----------
 select t_login('00000000-0000-0000-0000-0000000000a2');
 select t_eq((select count(*) from worker_jobs()), 1, 'pracovník vidí jen zakázku, na kterou je přiřazený');
+select t_eq((select count(*) from worker_jobs() where client_name is not null or client_phone is not null), 0, 'pracovník nevidí jméno ani telefon zákazníka');
 select t_eq((select count(*) from jobs), 0, 'pracovník nemá přístup k tabulce zakázek s cenami');
 select t_eq((select count(*) from job_materials), 0, 'pracovník nevidí nákupní a prodejní ceny');
 select t_eq((select count(*) from employees), 0, 'pracovník nevidí sazby zaměstnanců');
@@ -161,6 +162,49 @@ select t_eq(t_affected(format('delete from attachments where job_id = %L', :'job
 select t_login('00000000-0000-0000-0000-00000000000b');
 select t_eq((select count(*) from attachments where job_id = :'job_a'), 0, 'cizí firma fotky nevidí');
 select t_eq((select count(*)::int from storage.objects where bucket_id = 'files' and name like :'company_a' || '/jobs/%'), 0, 'cizí firma soubory fotek nevidí');
+select t_login('00000000-0000-0000-0000-0000000000a2');
+
+-- ---------- komunikátor u zakázky (095) ----------
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+insert into job_messages (company_id, job_id, body) values (:'company_a', :'job_a', 'Zítra v 7:00 na místě, klíče u souseda.');
+select t_eq((select jsonb_array_length(job_thread(:'job_a'))), 1, 'správce vidí svou zprávu ve vláknu zakázky');
+insert into job_messages (company_id, job_id, body) values (:'company_a', :'job_a', 'Ještě vezmi žebřík.');
+reset role;
+select t_eq((select count(*)::int from app.email_log where kind = 'job_message' and to_email = 'pracovnik-a@test.cz'), 1,
+  'pracovník dostane e-mail o nové zprávě – jen jeden za půl hodiny');
+select t_eq((select count(*)::int from app.email_log where kind = 'job_message' and to_email <> 'pracovnik-a@test.cz'), 0,
+  'zprávu správce nedostane e-mailem nikdo jiný než přiřazený pracovník');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000000a2');
+select t_eq((select unread from job_unread(:'company_a') where job_id = :'job_a'), 2, 'pracovník má 2 nepřečtené zprávy');
+select t_text((select job_thread(:'job_a') -> 0 ->> 'author'), 'Vedoucí', 'pracovník vidí autora bez e-mailu');
+select t_eq((select unread from job_unread(:'company_a') where job_id = :'job_a'), 0, 'otevřením vlákna jsou zprávy přečtené');
+insert into job_messages (company_id, job_id, kind, body) values (:'company_a', :'job_a', 'work', 'Hotová první vrstva, zítra druhá.');
+insert into storage.objects (bucket_id, name) values ('files', :'company_a' || '/jobs/' || :'job_a' || '/doc1.jpg');
+insert into attachments (company_id, job_id, kind, path, mime, size_bytes, created_by)
+  values (:'company_a', :'job_a', 'photo_doc', :'company_a' || '/jobs/' || :'job_a' || '/doc1.jpg', 'image/jpeg', 1000, '00000000-0000-0000-0000-0000000000a2')
+  returning id as doc_att \gset
+insert into job_messages (company_id, job_id, kind, attachment_id) values (:'company_a', :'job_a', 'photo', :'doc_att');
+select t_text((select job_thread(:'job_a') -> -1 #>> '{photo,kind}'), 'photo_doc', 'pracovník pošle fotku dokumentace do vlákna');
+select t_fails(format($q$insert into job_messages (company_id, job_id, body) values (%L, %L, 'x')$q$, :'company_a', :'job_a2'), 'pracovník nepíše k nepřiřazené zakázce');
+select t_fails(format('select job_thread(%L)', :'job_a2'), 'pracovník nečte vlákno nepřiřazené zakázky');
+select t_fails(format($q$insert into job_messages (company_id, job_id, body, author_id) values (%L, %L, 'x', %L)$q$, :'company_a', :'job_a', '00000000-0000-0000-0000-00000000000a'),
+  'zprávu nejde podvrhnout za jiného autora');
+select t_eq(t_affected(format('delete from job_messages where job_id = %L', :'job_a')), 0, 'pracovník zprávy nemaže');
+select t_fails(format($q$insert into job_messages (company_id, job_id, kind, attachment_id) values (%L, %L, 'photo', %L)$q$, :'company_a', :'job_a2', :'doc_att'),
+  'fotku nejde připojit k jiné zakázce');
+reset role;
+select t_eq((select count(*)::int from app.email_log where kind = 'job_message' and to_email in ('majitel-a@test.cz', 'kancelar-a@test.cz')), 2,
+  'zprávu pracovníka dostane e-mailem majitel i kancelář (jednou)');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-0000000000a1');
+select t_eq((select unread from job_unread(:'company_a') where job_id = :'job_a'), 4, 'kancelář vidí nepřečtené zprávy pracovníka i vedoucího');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_eq((select count(*) from job_messages), 0, 'cizí firma zprávy nevidí');
+select t_fails(format('select job_thread(%L)', :'job_a'), 'cizí firma vlákno neotevře');
+select t_eq((select count(*) from job_unread(:'company_a')), 0, 'cizí firma nepřečtené cizí firmy nevidí');
+select t_fails(format($q$insert into job_messages (company_id, job_id, body) values (%L, %L, 'x')$q$, :'company_a', :'job_a'), 'cizí firma do vlákna nepíše');
 select t_login('00000000-0000-0000-0000-0000000000a2');
 
 -- ---------- uložení zakázky jedním voláním ----------
@@ -564,6 +608,13 @@ select t_login('00000000-0000-0000-0000-00000000000a');
 select t_text((select inquiry_contact(:'inq') ->> 'phone'), '+420 777 123 456', 'firma s IČO ověřeným v ARES vidí telefon');
 select t_text((select inquiry_contact(:'inq') ->> 'street'), 'Lipová 12', '… i ulici');
 select t_text((select get_inquiry(:'inq') ->> 'views'), '1', 'zobrazení kontaktu se počítá jednou na uživatele');
+select t_text((my_contact_access() ->> 'owner'), 'true', 'majitel ověřené firmy má právo na kontakty');
+select t_login('00000000-0000-0000-0000-0000000000a1');
+select t_fails(format('select inquiry_contact(%L)', :'inq'), 'pozvaný člen (kancelář) kontakt z poptávky nevidí – jen majitel');
+select t_text((my_contact_access() ->> 'owner'), 'false', 'kancelář nemá právo na kontakty z poptávek');
+select t_login('00000000-0000-0000-0000-0000000000a2');
+select t_fails(format('select inquiry_contact(%L)', :'inq'), 'pracovník kontakt z poptávky nevidí');
+select t_login('00000000-0000-0000-0000-00000000000a');
 select t_login('00000000-0000-0000-0000-00000000000a');
 select t_fails(format($q$select admin_set_inquiry_status(%L, 'hidden')$q$, :'inq'), 'běžný uživatel poptávku neskryje');
 select t_fails('select admin_inquiries()', 'běžný uživatel nevidí administraci poptávek');
@@ -1152,6 +1203,8 @@ select t_eq((select count(*)::int from net._test_requests where body ->> 'html' 
 set role authenticated;
 select t_login('00000000-0000-0000-0000-00000000000a');
 select t_text(my_offers(:'company_a') -> 0 #>> '{contact,phone}', '+420 777 000 111', 'vybraná firma vidí kontakt v aplikaci');
+select t_login('00000000-0000-0000-0000-0000000000a1');
+select t_eq(((my_offers(:'company_a') -> 0 -> 'contact') = 'null'::jsonb)::int, 1, 'kancelář u vybrané nabídky kontakt na zákazníka nevidí – jen majitel');
 select t_login('00000000-0000-0000-0000-00000000000b');
 select t_eq(((my_offers(:'company_b') -> 0 -> 'contact') = 'null'::jsonb)::int, 1, 'odmítnutá firma kontakt nevidí');
 select t_fails(format('select my_offers(%L)', :'company_a'), 'cizí nabídky nejsou vidět');

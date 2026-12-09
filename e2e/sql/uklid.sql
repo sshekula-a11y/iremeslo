@@ -32,6 +32,9 @@ begin
   delete from public.svj s where s.name = 'TEST e2e SVJ (smazat)'
     and not exists (select 1 from public.svj_members m join auth.users u on u.id = m.user_id
                     where m.svj_id = s.id and u.email not like 'test-e2e-%@example.com' and u.email not like 'delivered+%@resend.dev');
+  -- přečtení a upozornění komunikátoru u smazaných zakázek (při mazání firmy výše cizí klíče nekaskádovaly)
+  delete from public.job_message_reads r where not exists (select 1 from public.jobs j where j.id = r.job_id);
+  delete from app.job_message_notified n where not exists (select 1 from public.jobs j where j.id = n.job_id);
   delete from app.inquiries where contact_email like 'delivered+e2e-%@resend.dev';
   delete from auth.users where (email like 'test-e2e-%@example.com' or email like 'delivered+e2e-%@resend.dev')
     and not exists (select 1 from public.memberships m where m.user_id = auth.users.id);

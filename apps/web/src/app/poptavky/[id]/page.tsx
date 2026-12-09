@@ -14,7 +14,7 @@ import { OfferPanel, type MyOffer } from "./OfferPanel";
 import { InquiryListView, listHeading, listMetadata } from "../list-view";
 import { REGION_LABEL, categoryFromSlug, categoryText, formatBudget, formatQuantity, formatTerm, inquiryHref, inquiryListHref, timeAgo, type InquiryContact, type PublicInquiry } from "@/lib/inquiries";
 
-type ContactAccess = { email_verified: boolean; has_company: boolean; verified: boolean; pending: boolean; not_found: boolean };
+type ContactAccess = { email_verified: boolean; has_company: boolean; verified: boolean; owner?: boolean; pending: boolean; not_found: boolean };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -82,7 +82,8 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
 
   let contact: InquiryContact | null = null;
   let contactError: string | null = null;
-  if (active && loggedIn && verified && sp.kontakt === "1") {
+  const owner = !!access?.owner;
+  if (active && loggedIn && verified && owner && sp.kontakt === "1") {
     const { data, error } = await supabase.rpc("inquiry_contact", { p_id: q.id });
     if (error) contactError = error.message.includes("50 kontaktů")
       ? "Dnes jste zobrazili už 50 kontaktů. Další uvidíte zítra."
@@ -192,6 +193,10 @@ export default async function InquiryPage({ params, searchParams }: PageProps<"/
                 {access.not_found && !access.pending
                   ? <>IČO vaší firmy se v ARES nepodařilo ověřit. Zkontrolujte ho v <Link href="/app/nastaveni" className="font-semibold text-accent-ink underline">nastavení firmy</Link>, nebo napište na <a href="mailto:info@iremeslo.cz" className="font-semibold text-accent-ink underline">info@iremeslo.cz</a>.</>
                   : <>Ověřujeme IČO vaší firmy v ARES. Obvykle to trvá do dvou minut – pak <Link href={back} className="font-semibold text-accent-ink underline">obnovte stránku</Link>.</>}
+              </p>
+            ) : !owner ? (
+              <p className="mt-2 text-[15px] text-muted" data-testid="kontakt-jen-majitel">
+                Kontakt na zadavatele vidí jen majitel firmy. {firm && firm.role !== "worker" ? "Nabídku můžete poslat níže – když vás zadavatel vybere, kontakt dostane majitel." : ""}
               </p>
             ) : (
               <div className="mt-2">

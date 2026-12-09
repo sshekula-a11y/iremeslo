@@ -476,8 +476,19 @@ async function priprava() {
     expect(t.includes("objeví až po potvrzení"), "chybí upozornění, že se poptávka zveřejní po potvrzení");
   }, z);
 
+  // Zkušební pracovník (účet bez vlastní firmy). Do firmy ho přidá e2e/sql/priprava.sql – jako by přijal pozvánku.
+  const workerEmail = `delivered+e2e-w-${run}@resend.dev`;
+  const { page: w } = await newPage();
+  await step("registrace pracovníka (účet pro pozvánku do firmy)", async () => {
+    await w.goto(base + "/prihlaseni?rezim=registrace", { waitUntil: "networkidle", timeout: 90000 });
+    await w.fill("#email", workerEmail);
+    await w.fill("#password", PASSWORD);
+    await w.check("input[name=terms]");
+    await Promise.all([w.waitForURL(/registrace-firmy/, { timeout: 60000 }), w.click("button:has-text('Vytvořit účet zdarma')")]);
+  }, w);
+
   const token = createHash("sha256").update(run).digest("hex");
-  writeFileSync(STATE, JSON.stringify({ run, email, inquiryEmail, inquiryTitle, token }, null, 2));
+  writeFileSync(STATE, JSON.stringify({ run, email, workerEmail, inquiryEmail, inquiryTitle, token }, null, 2));
   console.log(`\nDalší krok: spusťte e2e/sql/priprava.sql s run='${run}' a token='${token}'.`);
 }
 
@@ -488,7 +499,7 @@ async function testy() {
 
   await step("přihlášení", () => login(page, st.email), page);
 
-  const appPaths = ["/app", "/app/zakazky", "/app/zakazky/nova", "/app/nabidky", "/app/doklady", "/app/faktury", "/app/faktury/rychla",
+  const appPaths = ["/app", "/app/zakazky", "/app/zakazky/nova", "/app/zpravy", "/app/nabidky", "/app/doklady", "/app/faktury", "/app/faktury/rychla",
     "/app/faktury/export", "/app/faktury/import", "/app/zakaznici", "/app/zakaznici/import-export", "/app/kalendar", "/app/vydaje",
     "/app/vydaje/novy", "/app/vydaje/hromadne", "/app/vydaje/souhrn", "/app/pokladna", "/app/sklad", "/app/stroje", "/app/zamestnanci", "/app/ziskovost", "/app/ucetni", "/app/ucetni/dotazy", "/app/cenik",
     "/app/hledat?q=test", "/app/nastaveni", "/app/nastaveni/faktura", "/app/predplatne", "/app/listiny/nova?typ=prijmovy-doklad", "/app/moje-zakazky", "/app/hodnoceni", "/app/eet", "/app/nastaveni/eet"];
@@ -747,6 +758,7 @@ async function testy() {
   }, page);
 
   await svj(page, errors, st, tag);
+  await komunikator(page, st);
 
   await step("úklid: smazat soubory zkušební firmy z úložiště", async () => {
     const sb = await supabaseAs(st.email);
@@ -763,6 +775,69 @@ async function testy() {
     await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/app"), { timeout: 30000 }), visible(page, "button", /Odhlásit/).click()]);
     await page.goto(base + "/app", { waitUntil: "networkidle" });
     expect(/prihlaseni/.test(page.url()), "po odhlášení jde dál otevřít aplikace");
+  }, page);
+}
+
+/**
+ * Komunikátor u zakázky: vedoucí napíše pracovníkovi (zakázku „TEST komunikátor e2e“ a pracovníka připraví priprava.sql),
+ * pracovník ji vidí bez kontaktu na zákazníka, má nepřečtenou zprávu, odpoví popisem práce a pošle fotku dokumentace;
+ * vedoucí to uvidí v přehledu zpráv i u zakázky. Kancelář/pracovník kontakt z poptávky nevidí (hlídá test:db).
+ */
+async function komunikator(page, st) {
+  if (!st.workerEmail) { console.log("– komunikátor: chybí zkušební pracovník (spusťte znovu priprava)"); return; }
+  let jobId = "";
+  await step("komunikátor: vedoucí napíše pracovníkovi u zakázky", async () => {
+    await page.goto(base + "/app/zakazky", { waitUntil: "networkidle" });
+    const href = await page.locator("a", { hasText: "TEST komunikátor e2e" }).first().getAttribute("href");
+    jobId = (href ?? "").match(/[0-9a-f-]{36}/)?.[0] ?? "";
+    expect(jobId, "zakázka TEST komunikátor e2e v seznamu chybí (priprava.sql)");
+    await page.goto(base + `/app/zakazky/${jobId}#zpravy`, { waitUntil: "networkidle" });
+    await page.locator("#zpravy summary").click();
+    await page.fill("[data-testid=zprava-text]", "Zítra v 7:00 začínáme, klíče jsou u souseda v 1. patře.");
+    await page.click("[data-testid=zprava-odeslat]");
+    await page.waitForFunction(() => document.querySelectorAll("[data-testid=zprava]").length === 1, null, { timeout: 30000 });
+  }, page);
+
+  const { page: w, errors: we } = await newPage();
+  await step("komunikátor: pracovník vidí zakázku s adresou, bez kontaktu na zákazníka, s nepřečtenou zprávou", async () => {
+    await login(w, st.workerEmail);
+    await w.goto(base + "/app/moje-zakazky", { waitUntil: "networkidle" });
+    const card = w.locator("[data-testid=moje-zakazka]", { hasText: "TEST komunikátor e2e" });
+    expect(await card.count() === 1, "pracovník svou zakázku nevidí");
+    const t = await card.innerText();
+    expect(t.includes("Polní 8"), "chybí adresa zakázky");
+    expect(!t.includes("777 999 888") && !t.includes("TEST zákazník e2e"), "pracovník vidí jméno nebo telefon zákazníka");
+    expect((await card.locator("[data-testid=neprectene]").innerText()).includes("1"), "chybí 1 nepřečtená zpráva");
+    expect(await w.locator("[data-testid=zpravy-odznak]").count() === 1, "v horní liště chybí odznak nepřečtených zpráv");
+  }, w);
+  await step("komunikátor: pracovník odpoví popisem práce a pošle fotku dokumentace", async () => {
+    await w.goto(base + `/app/moje-zakazky/${jobId}`, { waitUntil: "networkidle" });
+    expect((await w.locator("[data-testid=zpravy]").innerText()).includes("klíče jsou u souseda"), "pracovník nevidí zprávu vedoucího");
+    expect(!(await w.locator("main").innerText()).includes("777 999 888"), "detail zakázky ukazuje telefon zákazníka");
+    await w.fill("[data-testid=zprava-text]", "Hotová první vrstva, zítra druhá.");
+    await w.check("[data-testid=zprava-popis-prace]");
+    await w.click("[data-testid=zprava-odeslat]");
+    await w.waitForFunction(() => document.querySelectorAll("[data-testid=zprava]").length === 2, null, { timeout: 30000 });
+    await w.locator("[data-testid=zprava-foto-photo_doc]").setInputFiles([await pngFile(w, "dokumentace.png", "Dokumentace")]);
+    await w.waitForFunction(() => document.querySelectorAll("[data-testid=zprava] img").length === 1, null, { timeout: 60000 });
+    expect((await w.locator("[data-testid=zpravy]").innerText()).includes("Dokumentace"), "u fotky chybí označení Dokumentace");
+    expect(we.length === 0, `chyba v prohlížeči: ${we[0]}`);
+    await w.goto(base + "/app/zakazky", { waitUntil: "networkidle" });
+    expect(/moje-zakazky/.test(w.url()), "pracovník se dostal do seznamu zakázek s cenami");
+  }, w);
+  await w.context().close();
+
+  await step("komunikátor: vedoucí vidí odpověď v přehledu zpráv i u zakázky", async () => {
+    await page.goto(base + "/app/zpravy", { waitUntil: "networkidle" });
+    const row = page.locator("[data-testid=vlakna] a", { hasText: "TEST komunikátor e2e" });
+    expect(await row.count() === 1, "vlákno chybí v přehledu zpráv");
+    expect((await row.innerText()).includes("2"), "přehled neukazuje 2 nepřečtené");
+    await row.click();
+    await page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}/, { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelectorAll("[data-testid=zprava]").length === 3, null, { timeout: 30000 });
+    const t = await page.locator("[data-testid=zpravy]").innerText();
+    expect(t.includes("Popis práce") && t.includes("Hotová první vrstva") && t.includes("TEST pracovník e2e"), "vedoucí nevidí popis práce od pracovníka");
+    expect(await page.locator("[data-testid=zprava] img").count() === 1, "vedoucí nevidí fotku dokumentace");
   }, page);
 }
 

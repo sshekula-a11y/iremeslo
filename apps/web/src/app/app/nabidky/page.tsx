@@ -34,7 +34,7 @@ export default async function OffersPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-[24px] font-extrabold">Nabídky k poptávkám</h1>
-          <p className="text-[14px] text-muted">Nabídky k poptávkám zákazníků. Když vás zákazník vybere, uvidíte tu jeho kontakt.</p>
+          <p className="text-[14px] text-muted">Nabídky k poptávkám zákazníků. Když vás zákazník vybere, majitel firmy tu uvidí jeho kontakt.</p>
         </div>
         <Link href="/poptavky?moje=1" className="btn-primary">Najít poptávky</Link>
       </div>
@@ -65,6 +65,9 @@ export default async function OffersPage() {
                   <p className="num mt-1 font-semibold">{czk(o.price)}</p>
                 </div>
               </div>
+              {o.status === "accepted" && !o.contact && (
+                <p className="mt-3 rounded-xl bg-ok-soft p-3 text-[14px]" data-testid="nabidka-kontakt-majitel">Zákazník vybral vaši nabídku. Kontakt na něj vidí majitel firmy.</p>
+              )}
               {o.contact && (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ok-soft p-3">
                   <div className="text-[14px]">

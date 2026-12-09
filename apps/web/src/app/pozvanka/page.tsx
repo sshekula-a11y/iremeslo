@@ -18,7 +18,7 @@ export default async function InvitationPage({ searchParams }: PageProps<"/pozva
   const { data: claims } = await supabase.auth.getClaims();
   const myEmail = (claims?.claims?.email as string | undefined)?.toLowerCase() ?? null;
   const back = `/pozvanka?t=${token}`;
-  const roleText = info.role === "worker" ? "Uvidíte své zakázky, termíny a adresy prací. Ceny ani zisk neuvidíte." : "Budete spravovat zakázky, zákazníky a doklady firmy.";
+  const roleText = info.role === "worker" ? "Uvidíte své zakázky, termíny a adresy prací. Ceny, zisk ani kontakty na zákazníky neuvidíte." : "Budete spravovat zakázky, zákazníky a doklady firmy. Kontakty z poptávek vidí jen majitel.";
 
   return (
     <main className="min-h-dvh bg-paper px-5 py-8">

@@ -19,8 +19,8 @@ export function InviteForm({ employeeId, compact }: { employeeId?: string; compa
       <div>
         <label className="label" htmlFor={`inv-role-${id}`}>Co uvidí</label>
         <select className="field" id={`inv-role-${id}`} name="role" defaultValue={employeeId ? "worker" : "office"}>
-          <option value="worker">Pracovník – své zakázky a termíny, bez cen</option>
-          <option value="office">Kancelář – zakázky, zákazníci a doklady</option>
+          <option value="worker">Pracovník – své zakázky a termíny, bez cen a kontaktů na zákazníky</option>
+          <option value="office">Kancelář – zakázky, zákazníci a doklady (kontakty z poptávek jen majitel)</option>
         </select>
       </div>
       <button className="btn-primary min-h-11 w-full" disabled={pending}>{pending ? "Odesílám…" : "Poslat pozvánku e-mailem"}</button>

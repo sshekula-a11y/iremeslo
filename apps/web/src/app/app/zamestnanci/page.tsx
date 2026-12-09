@@ -82,7 +82,7 @@ export default async function EmployeesPage() {
             </ul>
           </section>
         )}
-        {isOwner && !canInvite && <PlanUpsell feature="workers" text="Pozvaný pracovník uvidí v telefonu své zakázky, termíny a adresy – ne ceny ani zisk. Tarif Start je pro jednoho uživatele." compact />}
+        {isOwner && !canInvite && <PlanUpsell feature="workers" text="Pozvaný pracovník uvidí v telefonu své zakázky, termíny a adresy – ne ceny, zisk ani kontakty na zákazníky. Tarif Start je pro jednoho uživatele." compact />}
         {canInvite && (
           <section className="card p-4" aria-labelledby="pozvat">
             <h2 id="pozvat" className="font-display text-[17px] font-bold">Pozvat kolegu do aplikace</h2>

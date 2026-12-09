@@ -6,10 +6,10 @@ import { createClient } from "@/lib/supabase/client";
 import { randomFileName, shrinkPhoto } from "@/lib/inquiry-photos";
 import { Icon } from "@/components/Icon";
 
-export interface PhotoItem { id: string; kind: "photo_before" | "photo_after"; url: string; path: string; createdAt: string }
+export interface PhotoItem { id: string; kind: "photo_before" | "photo_after" | "photo_doc"; url: string; path: string; createdAt: string }
 
 const MAX = 60;
-const KIND = { photo_before: "Před", photo_after: "Po" } as const;
+const KIND = { photo_before: "Před", photo_after: "Po", photo_doc: "Dok." } as const;
 
 /**
  * Fotky u zakázky přímo z fotoaparátu telefonu (stav před prací a po ní). Fotka se v telefonu zmenší

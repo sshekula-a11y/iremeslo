@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 
-export interface JobPhoto { id: string; jobId: string; kind: "photo_before" | "photo_after"; url: string; path: string; createdAt: string }
+export interface JobPhoto { id: string; jobId: string; kind: "photo_before" | "photo_after" | "photo_doc"; url: string; path: string; createdAt: string }
 
 /**
  * Fotky zakázek (tabulka attachments + soukromé úložiště files/<firma>/jobs/<zakázka>/…).
@@ -12,7 +12,7 @@ export async function loadJobPhotos(companyId: string, jobIds: string[]): Promis
   if (jobIds.length === 0) return out;
   const supabase = await createClient();
   const { data } = await supabase.from("attachments").select("id, job_id, kind, path, created_at")
-    .eq("company_id", companyId).in("job_id", jobIds).in("kind", ["photo_before", "photo_after"]).order("created_at").limit(500);
+    .eq("company_id", companyId).in("job_id", jobIds).in("kind", ["photo_before", "photo_after", "photo_doc"]).order("created_at").limit(500);
   const rows = (data ?? []) as { id: string; job_id: string; kind: JobPhoto["kind"]; path: string; created_at: string }[];
   if (rows.length === 0) return out;
   const { data: signed } = await supabase.storage.from("files").createSignedUrls(rows.map((r) => r.path), 60 * 60);
