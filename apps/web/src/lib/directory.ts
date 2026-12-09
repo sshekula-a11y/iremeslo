@@ -216,19 +216,31 @@ export async function directoryCounts(): Promise<Map<string, number>> {
   return new Map(((data as { okres: string; n: number }[] | null) ?? []).map((r) => [r.okres, Number(r.n)]));
 }
 
-export const SITEMAP_SIZE = 50000;
+export const SITEMAP_SIZE = 45000;
 
-/** Počet map webu adresáře (po 50 000 adresách). */
-export async function directorySitemapCount(): Promise<number> {
-  const counts = await directoryCounts();
-  const total = [...counts.values()].reduce((a, b) => a + b, 0);
-  return Math.max(1, Math.ceil(total / SITEMAP_SIZE));
+/** Mapy webu adresáře: po okresech, velké okresy po 45 000 adresách (id „slug-část“, např. „praha-1“). */
+export async function directorySitemapIds(): Promise<string[]> {
+  const { data, error } = await db(true).from("firm_directory_okres").select("okres, last");
+  if (error) throw new Error(`adresář: ${error.message}`);
+  const ids: string[] = [];
+  for (const r of (data as { okres: string; last: number }[] | null) ?? []) {
+    const o = okresByCode(r.okres);
+    if (!o) continue;
+    for (let part = 0; part < Math.max(1, Math.ceil(Number(r.last) / SITEMAP_SIZE)); part++) ids.push(`${o.slug}-${part}`);
+  }
+  return ids.sort();
 }
 
-/** IČO pro mapu webu (po 50 000). */
-export async function directoryIcos(chunk: number): Promise<string[]> {
-  const { data, error } = await db(true).rpc("directory_icos", { p_chunk: chunk, p_size: SITEMAP_SIZE });
-  if (error) throw new Error(error.message);
+/** IČO pro jednu mapu webu (id z directorySitemapIds). */
+export async function directoryIcos(id: string): Promise<string[]> {
+  const m = /^([a-z0-9-]+)-(\d+)$/.exec(id);
+  const o = m ? okresBySlug(m[1]) : undefined;
+  if (!m || !o) return [];
+  const args = { p_okres: o.code, p_part: Number(m[2]), p_size: SITEMAP_SIZE };
+  let { data, error } = await db(true).rpc("directory_icos_okres", args);
+  // Za studena (data mimo paměť databáze) může první čtení narazit na limit dotazu; podruhé už jsou data načtená.
+  if (error && /statement timeout/.test(error.message)) ({ data, error } = await db(true).rpc("directory_icos_okres", args));
+  if (error) throw new Error(`adresář: ${error.message}`);
   return (data as string[] | null) ?? [];
 }
 

@@ -2221,16 +2221,20 @@ insert into firm_directory (ico, name, obec, okres, nace, person) values
   ('00000027', 'TEST adresář skrytý', 'Brno', 'CZ0642', '4321', false);
 update firm_directory set hidden_at = now() where ico = '00000027';
 select app_directory_renumber();
+select app_directory_recount();
 select t_eq((select pos from firm_directory where ico = '00000019'), 2, 'adresář: pořadí v okrese podle názvu');
 set role anon;
 select t_eq((select count(*) from firm_directory where ico in ('00000019','00000027')), 1, 'adresář: návštěvník vidí jen neskryté firmy');
 select t_fails($q$update firm_directory set name = 'x' where ico = '00000019'$q$, 'adresář: návštěvník nic nepřepíše');
 select t_fails($q$insert into firm_directory (ico, name, okres) values ('00000035', 'x', 'CZ0642')$q$, 'adresář: návštěvník nic nepřidá');
 select t_eq((select count(*) from directory_counts() where okres = 'CZ0642'), 1, 'adresář: počty podle okresů');
-select t_eq((select cardinality(directory_icos(0))), 1, 'adresář: mapa webu jen s neskrytými firmami');
+select t_eq((select cardinality(directory_icos_okres('CZ0642', 0))), 1, 'adresář: mapa webu jen s neskrytými firmami');
+select t_fails('select directory_icos(0)', 'adresář: stará mapa s hlubokým OFFSETem není pro návštěvníky');
+select t_fails('select app_directory_recount()', 'adresář: přepočet smí jen správce');
 select t_fails('select app_directory_renumber()', 'adresář: přečíslování smí jen správce');
 select hide_directory_firm('00000019');
 select t_eq((select count(*) from firm_directory where ico = '00000019'), 0, 'adresář: kdokoli může stránku skrýt (námitka)');
+select t_eq((select n from firm_directory_okres where okres = 'CZ0642'), 0, 'adresář: skrytí sníží počet v okrese');
 reset role;
 
 \echo
