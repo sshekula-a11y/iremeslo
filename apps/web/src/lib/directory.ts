@@ -178,7 +178,8 @@ const COLS = "ico,name,obec,okres,nace,person,founded";
 
 export async function getDirectoryFirm(ico: string): Promise<DirectoryFirm | null> {
   if (!/^\d{8}$/.test(ico)) return null;
-  const { data } = await db().from("firm_directory").select(COLS).eq("ico", ico).maybeSingle();
+  const { data, error } = await db().from("firm_directory").select(COLS).eq("ico", ico).maybeSingle();
+  if (error) throw new Error(`adresář: ${error.message}`);
   return (data as DirectoryFirm | null) ?? null;
 }
 
@@ -195,15 +196,23 @@ export async function nearbyFirms(f: DirectoryFirm, limit = 8): Promise<Director
 
 export const PAGE_SIZE = 100;
 
-export async function okresPage(code: string, page: number): Promise<{ items: DirectoryFirm[]; total: number }> {
-  const from = (page - 1) * PAGE_SIZE;
-  const { data, count } = await db(true).from("firm_directory").select(COLS, { count: "exact" })
-    .eq("okres", code).order("name").order("ico").range(from, from + PAGE_SIZE - 1);
-  return { items: (data as DirectoryFirm[] | null) ?? [], total: count ?? 0 };
+/** Strana seznamu okresu; `last` = nejvyšší pořadí (určuje počet stran). */
+export async function okresPage(code: string, page: number): Promise<{ items: DirectoryFirm[]; last: number }> {
+  // stránka = rozsah pořadí v okrese (migrace 092) – bez hlubokého OFFSETu, rychlé i na 600. straně Prahy
+  const client = db(true);
+  const [rows, last] = await Promise.all([
+    client.from("firm_directory").select(COLS).eq("okres", code)
+      .gt("pos", (page - 1) * PAGE_SIZE).lte("pos", page * PAGE_SIZE).order("pos"),
+    client.rpc("directory_okres_last", { p_okres: code }),
+  ]);
+  // chyba databáze nesmí vypadat jako „stránka neexistuje“ (404 by Google stránku vyřadil)
+  if (rows.error || last.error) throw new Error(`adresář: ${(rows.error ?? last.error)!.message}`);
+  return { items: (rows.data as DirectoryFirm[] | null) ?? [], last: Number(last.data) || 0 };
 }
 
 export async function directoryCounts(): Promise<Map<string, number>> {
-  const { data } = await db(true).rpc("directory_counts");
+  const { data, error } = await db(true).rpc("directory_counts");
+  if (error) throw new Error(`adresář: ${error.message}`);
   return new Map(((data as { okres: string; n: number }[] | null) ?? []).map((r) => [r.okres, Number(r.n)]));
 }
 

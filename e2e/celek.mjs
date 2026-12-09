@@ -665,6 +665,10 @@ async function testy() {
   await step("adresář: zkušební firma jde skrýt (námitka) a pak je 404", async () => {
     const p2 = await newPage();
     try {
+      const pre = await fetch(base + "/firma/00000019");
+      expect(pre.status === 200, pre.status === 404 && pre.headers.get("x-nextjs-cache") === "HIT"
+        ? "/firma/00000019 je v mezipaměti serveru jako 404 z minulého běhu – před testem znovu sestavte (npx next build)"
+        : `zkušební firma v adresáři: HTTP ${pre.status} (spustil se e2e/sql/priprava.sql?)`);
       await p2.page.goto(base + "/firma/00000019", { waitUntil: "networkidle" });
       expect((await p2.page.locator("[data-testid=firma-nazev]").innerText()) === COMPANY, "zkušební firma v adresáři chybí (priprava.sql)");
       await p2.page.locator("[data-testid=firma-skryt] summary").click();

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/JsonLd";
-import { PAGE_SIZE, naceLabel, okresBySlug, okresPage } from "@/lib/directory";
+import { PAGE_SIZE, directoryCounts, naceLabel, okresBySlug, okresPage } from "@/lib/directory";
 
 const pageNo = (v: unknown) => Math.max(1, Math.min(1000, Number.parseInt(typeof v === "string" ? v : "1", 10) || 1));
 
@@ -23,8 +23,9 @@ export default async function OkresPage({ params, searchParams }: PageProps<"/ad
   const o = okresBySlug((await params).okres);
   if (!o) notFound();
   const p = pageNo((await searchParams).strana);
-  const { items, total } = await okresPage(o.code, p);
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const [{ items, last }, counts] = await Promise.all([okresPage(o.code, p), directoryCounts()]);
+  const total = counts.get(o.code) ?? 0;
+  const pages = Math.max(1, Math.ceil(last / PAGE_SIZE));
   if (p > pages) notFound();
   const href = (n: number) => (n > 1 ? `/adresar/${o.slug}?strana=${n}` : `/adresar/${o.slug}`);
   const near = [...new Set([1, p - 2, p - 1, p, p + 1, p + 2, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
