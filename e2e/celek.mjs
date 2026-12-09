@@ -170,7 +170,9 @@ async function verejne() {
   }, page);
   await step("adresář řemeslníků: okresy, stránkování, stránka firmy, 404, sitemap a robots", async () => {
     await checkPage(page, "/adresar", errors);
-    expect(await page.locator("[data-testid=adresar-okresy] a").count() === 7, "adresář: čekám 7 okresů JMK");
+    expect(await page.locator("[data-testid=adresar-okresy] a").count() === 77 && await page.locator("[data-testid=adresar-okresy] h3").count() === 14, "adresář: čekám 14 krajů a 77 okresů");
+    await checkPage(page, "/adresar/praha?strana=500", errors);
+    expect((await page.locator("h1").innerText()).includes("v Praze"), "okres Praha: nadpis");
     await checkPage(page, "/adresar/brno-mesto?strana=2", errors);
     const links = await page.locator("[data-testid=adresar-seznam] a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
     expect(links.length === 100 && links.every((h) => /^\/firma\/\d{8}$/.test(h)), `seznam okresu: ${links.length} odkazů`);
@@ -185,7 +187,10 @@ async function verejne() {
     expect((await fetch(base + "/firma/99999999")).status === 404 && (await fetch(base + "/adresar/nic")).status === 404, "neznámé IČO / okres má být 404");
     const xml = await (await fetch(base + "/firma/sitemap/0.xml")).text();
     expect((xml.match(/<loc>[^<]*\/firma\/\d{8}<\/loc>/g) ?? []).length > 30000, "sitemap adresáře má málo adres");
-    expect(/firma\/sitemap\/0\.xml/.test(await (await fetch(base + "/robots.txt")).text()), "robots.txt neodkazuje na sitemap adresáře");
+    const robots = await (await fetch(base + "/robots.txt")).text();
+    const maps = robots.match(/firma\/sitemap\/\d+\.xml/g) ?? [];
+    expect(maps.length >= 7, `robots.txt: map adresáře ${maps.length} (čekám ≥ 7 pro celou ČR)`);
+    expect((await fetch(base + "/" + maps[maps.length - 1])).status === 200, "poslední mapa adresáře nejde načíst");
     await page.goto(base + "/", { waitUntil: "networkidle" });
     expect(await page.locator("footer a[href='/adresar']").count() === 1, "patička bez odkazu na adresář");
   }, page);

@@ -3,11 +3,11 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/JsonLd";
-import { OKRESY, REGION_NAME, directoryCounts } from "@/lib/directory";
+import { KRAJE, directoryCounts } from "@/lib/directory";
 
 export const metadata: Metadata = {
-  title: "Adresář řemeslníků a stavebních firem – Jihomoravský kraj",
-  description: "Řemeslníci a stavební firmy z Jihomoravského kraje podle okresů: elektrikáři, instalatéři, malíři, pokrývači, zedníci. U každého ověření DPH, insolvence a živností z ARES zdarma.",
+  title: "Adresář řemeslníků a stavebních firem v ČR podle krajů a okresů",
+  description: "Řemeslníci a stavební firmy z celé ČR podle krajů a okresů: elektrikáři, instalatéři, malíři, pokrývači, zedníci. U každého ověření DPH, insolvence a živností z ARES zdarma.",
   alternates: { canonical: "/adresar" },
 };
 
@@ -21,7 +21,7 @@ export default async function AdresarPage({ searchParams }: PageProps<"/adresar"
       <SiteHeader />
       <header className="bg-ink text-white">
         <div className="mx-auto max-w-3xl px-5 pb-10 pt-8 sm:pt-12">
-          <p className="text-[13px] font-bold uppercase tracking-wider text-accent">{REGION_NAME}</p>
+          <p className="text-[13px] font-bold uppercase tracking-wider text-accent">Celá Česká republika</p>
           <h1 className="mt-2 font-display text-[32px] font-extrabold leading-[1.08] tracking-tight sm:text-[44px]">Adresář řemeslníků a stavebních firem</h1>
           <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-white/80 sm:text-[18px]">
             <span className="num">{total.toLocaleString("cs-CZ")}</span> řemeslníků a firem ze stavebních oborů. U každého si zdarma ověříte, jestli je plátce DPH, nemá insolvenci a jaké má živnosti.
@@ -30,18 +30,25 @@ export default async function AdresarPage({ searchParams }: PageProps<"/adresar"
       </header>
       <div className="mx-auto max-w-3xl space-y-8 px-5 py-8">
         {skryto === "1" && <p role="status" data-testid="adresar-skryto" className="rounded-xl bg-ok-soft p-4 text-[16px] text-ok">Stránka byla z adresáře odstraněna.</p>}
-        <section aria-labelledby="okresy" className="space-y-3">
-          <h2 id="okresy" className="font-display text-[24px] font-extrabold">Okresy</h2>
-          <ul className="grid gap-3 sm:grid-cols-2" data-testid="adresar-okresy">
-            {OKRESY.map((o) => (
-              <li key={o.code}>
-                <Link href={`/adresar/${o.slug}`} className="card flex items-center justify-between gap-3 p-4 hover:bg-paper">
-                  <span className="font-bold">{o.name}</span>
-                  <span className="num text-[14px] text-muted">{(counts.get(o.code) ?? 0).toLocaleString("cs-CZ")}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <section aria-labelledby="kraje" className="space-y-6" data-testid="adresar-okresy">
+          <h2 id="kraje" className="font-display text-[24px] font-extrabold">Kraje a okresy</h2>
+          {KRAJE.map((k) => (
+            <div key={k.slug} id={k.slug} className="scroll-mt-24 space-y-2">
+              <h3 className="font-display text-[18px] font-bold">
+                {k.name} <span className="num text-[14px] font-normal text-muted">{k.okresy.reduce((a, o) => a + (counts.get(o.code) ?? 0), 0).toLocaleString("cs-CZ")}</span>
+              </h3>
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+                {k.okresy.map((o) => (
+                  <li key={o.code}>
+                    <Link href={`/adresar/${o.slug}`} className="card flex items-center justify-between gap-3 px-4 py-3 hover:bg-paper">
+                      <span className="font-semibold">{o.name}</span>
+                      <span className="num text-[14px] text-muted">{(counts.get(o.code) ?? 0).toLocaleString("cs-CZ")}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
         <section className="card flex flex-wrap items-center justify-between gap-4 bg-accent-soft p-5">
           <div>

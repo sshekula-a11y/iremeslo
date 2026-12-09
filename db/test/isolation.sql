@@ -2225,6 +2225,7 @@ select t_eq((select count(*) from firm_directory where ico in ('00000019','00000
 select t_fails($q$update firm_directory set name = 'x' where ico = '00000019'$q$, 'adresář: návštěvník nic nepřepíše');
 select t_fails($q$insert into firm_directory (ico, name, okres) values ('00000035', 'x', 'CZ0642')$q$, 'adresář: návštěvník nic nepřidá');
 select t_eq((select count(*) from directory_counts() where okres = 'CZ0642'), 1, 'adresář: počty podle okresů');
+select t_eq((select cardinality(directory_icos(0))), 1, 'adresář: mapa webu jen s neskrytými firmami');
 select hide_directory_firm('00000019');
 select t_eq((select count(*) from firm_directory where ico = '00000019'), 0, 'adresář: kdokoli může stránku skrýt (námitka)');
 reset role;

@@ -35,7 +35,7 @@ export default async function OkresPage({ params, searchParams }: PageProps<"/ad
       <SiteHeader />
       <header className="bg-ink text-white">
         <div className="mx-auto max-w-3xl px-5 pb-8 pt-6 sm:pt-10">
-          <nav aria-label="Drobečková navigace" className="text-[13px] text-white/60"><Link href="/adresar" className="hover:text-white">Adresář řemeslníků</Link></nav>
+          <nav aria-label="Drobečková navigace" className="text-[13px] text-white/60"><Link href="/adresar" className="hover:text-white">Adresář řemeslníků</Link> › <Link href={`/adresar#${o.krajSlug}`} className="hover:text-white">{o.kraj}</Link></nav>
           <h1 className="mt-3 font-display text-[30px] font-extrabold leading-[1.1] tracking-tight sm:text-[40px]">Řemeslníci a stavební firmy {o.locative}</h1>
           <p className="mt-2 text-[16px] text-white/80"><span className="num">{total.toLocaleString("cs-CZ")}</span> firem a živnostníků · strana {p} z {pages}</p>
         </div>

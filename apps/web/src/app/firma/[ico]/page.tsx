@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/JsonLd";
 import { IcoResult, formatCzDate } from "@/components/IcoResult";
 import { checkIcoForDirectory } from "@/lib/ico-check";
-import { REGION_NAME, getDirectoryFirm, naceLabel, nearbyFirms, okresByCode } from "@/lib/directory";
+import { getDirectoryFirm, naceLabel, nearbyFirms, okresByCode } from "@/lib/directory";
 import { SITE_URL } from "@/lib/site";
 import { hideFirm } from "./actions";
 
@@ -45,7 +45,7 @@ export default async function FirmPage({ params }: PageProps<"/firma/[ico]">) {
           name: f.name,
           url: `${SITE_URL}/firma/${f.ico}`,
           identifier: { "@type": "PropertyValue", propertyID: "IČO", value: f.ico },
-          address: { "@type": "PostalAddress", addressLocality: f.obec, addressRegion: REGION_NAME, addressCountry: "CZ" },
+          address: { "@type": "PostalAddress", addressLocality: f.obec, ...(okres ? { addressRegion: okres.kraj } : {}), addressCountry: "CZ" },
           ...(f.founded ? { foundingDate: f.founded } : {}),
         }]}
       />
