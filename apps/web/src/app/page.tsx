@@ -16,6 +16,7 @@ import { PRODUCTS } from "@/lib/products";
 import { ProductCards } from "@/components/ProductCards";
 import { PLANS, kc, withVat } from "@/lib/pricing";
 import { FeatureTabs } from "@/components/marketing/FeatureTabs";
+import { ServiceSearch } from "@/components/ServiceSearch";
 
 
 export const metadata: Metadata = {
@@ -84,7 +85,10 @@ export default async function Home() {
               iRemeslo spojuje lidi, kteří potřebují nějakou službu, s řemeslníky a firmami – a pak jim v jedné aplikaci pomáhá vést celou zakázku:
               od spočítání ceny přes cenovou nabídku odsouhlasenou e-mailem a fakturu s vlastním logem až po přehled, kolik na ní vydělali.
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
+            <div className="mt-6">
+              <ServiceSearch tone="dark" />
+            </div>
+            <div className="mt-4 flex flex-wrap gap-3">
               <Link href="/poptavky/nova" className="btn-primary min-h-14 px-7 text-[18px]">Zadat poptávku zdarma</Link>
               <Link href="/poptavky" className="btn min-h-14 border border-white/30 px-6 text-[17px] text-white hover:bg-white/10">Prohlédnout poptávky{total > 0 ? ` (${total})` : ""}</Link>
             </div>

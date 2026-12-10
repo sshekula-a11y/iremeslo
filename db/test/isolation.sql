@@ -2297,5 +2297,23 @@ select t_eq((select count(*) from firm_directory where ico = '00000019'), 0, 'ad
 select t_eq((select n from firm_directory_okres where okres = 'CZ0642'), 0, 'adresář: skrytí sníží počet v okrese');
 reset role;
 
+-- ---------- hledání „služba + místo“ (IR-06) ----------
+select app.directory_obce_refresh();
+set role anon;
+select t_text((public.place_suggest('brno')->0->>'region'), 'jihomoravsky', 'hledání: obec Brno → Jihomoravský kraj');
+select t_text((public.place_suggest('BRN')->0->>'obec'), 'Brno', 'hledání: obec podle začátku názvu, bez ohledu na velikost písmen');
+select t_eq(jsonb_array_length(public.place_suggest('%')), 0, 'hledání: zástupné znaky v obci nic nenajdou');
+select t_eq((public.search_provider_count('00000000-0000-0000-0000-000000000000', 'jihomoravsky')), 0, 'hledání: neznámý obor = 0 firem');
+reset role;
+delete from provider_categories;
+insert into provider_categories (company_id, category_id) values (:'company_a', :'cat_dsg');
+update inquiry_alert_settings set regions = '{praha}' where company_id = :'company_a';
+select t_eq(public.search_provider_count(:'cat_dsg', 'praha'), 1, 'hledání: ověřená firma se specializací v kraji se započítá');
+select t_eq(public.search_provider_count(:'cat_dsg', 'jihomoravsky'), 0, 'hledání: firma mimo svou oblast působení se nezapočítá');
+select t_eq(public.search_provider_count(:'cat_auto', 'praha'), 1, 'hledání: specialista se započítá i u nadřazeného oboru');
+set session_replication_role = replica; update companies set ico_verified_at = null where id = :'company_a'; set session_replication_role = origin;
+select t_eq(public.search_provider_count(:'cat_dsg', 'praha'), 0, 'hledání: firma bez ověřeného IČO se nezapočítá');
+delete from provider_categories where company_id = :'company_a';
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

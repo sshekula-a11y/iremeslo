@@ -104,6 +104,42 @@ async function verejne() {
     await page.goto(base + "/kontakt", { waitUntil: "domcontentloaded" });
     expect(await page.locator("main a[href='mailto:info@iremeslo.cz']").count() >= 1, "na /kontakt chybí e-mail");
   }, page);
+  await step("hledání „služba + místo“: z úvodu bez diakritiky a klávesnicí → výsledek → předvyplněná poptávka; události search_submit/search_empty_result", async () => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(base + "/", { waitUntil: "networkidle" });
+    expect(await page.locator("[data-place=hlavicka] nav a[href='/hledat']").count() === 1, "v menu chybí Najít řemeslníka");
+    await page.setViewportSize({ width: 390, height: 844 });
+    // bez služby neodejde, ukáže chybu
+    await page.locator("[data-testid=hledat-odeslat]").click();
+    expect(await page.locator("#hledat-chyba").isVisible(), "hledání bez služby neukázalo chybu");
+    await page.locator("#hledat-sluzba").fill("instalater");
+    await page.locator("[role=listbox] [role=option]").first().waitFor({ timeout: 10000 });
+    await page.locator("#hledat-sluzba").press("Enter");
+    await page.locator("[data-testid=hledat-sluzba-vybrano]").waitFor({ timeout: 5000 });
+    await page.locator("#hledat-misto").fill("plzen");
+    await page.locator("#hledat-misto").press("Enter");
+    await page.waitForURL(/\/hledat\?/, { timeout: 15000 });
+    await page.locator("[data-testid=hledat-vysledek], [data-testid=hledat-prazdne]").first().waitFor({ timeout: 15000 });
+    expect(/Plzeň/.test(await page.locator("h1").innerText()), "obec bez diakritiky se nepřevedla na Plzeň");
+    expect(await page.locator("meta[name=robots][content*=noindex]").count() === 1, "výsledky hledání nemají noindex");
+    const empty = await page.locator("[data-testid=hledat-prazdne]").count() === 1;
+    const events = await page.evaluate(() => (window.dataLayer || []).map((e) => e && e.event).filter(Boolean));
+    expect(events.includes("search_submit"), `chybí událost search_submit (${events})`);
+    if (empty) expect(events.includes("search_empty_result"), "prázdný výsledek bez události search_empty_result");
+    const href = await page.locator("[data-testid=hledat-poptat]").getAttribute("href");
+    expect(/kraj=plzensky/.test(href) && /obec=Plze%C5%88/.test(href), `odkaz na poptávku bez místa: ${href}`);
+    await page.locator("[data-testid=hledat-poptat]").click();
+    await page.waitForURL(/\/poptavky\/nova/, { timeout: 15000 });
+    await page.locator("[data-testid=category-vybrano]").waitFor({ timeout: 10000 });
+    expect(await page.locator("#city").inputValue() === "Plzeň", "poptávka: obec nepředvyplněna");
+    expect(await page.locator("#region").inputValue() === "plzensky", "poptávka: kraj nepředvyplněn");
+    // PSČ → kraj; neznámá služba není slepá ulička
+    await page.goto(base + "/hledat?sluzba=remeslne-prace&misto=60200", { waitUntil: "domcontentloaded" });
+    const href2 = await page.locator("[data-testid=hledat-poptat]").getAttribute("href");
+    expect(/psc=602\+00/.test(href2) && /kraj=jihomoravsky/.test(href2), `PSČ se nepřevedlo na kraj: ${href2}`);
+    await page.goto(base + "/hledat?sluzba=neexistuje-e2e", { waitUntil: "domcontentloaded" });
+    expect(await page.locator("[data-testid=hledat-nezname]").count() === 1 && await page.locator("[data-testid=hledat-formular]").count() === 1, "neznámá služba bez nápovědy a formuláře");
+  }, page);
   const xml = await (await fetch(base + "/sitemap.xml")).text();
   const fromSitemap = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
   const paths = [...new Set(["/", "/poptavky", "/poptavky/nova", "/prihlaseni", "/prihlaseni/zapomenute-heslo", "/cenik", "/kontakt", ...fromSitemap])];

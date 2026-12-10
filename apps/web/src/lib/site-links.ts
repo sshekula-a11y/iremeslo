@@ -1,7 +1,8 @@
 /** Hlavní odkazy veřejného webu – sdílí je hlavička (server) i mobilní menu (klient). */
-export type SiteSection = "pro-remeslniky" | "firmy" | "svj" | "funkce" | "cenik" | "o-nas" | "poptavky" | "jak-to-funguje" | "overit-ico";
+export type SiteSection = "hledat" | "pro-remeslniky" | "firmy" | "svj" | "funkce" | "cenik" | "o-nas" | "poptavky" | "jak-to-funguje" | "overit-ico";
 
 export const SITE_LINKS: { href: string; label: string; id: SiteSection }[] = [
+  { href: "/hledat", label: "Najít řemeslníka", id: "hledat" },
   { href: "/pro-remeslniky", label: "Pro řemeslníky", id: "pro-remeslniky" },
   { href: "/firmy", label: "Pro firmy", id: "firmy" },
   { href: "/svj", label: "Pro SVJ", id: "svj" },

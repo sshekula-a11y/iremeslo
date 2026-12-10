@@ -70,7 +70,11 @@ function clearDraft() {
 }
 
 /** Poptávka ve třech krocích: Co → Kde a kdy → Kontakt. Rozepsané údaje se průběžně ukládají v prohlížeči. */
-export function InquiryForm({ today, initialPick = null }: { today: string; initialPick?: PickedCategory | null }) {
+export function InquiryForm({ today, initialPick = null, initialPlace = null }: {
+  today: string; initialPick?: PickedCategory | null;
+  /** Předvyplněné místo z hledání „služba + místo“ (/hledat). */
+  initialPlace?: { city: string; zip: string; region: string } | null;
+}) {
   const router = useRouter();
   const [state, setState] = useState<{ error?: string }>({});
   const [pending, setPending] = useState(false);
@@ -81,7 +85,7 @@ export function InquiryForm({ today, initialPick = null }: { today: string; init
   const [termFrom, setTermFrom] = useState("");
   const [termDate, setTermDate] = useState("");
   // Kraj předvyplníme podle PSČ, dokud ho zadavatel nezmění sám.
-  const [region, setRegion] = useState("");
+  const [region, setRegion] = useState(initialPlace?.region ?? "");
   const [regionTouched, setRegionTouched] = useState(false);
   const [restored, setRestored] = useState(false);
   const [photosFolder, setPhotosFolder] = useState("");
@@ -228,7 +232,7 @@ export function InquiryForm({ today, initialPick = null }: { today: string; init
           <button type="button" className="font-semibold text-accent-ink underline" onClick={() => {
             clearDraft();
             formRef.current?.reset();
-            setTerm("flexible"); setBudgetKind("range"); setTermFrom(""); setTermDate(""); setRegion(""); setRegionTouched(false); setPhotosFolder(""); setPhotoKey((k) => k + 1); setRestored(false); setPick(initialPick); setExtras([]); setAnswersInit({}); go(0);
+            setTerm("flexible"); setBudgetKind("range"); setTermFrom(""); setTermDate(""); setRegion(initialPlace?.region ?? ""); setRegionTouched(false); setPhotosFolder(""); setPhotoKey((k) => k + 1); setRestored(false); setPick(initialPick); setExtras([]); setAnswersInit({}); go(0);
           }}>Začít znovu</button>
         </p>
       )}
@@ -384,12 +388,12 @@ export function InquiryForm({ today, initialPick = null }: { today: string; init
         <div className="grid grid-cols-[1fr_7.5rem] gap-3">
           <div>
             <label className="label" htmlFor="city">Obec<Req /></label>
-            <input className="field" id="city" name="city" required minLength={2} placeholder="např. Brno" autoComplete="address-level2" />
+            <input className="field" id="city" name="city" required minLength={2} placeholder="např. Brno" autoComplete="address-level2" defaultValue={initialPlace?.city || undefined} />
             {err("city")}
           </div>
           <div>
             <label className="label" htmlFor="zip">PSČ</label>
-            <input className="field num" id="zip" name="zip" inputMode="numeric" placeholder="602 00" autoComplete="postal-code" pattern="\s*[0-9]{3} ?[0-9]{2}\s*"
+            <input className="field num" id="zip" name="zip" inputMode="numeric" placeholder="602 00" autoComplete="postal-code" defaultValue={initialPlace?.zip || undefined} pattern="\s*[0-9]{3} ?[0-9]{2}\s*"
               onChange={(e) => { const r = regionFromZip(e.target.value); if (r && !regionTouched) setRegion(r); }} />
             {err("zip")}
           </div>
