@@ -39,6 +39,7 @@ export function SiteFooter() {
           <Link href="/caste-otazky" className={link}>Časté otázky</Link>
           <Link href="/jak-to-funguje" className={link}>Jak to funguje</Link>
           <Link href="/kontakt" className={link}>Napište nám</Link>
+          <a href="mailto:info@iremeslo.cz" className={link} data-testid="paticka-email">info@iremeslo.cz</a>
         </Col>
         <Col title="Právní">
           <Link href="/obchodni-podminky" className={link}>Obchodní podmínky</Link>

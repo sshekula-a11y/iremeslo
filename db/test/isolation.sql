@@ -2126,7 +2126,8 @@ select t_text((select classify_text('potřebuju umýt zelenou fasádu domu') -> 
 select t_text(case when (select classify_text('Chtěl bych vymalovat byt 3+1') -> 0 ->> 'path') like 'remeslne-prace/maliri-naterace%' then 'ok' else 'x' end, 'ok', 'rozpoznání: vymalovat byt → malíři');
 select t_eq(jsonb_array_length(classify_text('dobrý den, děkuji')), 0, 'rozpoznání: běžný text bez oboru nic nevrátí');
 select t_text((select string_agg(f ->> 'key', ',') from jsonb_array_elements(category_form(:'cat_dsg')) f), 'znacka,model_rok,typ_prevodovky,pocet_stupnu,projevy,najeto_km,pojizdne,odtah,protokol', 'formulář služby zdědí pole předků a řadí je podle pořadí');
-select t_eq((jsonb_array_length(catalog_tree()) > 250)::int, 1, 'veřejný strom katalogu');
+select t_eq((jsonb_array_length(catalog_tree()) > 150)::int, 1, 'veřejný strom katalogu (bez oborů mimo řemesla – migrace 096)');
+select t_eq((select count(*)::int from jsonb_array_elements(catalog_tree()) n where n ->> 'path' like 'it-software%'), 0, 'neřemeslné obory nejsou ve veřejném stromu');
 select t_text(catalog_node('auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg') -> 'breadcrumbs' -> 0 ->> 'name', 'Auto-moto a doprava vozidel', 'detail: drobečková navigace');
 select t_fails($q$insert into categories (name, slug) values ('Hack', 'hack')$q$, 'anonym katalog nemění');
 select t_fails($q$select admin_catalog_export()$q$, 'export katalogu jen pro provozovatele');
@@ -2271,8 +2272,10 @@ reset role;
 -- ---------- veřejný adresář řemeslníků ----------
 insert into firm_directory (ico, name, obec, okres, nace, person) values
   ('00000019', 'TEST adresář viditelný', 'Brno', 'CZ0642', '4321', true),
-  ('00000027', 'TEST adresář skrytý', 'Brno', 'CZ0642', '4321', false);
+  ('00000027', 'TEST adresář skrytý', 'Brno', 'CZ0642', '4321', false),
+  ('00000043', 'TEST adresář zz s.r.o. v likvidaci', 'Brno', 'CZ0642', '4334', false);
 update firm_directory set hidden_at = now() where ico = '00000027';
+select t_text((select hidden_reason from firm_directory where ico = '00000043' and hidden_at is not null), 'likvidace', 'adresář: firma v likvidaci se při importu rovnou skryje');
 select app_directory_renumber();
 select app_directory_recount();
 select t_eq((select pos from firm_directory where ico = '00000019'), 2, 'adresář: pořadí v okrese podle názvu');
@@ -2285,6 +2288,10 @@ select t_eq((select cardinality(directory_icos_okres('CZ0642', 0))), 1, 'adresá
 select t_fails('select directory_icos(0)', 'adresář: stará mapa s hlubokým OFFSETem není pro návštěvníky');
 select t_fails('select app_directory_recount()', 'adresář: přepočet smí jen správce');
 select t_fails('select app_directory_renumber()', 'adresář: přečíslování smí jen správce');
+select t_text((public.directory_search('CZ0642', '4321', 'viditeln', 1)->'items'->0->>'ico'), '00000019', 'adresář: hledání podle oboru a názvu');
+select t_eq(jsonb_array_length(public.directory_search('CZ0642', '4334', null, 1)->'items'), 0, 'adresář: hledání nevrací firmy v likvidaci');
+select t_eq(jsonb_array_length(public.directory_search('CZ0642', null, '00000019', 1)->'items'), 1, 'adresář: hledání podle IČO');
+select t_eq(jsonb_array_length(public.directory_search('CZ0642', null, '%_', 1)->'items'), 0, 'adresář: zástupné znaky v hledání nic nenajdou');
 select hide_directory_firm('00000019');
 select t_eq((select count(*) from firm_directory where ico = '00000019'), 0, 'adresář: kdokoli může stránku skrýt (námitka)');
 select t_eq((select n from firm_directory_okres where okres = 'CZ0642'), 0, 'adresář: skrytí sníží počet v okrese');

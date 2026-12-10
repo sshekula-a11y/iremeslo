@@ -1,3 +1,4 @@
+import { catalogIcon } from "@/lib/catalog-icons";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -49,7 +50,7 @@ export default async function CatalogIndex() {
             const kids = childrenOf(tree, r.id);
             return (
               <li key={r.id} className="card p-5">
-                <h2 className="font-display text-[19px] font-bold"><Link href={catalogHref(r.path)} className="hover:underline">{r.icon ? <span aria-hidden="true">{r.icon} </span> : null}{r.name}</Link></h2>
+                <h2 className="font-display text-[19px] font-bold"><Link href={catalogHref(r.path)} className="hover:underline">{catalogIcon(r.icon) ? <span aria-hidden="true">{catalogIcon(r.icon)} </span> : null}{r.name}</Link></h2>
                 <ul className="mt-2 space-y-1 text-[14px]">
                   {kids.slice(0, 6).map((k) => <li key={k.id}><Link href={catalogHref(k.path)} className="text-ink/80 hover:text-ink hover:underline">{k.name}</Link></li>)}
                   {kids.length > 6 && <li><Link href={catalogHref(r.path)} className="font-semibold text-accent-ink hover:underline">a dalších {kids.length - 6} →</Link></li>}

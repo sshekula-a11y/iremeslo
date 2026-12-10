@@ -210,6 +210,25 @@ export async function okresPage(code: string, page: number): Promise<{ items: Di
   return { items: (rows.data as DirectoryFirm[] | null) ?? [], last: Number(last.data) || 0 };
 }
 
+/** Obory pro filtr v okrese (kódy CZ-NACE, které v datech skutečně jsou). */
+export const NACE_FILTER: [string, string][] = [
+  "4321", "4322", "4329", "4331", "4332", "4333", "4334", "4339", "4391", "4399", "4311", "4312", "412", "411",
+].map((c) => [c, NACE[c]!]);
+
+/** Filtrovaný seznam okresu (obor a/nebo název či IČO), po 100. */
+export async function okresSearch(code: string, nace: string | null, q: string | null, page: number): Promise<{ items: DirectoryFirm[]; more: boolean }> {
+  const { data, error } = await db(true).rpc("directory_search", { p_okres: code, p_nace: nace, p_q: q, p_page: page });
+  if (error) throw new Error(`adresář: ${error.message}`);
+  const r = data as { items: DirectoryFirm[]; more: boolean } | null;
+  return { items: r?.items ?? [], more: !!r?.more };
+}
+
+/** Firmy registrované na iRemeslo s IČO ověřeným v ARES (ne čísla z registru). */
+export async function platformFirmCount(): Promise<number> {
+  const { data } = await db(true).rpc("platform_firm_count");
+  return Number(data) || 0;
+}
+
 export async function directoryCounts(): Promise<Map<string, number>> {
   const { data, error } = await db(true).rpc("directory_counts");
   if (error) throw new Error(`adresář: ${error.message}`);

@@ -94,6 +94,16 @@ async function verejne() {
     expect(!gtm.some((u) => u.includes("GTM-TGP5XC9X")), "načítá se odebraný kontejner GTM-TGP5XC9X");
     await ctx.close();
   }, page);
+  await step("česká stránka 404 s navigací a e-mail info@iremeslo.cz v patičce i na /kontakt", async () => {
+    const r = await page.goto(base + "/tahle-stranka-neexistuje-e2e", { waitUntil: "domcontentloaded" });
+    expect(r.status() === 404, `neexistující adresa vrací HTTP ${r.status()}`);
+    const t = await page.locator("body").innerText();
+    expect(/Tuto stránku jsme nenašli/.test(t) && !/could not be found/i.test(t), "stránka 404 není česky");
+    for (const href of ["/", "/poptavky/nova", "/obory", "/adresar"]) expect(await page.locator(`[data-testid=stranka-404] a[href='${href}']`).count() >= 1, `404 bez odkazu na ${href}`);
+    expect(await page.locator("footer a[href='mailto:info@iremeslo.cz']").count() === 1, "v patičce chybí e-mail");
+    await page.goto(base + "/kontakt", { waitUntil: "domcontentloaded" });
+    expect(await page.locator("main a[href='mailto:info@iremeslo.cz']").count() >= 1, "na /kontakt chybí e-mail");
+  }, page);
   const xml = await (await fetch(base + "/sitemap.xml")).text();
   const fromSitemap = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
   const paths = [...new Set(["/", "/poptavky", "/poptavky/nova", "/prihlaseni", "/prihlaseni/zapomenute-heslo", "/cenik", "/kontakt", ...fromSitemap])];
@@ -110,18 +120,22 @@ async function verejne() {
     await page.goto(base + "/dum/zavady", { waitUntil: "networkidle" });
     expect(/\/prihlaseni/.test(page.url()), `/dum bez přihlášení: ${page.url()}`);
   }, page);
-  await step("úvodní stránka: až 15 nejnovějších poptávek z různých oborů", async () => {
+  await step("úvodní stránka: jen skutečné poptávky (žádné ukázky), počet sedí s databází", async () => {
     await page.goto(base + "/", { waitUntil: "networkidle" });
-    const rows = page.locator("[data-testid=nejnovejsi-poptavky] > li, [data-testid=ukazky-poptavek] > li");
+    const { data: db } = await anonClient().rpc("list_inquiries", { p_limit: 1 });
+    const real = db?.real_total ?? 0;
+    expect(await page.locator("[data-testid=ukazky-poptavek]").count() === 0, "na úvodní stránce jsou ukázkové poptávky");
+    const sec = await page.locator("section[aria-labelledby=poptavky]").innerText();
+    expect(!/Ukázk/i.test(sec), "v bloku poptávek je ukázka");
+    const rows = page.locator("[data-testid=nejnovejsi-poptavky] > li");
     const n = await rows.count();
-    expect(n >= 1 && n <= 15, `na úvodní stránce je ${n} poptávek (má být 1–15)`);
+    expect(n === Math.min(real, 15), `na úvodní stránce je ${n} poptávek, skutečných aktivních je ${real}`);
+    if (real === 0) expect(await page.locator("[data-testid=poptavky-prazdne] a[href='/poptavky/nova']").count() === 1, "prázdný stav bez výzvy k poptávce");
+    else expect(sec.includes(`Všechny poptávky (${real})`), `počítadlo poptávek nesedí s databází (${real})`);
     // obor je v řádku tučně (na telefonu); z jednoho oboru nejvýš 2, dokud je z čeho vybírat
-    for (const list of ["nejnovejsi-poptavky", "ukazky-poptavek"]) {
-      const cats = await page.locator(`[data-testid=${list}] > li [data-obor]`).allInnerTexts();
-      const counts = Object.values(cats.reduce((m, c) => ({ ...m, [c]: (m[c] ?? 0) + 1 }), {}));
-      expect(counts.length === 0 || Math.max(...counts) <= 2 || counts.length * 2 < cats.length, `${list}: málo různých oborů (${cats.join(", ")})`);
-    }
-    expect(/Posledních 15 zakázek z různých oborů/.test(await page.locator("section[aria-labelledby=poptavky]").innerText()), "chybí popis 15 poptávek z různých oborů");
+    const cats = await page.locator("[data-testid=nejnovejsi-poptavky] > li [data-obor]").allInnerTexts();
+    const counts = Object.values(cats.reduce((m, c) => ({ ...m, [c]: (m[c] ?? 0) + 1 }), {}));
+    expect(counts.length === 0 || Math.max(...counts) <= 2 || counts.length * 2 < cats.length, `málo různých oborů (${cats.join(", ")})`);
   }, page);
   await step("prezentace: ukázky funkcí v záložkách (úvod i Pro řemeslníky), sekce a závěrečná výzva", async () => {
     for (const path of ["/", "/pro-remeslniky"]) {
@@ -188,7 +202,8 @@ async function verejne() {
     expect((await page.locator("h1").innerText()).includes("v Praze"), "okres Praha: nadpis");
     await checkPage(page, "/adresar/brno-mesto?strana=2", errors);
     const links = await page.locator("[data-testid=adresar-seznam] a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-    expect(links.length === 100 && links.every((h) => /^\/firma\/\d{8}$/.test(h)), `seznam okresu: ${links.length} odkazů`);
+    // strana = rozsah pořadí; skryté firmy (likvidace, námitka) v ní chybí, proto může být o pár méně než 100
+    expect(links.length >= 85 && links.length <= 100 && links.every((h) => /^\/firma\/\d{8}$/.test(h)), `seznam okresu: ${links.length} odkazů`);
     expect(await page.locator("link[rel=canonical]").getAttribute("href") === "https://www.iremeslo.cz/adresar/brno-mesto?strana=2", "canonical strany 2");
     await checkPage(page, links[0], errors);
     expect((await page.locator("[data-testid=firma-nazev]").innerText()).length > 2, "stránka firmy bez názvu");
@@ -211,6 +226,35 @@ async function verejne() {
     expect((await fetch(base + "/" + maps[maps.length - 1])).status === 200, "poslední mapa adresáře nejde načíst");
     await page.goto(base + "/", { waitUntil: "networkidle" });
     expect(await page.locator("footer a[href='/adresar']").count() === 1, "patička bez odkazu na adresář");
+  }, page);
+  await step("adresář: čísla jako data z registru, bez firem v likvidaci, filtr oboru a hledání v okrese", async () => {
+    await checkPage(page, "/adresar", errors);
+    const head = await page.locator("p:has([data-testid=adresar-registr])").innerText();
+    expect(/veřejného registru/.test(head) && /nejde o řemeslníky registrované na iRemeslo/.test(head), "číslo adresáře není označené jako data z registru");
+    for (const path of ["/adresar/praha", "/adresar/praha?strana=2", "/adresar/brno-mesto"]) {
+      await checkPage(page, path, errors);
+      const names = await page.locator("[data-testid=adresar-seznam] li").allInnerTexts();
+      expect(names.length > 0 && !names.some((n) => /v\s*likvidaci|v\s*konkurzu|v\s*insolvenci/i.test(n)), `${path}: v seznamu je firma v likvidaci`);
+    }
+    // filtr oboru: výsledky jen z oboru, adresa nese filtr, stránka hledání se neindexuje (Praha: víc než 100 výsledků)
+    await checkPage(page, "/adresar/praha", errors);
+    await page.selectOption("[data-testid=adresar-filtr] select[name=obor]", "4321");
+    await Promise.all([page.waitForURL(/obor=4321/, { timeout: 30000 }), page.click("[data-testid=adresar-filtr] button[type=submit]")]);
+    const rows = await page.locator("[data-testid=adresar-seznam] li").allInnerTexts();
+    expect(rows.length > 10 && rows.every((r) => r.includes("Elektroinstalace")), `filtr oboru: ${rows.length} řádků, ne všechny Elektroinstalace`);
+    expect(/noindex/.test(await page.locator("meta[name=robots]").getAttribute("content") ?? ""), "stránka s filtrem se má neindexovat");
+    expect(await page.locator("a[rel=next]").getAttribute("href").then((h) => /obor=4321/.test(h ?? "") && /strana=2/.test(h ?? "")), "další strana ztratila filtr");
+    // hledání podle názvu v rámci oboru i podle IČO
+    await page.fill("[data-testid=adresar-filtr] input[name=q]", "elektro");
+    await Promise.all([page.waitForURL(/q=elektro/, { timeout: 30000 }), page.click("[data-testid=adresar-filtr] button[type=submit]")]);
+    const hits = await page.locator("[data-testid=adresar-seznam] li").allInnerTexts();
+    expect(hits.length > 0 && hits.every((r) => /elektro/i.test(r)), `hledání názvu: ${hits.length} výsledků, ne všechny obsahují „elektro“`);
+    const ico = (await page.locator("[data-testid=adresar-seznam] a").first().getAttribute("href")).split("/").pop();
+    await checkPage(page, `/adresar/praha?q=${ico}`, errors);
+    const byIco = await page.locator("[data-testid=adresar-seznam] a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+    expect(byIco.length === 1 && byIco[0].endsWith(ico), "hledání podle IČO nenašlo právě tu firmu");
+    await checkPage(page, "/adresar/praha?q=zzzz-nic-e2e", errors);
+    expect(await page.locator("[data-testid=adresar-nic] a[href='/poptavky/nova']").count() === 1, "prázdný výsledek bez výzvy k poptávce");
   }, page);
   await step("Ověřit IČO: hledání podle názvu a obce, příliš obecný dotaz", async () => {
     await page.goto(base + "/overit-ico", { waitUntil: "networkidle" });
@@ -279,7 +323,20 @@ async function verejne() {
 /** Katalog oborů: veřejné stránky (SEO), API a předvyplnění poptávky ze stránky služby. Administrace jen pro provozovatele. */
 async function katalog(page, errors) {
   await checkPage(page, "/obory", errors);
-  expect(await page.locator("[data-testid=obory-seznam] > li").count() >= 20, "na /obory chybí 20 hlavních oborů");
+  expect(await page.locator("[data-testid=obory-seznam] > li").count() >= 10, "na /obory chybí hlavní obory");
+  // IR-04/05: místo ikon žádná anglická slova; obory mimo řemesla a SVJ nejsou na webu ani v mapě stránek
+  const heads = await page.locator("[data-testid=obory-seznam] > li h2").allInnerTexts();
+  const iconWords = /^(car|building|hammer|sparkles|zap|factory|truck|armchair|trees|home|laptop|megaphone|package|shield|heart-pulse|utensils|plane|scale|shirt|user)\b/;
+  expect(!heads.some((h) => iconWords.test(h.trim())), `na /obory jsou anglické názvy ikon: ${heads.filter((h) => iconWords.test(h.trim())).join(", ")}`);
+  for (const hid of ["IT, software", "Reklama, marketing", "Zdravotnictví", "Finance, právo", "Gastronomie"]) expect(!heads.some((h) => h.includes(hid)), `na /obory je neřemeslný obor „${hid}“`);
+  for (const keep of ["Stavebnictví", "Řemeslné práce", "Auto-moto"]) expect(heads.some((h) => h.includes(keep)), `na /obory chybí obor „${keep}“`);
+  expect((await fetch(`${base}/obory/it-software`)).status === 404, "skrytý obor IT má být 404");
+  const smapObory = await (await fetch(base + "/sitemap.xml")).text();
+  expect(!/\/obory\/(it-software|reklama-marketing|finance-pravo|zdravotnictvi-pece|osobni-sluzby)/.test(smapObory), "skrytý obor je v sitemap.xml");
+  await checkPage(page, "/obory/remeslne-prace/instalateri", errors);
+  const intro = await page.locator("main").innerText();
+  expect(!/Potřebujete instalatéři/i.test(intro) && intro.includes("„Instalatéři a voda“"), "text oboru nesprávně skloňuje název („Potřebujete instalatéři a voda?“)");
+  await checkPage(page, "/obory", errors);
   const dsg = "/obory/auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg";
   await checkPage(page, dsg, errors);
   expect(/DSG/.test(await page.locator("h1").innerText()), "stránka služby: nadpis");
@@ -322,9 +379,10 @@ async function katalog(page, errors) {
   // API
   const j = async (u, init) => { const r = await fetch(base + u, init); expect(r.ok, `${u}: HTTP ${r.status}`); return r.json(); };
   const flat = await j("/api/categories");
-  expect(flat.length >= 250, `/api/categories: ${flat.length} položek`);
+  // po vypnutí oborů mimo řemesla a SVJ (migrace 096) je jich kolem 190
+  expect(flat.length >= 150 && !flat.some((c) => String(c.path ?? "").startsWith("it-software")), `/api/categories: ${flat.length} položek nebo obsahuje skrytý obor`);
   const tree = await j("/api/categories/tree");
-  expect(tree.length >= 20 && tree.some((t) => t.children?.length), "/api/categories/tree bez stromu");
+  expect(tree.length >= 10 && tree.some((t) => t.children?.length), "/api/categories/tree bez stromu");
   const hits = await j(`/api/categories/search?q=${encodeURIComponent("prevodofka dsg")}`);
   expect(hits[0]?.path === "auto-moto/autoservisy/automaticke-prevodovky/oprava-dsg", `hledání s překlepem: ${hits[0]?.path}`);
   // víceslovný dotaz se slovem ze synonym: „nový plot“ → Ploty, brány (ne „živý plot“ z výsadby zeleně)
@@ -1955,6 +2013,12 @@ const czDate = (d) => `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;
 const daysAgo = (n) => new Date(Date.now() - n * 86400000);
 const digitsOf = (t) => String(parseInt(t, 36)).slice(-8);
 
+function anonClient() {
+  const { createClient } = require("@supabase/supabase-js");
+  const cfg = readFileSync(new URL("../apps/web/src/lib/supabase/config.ts", import.meta.url), "utf8");
+  const url = cfg.match(/SUPABASE_URL = [^"]*"([^"]+)"/)[1], key = cfg.match(/SUPABASE_KEY = [^"]*"([^"]+)"/)[1];
+  return createClient(url, key, { auth: { persistSession: false } });
+}
 async function supabaseAs(email) {
   const { createClient } = require("@supabase/supabase-js");
   const cfg = readFileSync(new URL("../apps/web/src/lib/supabase/config.ts", import.meta.url), "utf8");

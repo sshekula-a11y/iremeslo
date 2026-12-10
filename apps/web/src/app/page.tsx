@@ -67,8 +67,6 @@ export default async function Home() {
   const list = data as InquiryList | null;
   const latest = pickVaried(list?.items ?? [], HOME_INQUIRIES);
   const total = list?.total ?? 0;
-  // Ukázky jen doplní místo, dokud je skutečných poptávek málo – vždy pod nimi a se štítkem.
-  const demo = pickVaried(list?.demo ?? [], Math.max(HOME_INQUIRIES - latest.length, 0));
 
   return (
     <main>
@@ -114,7 +112,7 @@ export default async function Home() {
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 pb-3 pt-5 sm:px-5">
               <div>
                 <h2 id="poptavky" className="font-display text-[22px] font-extrabold">Nejnovější poptávky</h2>
-                <p className="text-[14px] text-muted">Posledních {HOME_INQUIRIES} zakázek z různých oborů – pro řemeslníky i firmy.</p>
+                {latest.length > 0 && <p className="text-[14px] text-muted">Skutečné zakázky z různých oborů – pro řemeslníky i firmy.</p>}
               </div>
               {total > 0 && <Link href="/poptavky" className="text-[14px] font-semibold text-accent-ink hover:underline">Všechny poptávky ({total}) →</Link>}
             </div>
@@ -123,21 +121,11 @@ export default async function Home() {
                 {latest.map((q) => <InquiryRow key={q.id} q={q} />)}
               </ul>
             )}
-            {latest.length === 0 && demo.length === 0 && (
-              <div className="px-5 py-6 text-center">
+            {latest.length === 0 && (
+              <div className="px-5 py-6 text-center" data-testid="poptavky-prazdne">
                 <p className="text-muted">Zatím tu není žádná skutečná poptávka. Buďte první – zadání trvá pár minut.</p>
-                <Link href="/poptavky/nova" className="btn-ghost mt-3">Zadat první poptávku</Link>
+                <Link href="/poptavky/nova" className="btn-primary mt-3">Zadat poptávku zdarma</Link>
               </div>
-            )}
-            {demo.length > 0 && (
-              <>
-                <p className="border-y border-line bg-paper px-4 py-2 text-[13px] text-muted sm:px-5">
-                  <strong className="text-ink">Ukázky</strong> – takto budou poptávky vypadat. Nejde o skutečné zakázky.
-                </p>
-                <ul className="divide-y divide-line" data-testid="ukazky-poptavek">
-                  {demo.map((q) => <InquiryRow key={q.id} q={q} />)}
-                </ul>
-              </>
             )}
           </div>
         </section>

@@ -22,7 +22,7 @@ on conflict (old_path) do nothing;
 -- 4) zkušební firma v adresáři řemeslníků (test skrytí stránky); smaže ji e2e/sql/uklid.sql
 insert into public.firm_directory (ico, name, obec, okres, nace, person)
 values ('00000019', 'TEST e2e (smazat)', 'Brno', 'CZ0642', '4321', false)
-on conflict (ico) do update set name = excluded.name, hidden_at = null, updated_at = now();
+on conflict (ico) do update set name = excluded.name, hidden_at = null, hidden_reason = null, updated_at = now();
 
 -- 5) komunikátor u zakázky: zkušební pracovník (účet delivered+e2e-w-<run>, zaregistrovaný v kroku priprava) se přidá
 --    do zkušební firmy jako Pracovník a dostane zakázku se zákazníkem; smaže je e2e/sql/uklid.sql spolu s firmou.

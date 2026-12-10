@@ -24,6 +24,7 @@ export default async function ContactPage({ searchParams }: PageProps<"/kontakt"
         <div>
           <h1 className="font-display text-[30px] font-extrabold leading-tight">Kontakt</h1>
           <p className="mt-2 text-[17px] text-muted">Rádi poradíme s aplikací, poptávkou i předplatným. Napište nám – odpovídáme obvykle do jednoho pracovního dne.</p>
+          <p className="mt-2 text-[17px]">E-mail: <a href="mailto:info@iremeslo.cz" className="font-semibold text-accent-ink underline" data-testid="kontakt-email">info@iremeslo.cz</a></p>
         </div>
 
         <section className="card p-5 sm:p-6" aria-labelledby="napiste">

@@ -23,7 +23,7 @@ async function load(params: Promise<{ path: string[] }>): Promise<CatalogNode> {
 const pageTitle = (n: CatalogNode) => n.seo_title || `${n.name} – poptávka zdarma, ověřené firmy`;
 const pageDescription = (n: CatalogNode) =>
   n.seo_description || (n.description ? n.description.slice(0, 160) :
-    `${n.name}: zadejte poptávku zdarma a bez registrace. Pošleme ji firmám a řemeslníkům, kteří se na ${n.name.toLowerCase()} specializují ve vašem kraji.`);
+    `${n.name}: zadejte poptávku zdarma a bez registrace. Pošleme ji firmám a řemeslníkům, kteří se na obor „${n.name}“ specializují ve vašem kraji.`);
 
 export async function generateMetadata({ params }: PageProps<"/obory/[...path]">): Promise<Metadata> {
   const n = await load(params);
@@ -71,7 +71,7 @@ export default async function CatalogPage({ params }: PageProps<"/obory/[...path
           <p className="mt-4 text-[13px] font-semibold uppercase tracking-wide text-accent">{TYPE_LABEL[n.type]}</p>
           <h1 className="mt-1 max-w-3xl font-display text-[32px] font-extrabold leading-[1.1] tracking-tight sm:text-[44px]">{n.name}</h1>
           <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-white/80">
-            {n.description || `Potřebujete ${n.name.toLowerCase()}? Zadejte poptávku zdarma – pošleme ji firmám, které se na tuto službu specializují ve vašem kraji.`}
+            {n.description || `Hledáte firmu nebo řemeslníka pro obor „${n.name}“? Zadejte poptávku zdarma – pošleme ji firmám, které se na tuto službu specializují ve vašem kraji.`}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href={newHref} className="btn-primary" data-testid="obor-poptat">Zadat poptávku zdarma</Link>
