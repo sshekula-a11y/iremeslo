@@ -1967,7 +1967,7 @@ async function soubory(page, jobUrl, st, tag, errors) {
     await page.goto(jobUrl, { waitUntil: "networkidle" });
     const det = page.locator("details", { hasText: "Fotky ze zakázky" }).first();
     if (!(await det.evaluate((d) => d.open))) await det.locator("summary").click();
-    const inputs = page.locator("input[type=file]");
+    const inputs = det.locator("input[type=file]"); // jen fotky zakázky – komunikátor nad nimi má vlastní pole
     await inputs.nth(0).setInputFiles([await pngFile(page, "pred-1.png"), await pngFile(page, "pred-2.png")]);
     await page.waitForSelector("summary:has-text('Fotky ze zakázky (2)')", { timeout: 60000 });
     await inputs.nth(1).setInputFiles([await pngFile(page, "po-1.png")]);

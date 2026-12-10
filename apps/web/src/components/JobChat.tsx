@@ -68,11 +68,12 @@ export function JobChat({ companyId, jobId, messages, placeholder }: {
 
   const upload = async (files: FileList | null, kind: ChatPhotoKind) => {
     if (!files || files.length === 0) return;
+    // Seznam souborů zkopírovat hned: vstup se po výběru vyprázdní (FileList je živý) a čekání na přihlášení by ho ztratilo.
+    const list = Array.from(files).slice(0, 10);
     setError(null);
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setError("Přihlaste se prosím znovu."); return; }
-    const list = Array.from(files).slice(0, 10);
     let failed = 0;
     for (const [i, file] of list.entries()) {
       setBusy(`Nahrávám fotku ${i + 1} z ${list.length}…`);
