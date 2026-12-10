@@ -186,11 +186,15 @@ async function verejne() {
     expect(/Adres[aá]ř|HomeAndConstructionBusiness/.test(await page.locator("script[type='application/ld+json']").first().innerHTML()), "chybí strukturovaná data");
     expect((await fetch(base + "/firma/99999999")).status === 404 && (await fetch(base + "/adresar/nic")).status === 404, "neznámé IČO / okres má být 404");
     const robots = await (await fetch(base + "/robots.txt")).text();
-    const maps = robots.match(/firma\/sitemap\/[a-z0-9-]+\.xml/g) ?? [];
-    expect(maps.includes("firma/sitemap/praha-1.xml"), "robots.txt: Praha má mít víc map (přes 45 000 firem)");
+    expect(/Sitemap: \S+\/sitemap-firmy\.xml/.test(robots), "robots.txt neodkazuje na souhrnný soubor map firem");
+    const idx = await fetch(base + "/sitemap-firmy.xml");
+    const idxXml = await idx.text();
+    expect(idx.status === 200 && /<sitemapindex/.test(idxXml), "souhrnný soubor map firem /sitemap-firmy.xml nejde načíst");
+    const maps = idxXml.match(/firma\/sitemap\/[a-z0-9-]+\.xml/g) ?? [];
+    expect(maps.includes("firma/sitemap/praha-1.xml"), "sitemap-firmy.xml: Praha má mít víc map (přes 45 000 firem)");
     const xml = await (await fetch(base + "/firma/sitemap/praha-0.xml")).text();
     expect((xml.match(/<loc>[^<]*\/firma\/\d{8}<\/loc>/g) ?? []).length > 44000, "mapa webu praha-0 má málo adres");
-    expect(maps.length >= 78, `robots.txt: map adresáře ${maps.length} (čekám ≥ 78 pro 77 okresů ČR)`);
+    expect(maps.length >= 78, `sitemap-firmy.xml: map adresáře ${maps.length} (čekám ≥ 78 pro 77 okresů ČR)`);
     expect((await fetch(base + "/" + maps[maps.length - 1])).status === 200, "poslední mapa adresáře nejde načíst");
     await page.goto(base + "/", { waitUntil: "networkidle" });
     expect(await page.locator("footer a[href='/adresar']").count() === 1, "patička bez odkazu na adresář");
