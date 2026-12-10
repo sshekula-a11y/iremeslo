@@ -1,12 +1,12 @@
 /**
- * Souhlas s cookies a Google Tag Manager (GTM-NFNGHP3Q).
+ * Souhlas s cookies a Google Tag Manager (kontejnery GTM-NFNGHP3Q a GTM-TGP5XC9X, sdílejí jeden dataLayer).
  *  - GTM se načte AŽ po souhlasu s analytickými nebo reklamními cookies (§ 89 odst. 3 z. 127/2005 Sb.).
  *  - Google Consent Mode v2: výchozí stav vše „denied“, pak „update“ podle volby návštěvníka.
  *  - Volba se pamatuje 12 měsíců v prohlížeči (localStorage), pak se zeptáme znovu.
  *  - Na stránkách s tajným odkazem v adrese (správa poptávky, potvrzení e-mailu) a v administraci se GTM nenačítá,
  *    aby se token nedostal do Google Analytics (seznam NO_TRACKING_PATHS).
  */
-export const GTM_ID = "GTM-NFNGHP3Q";
+export const GTM_IDS = ["GTM-NFNGHP3Q", "GTM-TGP5XC9X"] as const;
 const KEY = "iremeslo-consent";
 const MAX_AGE_MS = 365 * 24 * 3600 * 1000;
 export const NO_TRACKING_PATHS = [
@@ -91,10 +91,12 @@ export function applyConsent(c: Consent, allowedPath: boolean) {
     w.__iremesloGtm = true;
     gtag("js", new Date());
     w.dataLayer!.push({ "gtm.start": Date.now(), event: "gtm.js" });
-    const s = document.createElement("script");
-    s.async = true;
-    s.src = `https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`;
-    document.head.appendChild(s);
+    for (const id of GTM_IDS) {
+      const s = document.createElement("script");
+      s.async = true;
+      s.src = `https://www.googletagmanager.com/gtm.js?id=${id}`;
+      document.head.appendChild(s);
+    }
   }
 }
 
