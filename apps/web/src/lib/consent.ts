@@ -1,12 +1,12 @@
 /**
- * Souhlas s cookies a Google Tag Manager (kontejnery GTM-NFNGHP3Q a GTM-TGP5XC9X, sdílejí jeden dataLayer).
+ * Souhlas s cookies a Google Tag Manager (kontejner GTM-NFNGHP3Q).
  *  - GTM se načte AŽ po souhlasu s analytickými nebo reklamními cookies (§ 89 odst. 3 z. 127/2005 Sb.).
  *  - Google Consent Mode v2: výchozí stav vše „denied“, pak „update“ podle volby návštěvníka.
  *  - Volba se pamatuje 12 měsíců v prohlížeči (localStorage), pak se zeptáme znovu.
  *  - Na stránkách s tajným odkazem v adrese (správa poptávky, potvrzení e-mailu) a v administraci se GTM nenačítá,
  *    aby se token nedostal do Google Analytics (seznam NO_TRACKING_PATHS).
  */
-export const GTM_IDS = ["GTM-NFNGHP3Q", "GTM-TGP5XC9X"] as const;
+export const GTM_IDS = ["GTM-NFNGHP3Q"] as const;
 const KEY = "iremeslo-consent";
 const MAX_AGE_MS = 365 * 24 * 3600 * 1000;
 export const NO_TRACKING_PATHS = [

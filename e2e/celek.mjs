@@ -81,7 +81,7 @@ async function login(page, email) {
 // ---------------------------------------------------------------------------------------------
 async function verejne() {
   const { page, errors } = await newPage();
-  await step("cookies: bez souhlasu žádný Google Tag Manager, po souhlasu oba kontejnery", async () => {
+  await step("cookies: bez souhlasu žádný Google Tag Manager, po souhlasu jen GTM-NFNGHP3Q", async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const gtm = [];
     await ctx.route(/googletagmanager\.com/, (r) => { gtm.push(r.request().url()); return r.abort(); });
@@ -90,7 +90,8 @@ async function verejne() {
     expect(gtm.length === 0, "GTM se načetl bez souhlasu s cookies");
     await p.getByRole("button", { name: "Přijmout vše" }).click();
     await p.waitForTimeout(1500);
-    for (const id of ["GTM-NFNGHP3Q", "GTM-TGP5XC9X"]) expect(gtm.some((u) => u.includes(id)), `po souhlasu se nenačetl ${id}`);
+    expect(gtm.some((u) => u.includes("GTM-NFNGHP3Q")), "po souhlasu se nenačetl GTM-NFNGHP3Q");
+    expect(!gtm.some((u) => u.includes("GTM-TGP5XC9X")), "načítá se odebraný kontejner GTM-TGP5XC9X");
     await ctx.close();
   }, page);
   const xml = await (await fetch(base + "/sitemap.xml")).text();
