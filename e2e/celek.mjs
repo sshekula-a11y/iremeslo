@@ -133,9 +133,10 @@ async function verejne() {
     await page.locator("[data-testid=category-vybrano]").waitFor({ timeout: 10000 });
     expect(await page.locator("#city").inputValue() === "Plzeň", "poptávka: obec nepředvyplněna");
     expect(await page.locator("#region").inputValue() === "plzensky", "poptávka: kraj nepředvyplněn");
-    await page.evaluate(() => localStorage.clear());  // koncept poptávky z tohoto kroku nesmí ovlivnit další kroky
     // PSČ → kraj; neznámá služba není slepá ulička
     await page.goto(base + "/hledat?sluzba=remeslne-prace&misto=60200", { waitUntil: "domcontentloaded" });
+    // koncept poptávky z tohoto kroku nesmí ovlivnit další kroky – mazat až po odchodu z formuláře (ukládá se se zpožděním)
+    await page.evaluate(() => localStorage.removeItem("iremeslo-poptavka-koncept"));
     const href2 = await page.locator("[data-testid=hledat-poptat]").getAttribute("href");
     expect(/psc=602\+00/.test(href2) && /kraj=jihomoravsky/.test(href2), `PSČ se nepřevedlo na kraj: ${href2}`);
     await page.goto(base + "/hledat?sluzba=neexistuje-e2e", { waitUntil: "domcontentloaded" });
