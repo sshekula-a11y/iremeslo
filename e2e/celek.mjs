@@ -133,6 +133,7 @@ async function verejne() {
     await page.locator("[data-testid=category-vybrano]").waitFor({ timeout: 10000 });
     expect(await page.locator("#city").inputValue() === "Plzeň", "poptávka: obec nepředvyplněna");
     expect(await page.locator("#region").inputValue() === "plzensky", "poptávka: kraj nepředvyplněn");
+    await page.evaluate(() => localStorage.clear());  // koncept poptávky z tohoto kroku nesmí ovlivnit další kroky
     // PSČ → kraj; neznámá služba není slepá ulička
     await page.goto(base + "/hledat?sluzba=remeslne-prace&misto=60200", { waitUntil: "domcontentloaded" });
     const href2 = await page.locator("[data-testid=hledat-poptat]").getAttribute("href");
@@ -1715,7 +1716,7 @@ async function fakturaPlatce(page, run) {
     await page.fill("#q-cislo", manualNo);
     await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
     await page.waitForSelector("[aria-label='Faktura vystavena']", { timeout: 15000 });
-    expect(await page.locator("button:has-text('Upravit fakturu'), button:has-text('Smazat fakturu')").count() === 0, "plátce DPH nesmí vystavenou fakturu upravit ani smazat");
+    expect(await page.locator("button:has-text('Upravit fakturu'), button:has-text('Smazat fakturu')").count() === 0, "plátce DPH nesmí upravit ani smazat fakturu s ručním číslem mimo řadu");
     const text = (await page.locator("main").innerText()).replace(/\s+/g, " ").toLowerCase();
     for (const want of ["Faktura – daňový doklad", manualNo, manualNo.replace(/\D/g, ""), "DIČ CZ00000019", "Zapsán v živnostenském rejstříku", "Datum zdan. plnění", "Rekapitulace DPH", "14 520,00"]) {
       expect(text.includes(want.toLowerCase()), `na faktuře plátce chybí „${want}“`);
@@ -1738,6 +1739,22 @@ async function fakturaPlatce(page, run) {
     const alert = page.locator("[role=alert]", { hasText: "už má jiná faktura" });
     await alert.waitFor({ timeout: 30000 });
     expect(/\/app\/faktury\/rychla/.test(page.url()), "faktura s duplicitním číslem se vystavila");
+  }, page);
+
+  await step("plátce DPH: špatně vystavenou poslední fakturu smaže, číslo se vrátí", async () => {
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    const next = manualNo.replace(/777$/, "778");
+    await page.selectOption("#q-client", { label: `${customer} (IČO 00000019)` });
+    await page.fill("input[aria-label='Popis položky 1']", "Omylem vystavená faktura");
+    await page.getByLabel(/^Cena\/j/).first().fill("500");
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
+    expect((await page.locator("main").innerText()).includes(next), `faktura nemá číslo ${next}`);
+    expect(await page.locator("button:has-text('Upravit fakturu')").count() === 0, "plátce DPH nesmí fakturu upravit");
+    page.once("dialog", (d) => d.accept());
+    await Promise.all([page.waitForURL(/\/app\/doklady$/, { timeout: 60000 }), visible(page, "button", /^Smazat fakturu$/).click()]);
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    const auto = await page.locator("[data-testid=cislo-auto]").innerText();
+    expect(auto.includes(next), `po smazání se číslo ${next} nevrátilo: ${auto}`);
   }, page);
 }
 

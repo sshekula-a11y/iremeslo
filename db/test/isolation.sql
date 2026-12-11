@@ -303,7 +303,23 @@ insert into documents (company_id, job_id, client_id, type, vat_mode, total_due,
   values (:'company_a', :'job_a', :'client_a', 'invoice_non_payer', 'non_payer', 500, '{"kind":"invoice"}') returning id as np2 \gset
 select t_text(issue_document(:'np2', '2026-11-22'), '2026002', 'druhá faktura neplátce 2026002');
 select t_fails(format('delete from documents where id = %L', :'np2'), 'vystavenou fakturu nejde smazat přímo (jen funkcí delete_invoice)');
-select t_fails(format('select delete_invoice(%L)', :'inv1'), 'fakturu plátce DPH nejde smazat');
+select t_fails(format('select delete_invoice(%L)', :'inv1'), 'zaplacenou fakturu plátce DPH nejde smazat');
+select t_fails(format('select delete_invoice(%L)', :'man3'), 'fakturu plátce s ručním číslem mimo řadu nejde smazat');
+-- plátce DPH smí smazat jen POSLEDNÍ fakturu v řadě (rok 2028, ať neovlivní ostatní řady)
+insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'job_a', :'client_a', 'invoice', 'standard', 1000, '{"lines":[]}') returning id as pl1 \gset
+insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'job_a', :'client_a', 'invoice', 'standard', 1000, '{"lines":[]}') returning id as pl2 \gset
+select t_text(issue_document(:'pl1', '2028-02-01'), 'FV-2028-001', 'plátce: faktura 2028/1');
+select t_text(issue_document(:'pl2', '2028-02-02'), 'FV-2028-002', 'plátce: faktura 2028/2');
+select t_eq(invoice_deletable(:'pl1')::int, 0, 'plátce: starší fakturu tlačítko smazat nenabídne');
+select t_eq(invoice_deletable(:'pl2')::int, 1, 'plátce: poslední fakturu tlačítko smazat nabídne');
+select t_fails(format('select delete_invoice(%L)', :'pl1'), 'plátce: fakturu, která není poslední v řadě, nejde smazat');
+select t_text((delete_invoice(:'pl2')->>'number'), 'FV-2028-002', 'plátce: poslední nezaplacenou fakturu jde smazat');
+select t_eq(invoice_deletable(:'pl1')::int, 1, 'plátce: po smazání je poslední zase předchozí faktura');
+insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'job_a', :'client_a', 'invoice', 'standard', 1000, '{"lines":[]}') returning id as pl3 \gset
+select t_text(issue_document(:'pl3', '2028-02-03'), 'FV-2028-002', 'plátce: číslo smazané faktury se použije znovu (bez díry)');
 select t_text((delete_invoice(:'np2')->>'number'), '2026002', 'nezaplacenou fakturu neplátce jde smazat');
 select t_eq((select count(*)::int from documents where id = :'np2'), 0, 'smazaná faktura zmizela');
 insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)

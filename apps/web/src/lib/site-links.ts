@@ -7,13 +7,13 @@ export const SITE_LINKS: { href: string; label: string; id: SiteSection }[] = [
   { href: "/firmy", label: "Pro firmy", id: "firmy" },
   { href: "/svj", label: "Pro SVJ", id: "svj" },
   { href: "/overit-ico", label: "Ověřit IČO", id: "overit-ico" },
-  { href: "/funkce", label: "Funkce", id: "funkce" },
   { href: "/cenik", label: "Ceník", id: "cenik" },
-  { href: "/o-nas", label: "O nás", id: "o-nas" },
 ];
 
 /** Další odkazy jen v mobilním menu (na počítači jsou v patičce a v obsahu stránek). */
 export const SITE_LINKS_MORE: { href: string; label: string; id: SiteSection }[] = [
   { href: "/poptavky", label: "Poptávky od zákazníků", id: "poptavky" },
   { href: "/jak-to-funguje", label: "Jak to funguje", id: "jak-to-funguje" },
+  { href: "/funkce", label: "Funkce", id: "funkce" },
+  { href: "/o-nas", label: "O nás", id: "o-nas" },
 ];

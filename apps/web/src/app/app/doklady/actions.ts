@@ -265,12 +265,13 @@ async function issueDdppFor(
 
 /**
  * Neplátce DPH: smazání nezaplacené faktury, nebo „Upravit“ = smazat a otevřít zakázku k úpravě;
- * fakturu pak vystaví znovu se stejným číslem a datem. Plátce DPH dál jen storno (DB to hlídá).
+ * fakturu pak vystaví znovu se stejným číslem a datem. Plátce DPH smí smazat jen poslední nezaplacenou fakturu v řadě (DB to hlídá).
  */
 export async function deleteInvoice(documentId: string, reopen: boolean): Promise<{ ok: true; href: string } | { ok: false; error: string }> {
   const company = await requireStaff();
   if (!uuid.safeParse(documentId).success) return { ok: false, error: "Neplatný doklad" };
-  if (company.vatPayer) return { ok: false, error: "Plátce DPH fakturu nemaže – vystavte opravný doklad." };
+  // Plátce DPH: databáze pustí jen poslední nezaplacenou fakturu v řadě a jen smazání (ne „Upravit“).
+  if (company.vatPayer && reopen) return { ok: false, error: "Plátce DPH fakturu neupravuje – smazat jde jen poslední v řadě, jinak opravný doklad." };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("delete_invoice", { p_document: documentId });
   if (error) return { ok: false, error: error.message.includes("jen pro čtení") ? "Účet je v režimu jen pro čtení." : error.message.charAt(0).toUpperCase() + error.message.slice(1) + "." };

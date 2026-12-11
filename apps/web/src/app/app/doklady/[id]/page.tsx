@@ -48,6 +48,9 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   // Neplátce: nezaplacenou fakturu bez navazujících listin jde upravit nebo smazat.
   const editable = doc.type === "invoice_non_payer" && !company.vatPayer && (doc.status === "issued" || doc.status === "sent")
     && doc.payments.length === 0 && !doc.related.some((r) => r.type === "reminder");
+  // Plátce DPH: špatně vystavenou fakturu smaže, jen když je poslední v řadě a nezaplacená (číslo se vrátí).
+  const deletableLast = !editable && doc.type === "invoice" && (doc.status === "issued" || doc.status === "sent")
+    && doc.payments.length === 0 && !!(await supabaseEet.rpc("invoice_deletable", { p_document: doc.id })).data;
 
   // Podpis bez časového razítka (autorita při podpisu neodpověděla): doplní se na pozadí, ukáže se po obnovení.
   if (doc.signatures.some((s) => !s.tsa)) {
@@ -215,9 +218,9 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
             ? "Vystavená smlouva už nejde měnit. Podepište ji s objednatelem prstem níže, nebo stáhněte PDF, vytiskněte ho dvakrát a podepište na papíře. Změny řešte dodatkem nebo novou smlouvou."
             : doc.type === "handover"
               ? "Při předání díla protokol podepište s objednatelem prstem níže, nebo ho vytiskněte, vyplňte a podepište na papíře."
-              : editable ? "" : "Vystavený doklad už nejde měnit ani smazat."}
+              : editable || deletableLast ? "" : "Vystavený doklad už nejde měnit ani smazat."}
       </p>
-      {editable && doc.number && <InvoiceEditPanel documentId={doc.id} number={doc.number} />}
+      {(editable || deletableLast) && doc.number && <InvoiceEditPanel documentId={doc.id} number={doc.number} lastOnly={deletableLast} />}
       {quote && <QuotePanel documentId={doc.id} docTitle={`cenovou nabídku ${doc.number}`} customerEmail={quoteEmail} status={quote} canceled={doc.status === "canceled"}
         jobId={doc.jobId} autoOpen={sp.poslat === "1"} justSent={sp.odeslano === "1" ? true : sp.odeslano === "0" ? false : null} />}
       {signable && <SignPanel documentId={doc.id} docTitle={`${DOC_TYPE_LABELS[doc.type]} ${doc.number}`} slots={slots} defaultPlace={party.supplier?.city ?? ""} customerEmail={quoteEmail} link={link} />}
