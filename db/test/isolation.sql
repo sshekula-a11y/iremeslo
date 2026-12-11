@@ -320,6 +320,19 @@ select t_eq(invoice_deletable(:'pl1')::int, 1, 'plátce: po smazání je posledn
 insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
   values (:'company_a', :'job_a', :'client_a', 'invoice', 'standard', 1000, '{"lines":[]}') returning id as pl3 \gset
 select t_text(issue_document(:'pl3', '2028-02-03'), 'FV-2028-002', 'plátce: číslo smazané faktury se použije znovu (bez díry)');
+-- plná kontrola: zrušit zaplacení a stornovat
+insert into payments (company_id, document_id, paid_on, amount, method) values (:'company_a', :'pl3', '2028-02-04', 1000, 'bank');
+update documents set status = 'paid' where id = :'pl3';
+select t_fails(format('select cancel_invoice(%L)', :'pl3'), 'zaplacenou fakturu nejde stornovat');
+select t_fails(format('select delete_invoice(%L)', :'pl3'), 'zaplacenou fakturu nejde smazat');
+select t_text((unmark_paid(:'pl3')->>'number'), 'FV-2028-002', 'zaplacení faktury jde zrušit');
+select t_text((select status from documents where id = :'pl3'), 'issued', 'po zrušení zaplacení čeká faktura na platbu');
+select t_eq((select count(*)::int from payments where document_id = :'pl3'), 0, 'zrušením zaplacení zmizí platba');
+select t_fails(format('select unmark_paid(%L)', :'pl3'), 'nezaplacené faktuře nejde zrušit zaplacení');
+select t_text((cancel_invoice(:'pl1')->>'number'), 'FV-2028-001', 'plátce: starší fakturu jde stornovat');
+select t_text((select status from documents where id = :'pl1'), 'canceled', 'stornovaná faktura má stav stornováno a číslo zůstane');
+select t_fails(format('select cancel_invoice(%L)', :'pl1'), 'stornovanou fakturu nejde stornovat znovu');
+select t_fails(format('select unmark_paid(%L)', :'np2'), 'neplátce: nezaplacené faktuře nejde zrušit zaplacení');
 select t_text((delete_invoice(:'np2')->>'number'), '2026002', 'nezaplacenou fakturu neplátce jde smazat');
 select t_eq((select count(*)::int from documents where id = :'np2'), 0, 'smazaná faktura zmizela');
 insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)

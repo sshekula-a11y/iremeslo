@@ -8,7 +8,7 @@ import { addDays, todayInPrague } from "@/lib/calendar";
 import { DocumentPaper } from "@/components/DocumentPaper";
 import { PdfDownload } from "@/components/PdfDownload";
 import { DocStatusBadge, docState } from "@/components/DocStatusBadge";
-import { IssueDdppButton, MarkPaidForm } from "./PaymentPanel";
+import { IssueDdppButton, MarkPaidForm, UnmarkPaidButton } from "./PaymentPanel";
 import { SignPanel, type SignLinkStatus, type SignSlot } from "./SignPanel";
 import { QuotePanel, type QuoteStatus } from "./QuotePanel";
 import { InvoiceEditPanel } from "./InvoiceEditPanel";
@@ -51,6 +51,9 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   // Plátce DPH: špatně vystavenou fakturu smaže, jen když je poslední v řadě a nezaplacená (číslo se vrátí).
   const deletableLast = !editable && doc.type === "invoice" && (doc.status === "issued" || doc.status === "sent")
     && doc.payments.length === 0 && !!(await supabaseEet.rpc("invoice_deletable", { p_document: doc.id })).data;
+  // Každou nezaplacenou fakturu či zálohu jde stornovat (číslo zůstane v řadě).
+  const cancelable = payable && (doc.status === "issued" || doc.status === "sent") && doc.payments.length === 0;
+  const canceled = doc.status === "canceled";
 
   // Podpis bez časového razítka (autorita při podpisu neodpověděla): doplní se na pozadí, ukáže se po obnovení.
   if (doc.signatures.some((s) => !s.tsa)) {
@@ -122,7 +125,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
       {/* Navazující listiny */}
       {(payable || doc.type === "contract") && (
         <nav className="flex flex-wrap gap-2" aria-label="Navazující listiny">
-          {payable && doc.status !== "paid" && <>
+          {payable && doc.status !== "paid" && !canceled && <>
             <Link href={`/app/listiny/nova?typ=upominka&doklad=${doc.id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Upomínka</Link>
             <Link href={`/app/listiny/nova?typ=vyzva&doklad=${doc.id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Předžalobní výzva</Link>
             <Link href={`/app/listiny/nova?typ=prijmovy-doklad&doklad=${doc.id}`} className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]">Příjmový pokladní doklad</Link>
@@ -172,7 +175,10 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
                 <p key={i} className="num text-[14px] text-muted">{formatDate(p.paid_on)} · {czk(p.amount)} · {METHOD_LABELS[p.method] ?? p.method}</p>
               ))}
               {doc.payments.length === 0 && <p className="text-[14px] text-muted">Uhrazeno zálohami.</p>}
+              {doc.payments.length > 0 && <UnmarkPaidButton documentId={doc.id} number={doc.number ?? ""} />}
             </div>
+          ) : canceled ? (
+            <p className="text-[14px] text-muted" data-testid="doklad-stornovan">Doklad je stornovaný – nic se po zákazníkovi nechce. Číslo {doc.number} zůstává v řadě.</p>
           ) : (
             <>
               <p className="text-[14px]">
@@ -218,9 +224,14 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
             ? "Vystavená smlouva už nejde měnit. Podepište ji s objednatelem prstem níže, nebo stáhněte PDF, vytiskněte ho dvakrát a podepište na papíře. Změny řešte dodatkem nebo novou smlouvou."
             : doc.type === "handover"
               ? "Při předání díla protokol podepište s objednatelem prstem níže, nebo ho vytiskněte, vyplňte a podepište na papíře."
-              : editable || deletableLast ? "" : "Vystavený doklad už nejde měnit ani smazat."}
+              : editable || deletableLast || cancelable || canceled ? ""
+                : payable && doc.status === "paid" ? "Stornovat nebo smazat jde jen nezaplacenou fakturu – nejdřív zrušte zaplacení."
+                : "Vystavený doklad už nejde měnit ani smazat."}
       </p>
-      {(editable || deletableLast) && doc.number && <InvoiceEditPanel documentId={doc.id} number={doc.number} lastOnly={deletableLast} />}
+      {(editable || deletableLast || cancelable) && doc.number && (
+        <InvoiceEditPanel documentId={doc.id} number={doc.number} canEdit={editable} canDelete={editable || deletableLast} lastOnly={deletableLast}
+          vatPayer={company.vatPayer} isAdvance={doc.type === "advance"} />
+      )}
       {quote && <QuotePanel documentId={doc.id} docTitle={`cenovou nabídku ${doc.number}`} customerEmail={quoteEmail} status={quote} canceled={doc.status === "canceled"}
         jobId={doc.jobId} autoOpen={sp.poslat === "1"} justSent={sp.odeslano === "1" ? true : sp.odeslano === "0" ? false : null} />}
       {signable && <SignPanel documentId={doc.id} docTitle={`${DOC_TYPE_LABELS[doc.type]} ${doc.number}`} slots={slots} defaultPlace={party.supplier?.city ?? ""} customerEmail={quoteEmail} link={link} />}

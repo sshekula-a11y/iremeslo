@@ -274,7 +274,7 @@ export async function deleteInvoice(documentId: string, reopen: boolean): Promis
   if (company.vatPayer && reopen) return { ok: false, error: "Plátce DPH fakturu neupravuje – smazat jde jen poslední v řadě, jinak opravný doklad." };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("delete_invoice", { p_document: documentId });
-  if (error) return { ok: false, error: error.message.includes("jen pro čtení") ? "Účet je v režimu jen pro čtení." : error.message.charAt(0).toUpperCase() + error.message.slice(1) + "." };
+  if (error) return { ok: false, error: rpcError(error.message) };
   const r = data as { job_id: string | null; number: string; issue_date: string };
   revalidateMoney(r.job_id);
   revalidatePath("/app/doklady");
@@ -282,6 +282,36 @@ export async function deleteInvoice(documentId: string, reopen: boolean): Promis
     return { ok: true, href: `/app/zakazky/${r.job_id}?upravit=${encodeURIComponent(r.number)}&datum=${r.issue_date}` };
   }
   return { ok: true, href: "/app/doklady" };
+}
+
+function rpcError(message: string): string {
+  if (message.includes("jen pro čtení")) return "Účet je v režimu jen pro čtení.";
+  return message.charAt(0).toUpperCase() + message.slice(1) + ".";
+}
+
+/** Zaplaceno → čeká na platbu (odebere zapsanou platbu). DB hlídá DDPP, EET a odečtené zálohy. */
+export async function unmarkPaid(documentId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireStaff();
+  if (!uuid.safeParse(documentId).success) return { ok: false, error: "Neplatný doklad" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("unmark_paid", { p_document: documentId });
+  if (error) return { ok: false, error: rpcError(error.message) };
+  revalidateMoney((data as { job_id: string | null }).job_id);
+  revalidatePath(`/app/doklady/${documentId}`);
+  return { ok: true };
+}
+
+/** Storno nezaplacené faktury nebo zálohy: číslo zůstane v řadě, doklad se označí jako stornovaný. */
+export async function cancelInvoice(documentId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireStaff();
+  if (!uuid.safeParse(documentId).success) return { ok: false, error: "Neplatný doklad" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("cancel_invoice", { p_document: documentId });
+  if (error) return { ok: false, error: rpcError(error.message) };
+  revalidateMoney((data as { job_id: string | null }).job_id);
+  revalidatePath("/app/doklady");
+  revalidatePath(`/app/doklady/${documentId}`);
+  return { ok: true };
 }
 
 function revalidateMoney(jobId: string | null) {

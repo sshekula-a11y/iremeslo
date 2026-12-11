@@ -1758,6 +1758,30 @@ async function fakturaPlatce(page, run) {
     const auto = await page.locator("[data-testid=cislo-auto]").innerText();
     expect(auto.includes(next), `po smazání se číslo ${next} nevrátilo: ${auto}`);
   }, page);
+
+  await step("faktura: zaplaceno → zrušit zaplacení → stornovat (číslo zůstane)", async () => {
+    await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+    await page.selectOption("#q-client", { label: `${customer} (IČO 00000019)` });
+    await page.fill("input[aria-label='Popis položky 1']", "Faktura ke stornu");
+    await page.getByLabel(/^Cena\/j/).first().fill("300");
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
+    const url = page.url().replace(/\?.*$/, "");
+    const payment = page.locator("section[aria-label=Platba]");
+    await payment.locator("button", { hasText: /^Zaplaceno / }).click();
+    await payment.getByText("Zaplaceno", { exact: true }).waitFor({ timeout: 30000 });
+    expect(await page.locator("[data-testid=sprava-faktury]").count() === 0, "zaplacenou fakturu nabízí stornovat/smazat");
+    page.once("dialog", (d) => d.accept());
+    await visible(page, "button", /^Zrušit zaplacení$/).click();
+    await payment.locator("button", { hasText: /^Zaplaceno / }).waitFor({ timeout: 30000 });
+    expect((await page.locator("h1 + span, h1 ~ span").first().innerText()).includes("Čeká na platbu"), "po zrušení zaplacení nečeká faktura na platbu");
+    page.once("dialog", (d) => d.accept());
+    await visible(page, "button", /^Stornovat fakturu$/).click();
+    await page.locator("[data-testid=doklad-stornovan]").waitFor({ timeout: 30000 });
+    expect((await page.locator("main").innerText()).includes("Stornováno"), "stornovaná faktura nemá stav Stornováno");
+    expect(await page.locator("[data-testid=sprava-faktury]").count() === 0, "stornovanou fakturu jde dál stornovat/smazat");
+    await page.goto(url, { waitUntil: "networkidle" });
+    expect((await page.locator("main").innerText()).includes("Stornováno"), "storno se neuložilo");
+  }, page);
 }
 
 /**

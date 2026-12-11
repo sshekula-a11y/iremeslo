@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { issueDdpp, markPaid } from "../actions";
+import { issueDdpp, markPaid, unmarkPaid } from "../actions";
 
 const METHODS = [["bank", "Převodem"], ["cash", "Hotově"], ["card", "Kartou"], ["other", "Jinak"]] as const;
 
@@ -66,6 +66,29 @@ export function IssueDdppButton({ advanceId }: { advanceId: string }) {
         });
       }}>
         {pending ? "Vystavuji…" : "Vystavit daňový doklad k platbě"}
+      </button>
+      {error && <p className="text-[13px] font-medium text-warn" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** Zaplaceno omylem → zpět na „čeká na platbu“. */
+export function UnmarkPaidButton({ documentId, number }: { documentId: string; number: string }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div className="flex flex-wrap items-center gap-3 pt-1">
+      <button type="button" className="btn-ghost min-h-11 sm:min-h-9 px-3 text-[14px]" disabled={pending} onClick={() => {
+        if (!window.confirm(`Zrušit zaplacení dokladu ${number}? Zapsaná platba se odebere a doklad bude znovu čekat na platbu.`)) return;
+        setError(null);
+        start(async () => {
+          const res = await unmarkPaid(documentId);
+          if (!res.ok) return setError(res.error);
+          router.refresh();
+        });
+      }}>
+        {pending ? "Ruším…" : "Zrušit zaplacení"}
       </button>
       {error && <p className="text-[13px] font-medium text-warn" role="alert">{error}</p>}
     </div>
