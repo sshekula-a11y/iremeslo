@@ -1716,7 +1716,9 @@ async function fakturaPlatce(page, run) {
     await page.fill("#q-cislo", manualNo);
     await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
     await page.waitForSelector("[aria-label='Faktura vystavena']", { timeout: 15000 });
-    expect(await page.locator("button:has-text('Upravit fakturu'), button:has-text('Smazat fakturu')").count() === 0, "plátce DPH nesmí upravit ani smazat fakturu s ručním číslem mimo řadu");
+    // ruční číslo ve tvaru řady (FV-RRRR-777) je teď poslední v řadě → plátce ji smí smazat, upravit ne
+    expect(await page.locator("button:has-text('Upravit fakturu')").count() === 0, "plátce DPH nesmí vystavenou fakturu upravit");
+    expect(await page.locator("button:has-text('Smazat fakturu')").count() === 1, "plátce DPH nemá u poslední faktury v řadě tlačítko Smazat");
     const text = (await page.locator("main").innerText()).replace(/\s+/g, " ").toLowerCase();
     for (const want of ["Faktura – daňový doklad", manualNo, manualNo.replace(/\D/g, ""), "DIČ CZ00000019", "Zapsán v živnostenském rejstříku", "Datum zdan. plnění", "Rekapitulace DPH", "14 520,00"]) {
       expect(text.includes(want.toLowerCase()), `na faktuře plátce chybí „${want}“`);
