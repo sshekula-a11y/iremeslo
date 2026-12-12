@@ -1760,13 +1760,14 @@ async function fakturaPlatce(page, run) {
     expect(auto.includes(next), `po smazání se číslo ${next} nevrátilo: ${auto}`);
   }, page);
 
+  let url = "";  // faktura ke stornu – použije ji i krok mazání zakázky
   await step("faktura: zaplaceno → zrušit zaplacení → stornovat (číslo zůstane)", async () => {
     await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
     await page.selectOption("#q-client", { label: `${customer} (IČO 00000019)` });
     await page.fill("input[aria-label='Popis položky 1']", "Faktura ke stornu");
     await page.getByLabel(/^Cena\/j/).first().fill("300");
     await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
-    const url = page.url().replace(/\?.*$/, "");
+    url = page.url().replace(/\?.*$/, "");
     const payment = page.locator("section[aria-label=Platba]");
     await payment.locator("button", { hasText: /^Zaplaceno / }).click();
     await payment.getByText("Zaplaceno", { exact: true }).waitFor({ timeout: 30000 });
@@ -1803,6 +1804,7 @@ async function fakturaPlatce(page, run) {
     await page.locator("[data-testid=zakazka-smazana]").waitFor({ timeout: 15000 });
     expect(!(await page.locator("main").innerText()).includes("TEST zakázka ke smazání"), "smazaná zakázka je dál v seznamu");
     // zakázka se stornovanou fakturou: smaže se, faktura zůstane v dokladech se svým číslem
+    expect(url !== "", "chybí faktura z předchozího kroku");
     await page.goto(url, { waitUntil: "networkidle" });
     const invNo = (await page.locator("h1 .num").innerText()).trim();
     await Promise.all([page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}$/, { timeout: 30000 }), page.locator("a", { hasText: "← Zakázka" }).click()]);
