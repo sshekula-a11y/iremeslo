@@ -108,9 +108,11 @@ export default async function JobPage({ params, searchParams }: PageProps<"/app/
       </details>
 
       <JobForm key={draft.id} initial={draft} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct}
-        receipts={receipts} vatPayer={company.vatPayer} trades={trades} quoteSent={documents.some((x) => x.type === "quote" && x.status === "sent")} />
+        receipts={receipts} vatPayer={company.vatPayer} trades={trades} quoteSent={documents.some((x) => x.type === "quote" && x.status === "sent")} bottomSpacer={false} />
       <JobHistory companyId={company.id} jobId={id} />
       <DeleteJobButton jobId={id} title={draft.title} issuedDocs={documents.filter((d) => d.number).length} />
+      {/* Mobil: místo pod spodní lištou s cenou, ať jde dolistovat ke Smazat zakázku. */}
+      <div className="h-28 lg:hidden" aria-hidden="true" />
     </>
   );
 }

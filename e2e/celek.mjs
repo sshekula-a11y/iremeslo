@@ -1799,6 +1799,15 @@ async function fakturaPlatce(page, run) {
     await sel.selectOption("paid");
     await page.locator("[role=alert]:has-text('faktur')").waitFor({ timeout: 30000 });
     expect(await sel.inputValue() === "rejected", "nepovolený stav zůstal ve výběru");
+    // Mobil: po dolistování na konec nesmí tlačítko Smazat zakrývat spodní lišta s cenou.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(300);
+    const kryto = await page.locator("[data-testid=smazat-zakazku]").evaluate((b) => {
+      const r = b.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !(top && (top === b || b.contains(top)));
+    });
+    expect(!kryto, "na mobilu spodní lišta zakrývá tlačítko Smazat zakázku");
     page.once("dialog", (d) => d.accept());
     await Promise.all([page.waitForURL(/\/app\/zakazky\?smazano=1$/, { timeout: 60000 }), page.locator("[data-testid=smazat-zakazku]").click()]);
     await page.locator("[data-testid=zakazka-smazana]").waitFor({ timeout: 15000 });

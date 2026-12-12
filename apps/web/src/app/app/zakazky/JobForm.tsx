@@ -47,6 +47,7 @@ export function JobForm({
   vatPayer = true,
   trades,
   quoteSent = false,
+  bottomSpacer = true,
 }: {
   initial: JobDraft;
   clients: ClientOption[];
@@ -62,6 +63,8 @@ export function JobForm({
   trades?: TradesInfo;
   /** zakázka už má odeslanou nabídku (další odeslání = nová verze) */
   quoteSent?: boolean;
+  /** Mezera pro mobilní lištu; vypnout, když pod formulářem stránka pokračuje a mezeru dá sama. */
+  bottomSpacer?: boolean;
 }) {
   const router = useRouter();
   const [d, setD] = useState<JobDraft>(initial);
@@ -606,7 +609,7 @@ export function JobForm({
         </div>
         {message && <p className={`px-4 pb-2 text-[13px] font-medium kb:hidden ${message.ok ? "text-ok" : "text-warn"}`} role="status">{message.text}</p>}
       </div>
-      <div className="h-20 lg:hidden" aria-hidden="true" />
+      {bottomSpacer && <div className="h-20 lg:hidden" aria-hidden="true" />}
       <datalist id="assets-list">
         {assets.map((a) => <option key={a.label} value={a.label}>{`${a.rate} Kč / ${a.unit}`}</option>)}
       </datalist>
