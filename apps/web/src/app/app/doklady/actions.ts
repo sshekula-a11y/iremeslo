@@ -314,6 +314,38 @@ export async function cancelInvoice(documentId: string): Promise<{ ok: true } | 
   return { ok: true };
 }
 
+const LISTINA_STATUS = z.enum(["issued", "sent", "canceled", "accepted", "rejected"]);
+
+/** Ruční stav listiny (nabídka, smlouva, protokol…). U nabídky i přijetí/odmítnutí zákazníkem mimo odkaz. */
+export async function setDocumentStatus(documentId: string, status: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireStaff();
+  if (!uuid.safeParse(documentId).success || !LISTINA_STATUS.safeParse(status).success) return { ok: false, error: "Neplatný stav" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_document_status", { p_document: documentId, p_status: status });
+  if (error) return { ok: false, error: rpcError(error.message) };
+  const { data: d } = await supabase.from("documents").select("job_id").eq("id", documentId).maybeSingle();
+  revalidatePath("/app/doklady");
+  revalidatePath(`/app/doklady/${documentId}`);
+  revalidatePath("/app/zakazky");
+  if (d?.job_id) revalidatePath(`/app/zakazky/${d.job_id}`);
+  return { ok: true };
+}
+
+/** Smazání listiny i s podpisy a odkazy ke schválení. Faktury a pokladní doklady takto smazat nejdou (DB). */
+export async function deleteDocument(documentId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireStaff();
+  if (!uuid.safeParse(documentId).success) return { ok: false, error: "Neplatný doklad" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("delete_document", { p_document: documentId });
+  if (error) return { ok: false, error: rpcError(error.message) };
+  const jobId = (data as { job_id: string | null }).job_id;
+  revalidatePath("/app/doklady");
+  revalidatePath("/app/zakazky");
+  revalidatePath("/app/listiny");
+  if (jobId) revalidatePath(`/app/zakazky/${jobId}`);
+  return { ok: true };
+}
+
 function revalidateMoney(jobId: string | null) {
   revalidatePath("/app/faktury");
   revalidatePath("/app");

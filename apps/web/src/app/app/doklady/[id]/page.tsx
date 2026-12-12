@@ -11,6 +11,7 @@ import { DocStatusBadge, docState } from "@/components/DocStatusBadge";
 import { IssueDdppButton, MarkPaidForm, UnmarkPaidButton } from "./PaymentPanel";
 import { SignPanel, type SignLinkStatus, type SignSlot } from "./SignPanel";
 import { QuotePanel, type QuoteStatus } from "./QuotePanel";
+import { ListinaControls } from "./ListinaControls";
 import { InvoiceEditPanel } from "./InvoiceEditPanel";
 import { createClient } from "@/lib/supabase/server";
 import { after } from "next/server";
@@ -54,6 +55,11 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   // Každou nezaplacenou fakturu či zálohu jde stornovat (číslo zůstane v řadě).
   const cancelable = payable && (doc.status === "issued" || doc.status === "sent") && doc.payments.length === 0;
   const canceled = doc.status === "canceled";
+  // Listiny (nabídka, smlouva, protokol, upomínka, reklamace, dodatek): ruční stav a smazání.
+  const listina = ["quote", "contract", "handover", "delivery", "reminder", "claim", "amendment"].includes(doc.type) && !!doc.number;
+  const blockedBy = listina
+    ? ((await supabaseEet.from("documents").select("number").eq("company_id", company.id).eq("related_document_id", doc.id).limit(1).maybeSingle()).data?.number ?? null)
+    : null;
 
   // Podpis bez časového razítka (autorita při podpisu neodpověděla): doplní se na pozadí, ukáže se po obnovení.
   if (doc.signatures.some((s) => !s.tsa)) {
@@ -116,7 +122,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
               <span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${quote.decision.decision === "accepted" ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
                 {quote.decision.decision === "accepted" ? "Přijata zákazníkem" : "Odmítnuta zákazníkem"}
               </span>
-            ) : <span className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-muted ring-1 ring-line">{DOC_STATUS_LABELS[doc.status] ?? doc.status}</span>
+            ) : <span className={`rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-muted ring-1 ring-line ${canceled ? "line-through" : ""}`}>{canceled && listina ? "Zrušeno" : DOC_STATUS_LABELS[doc.status] ?? doc.status}</span>
           )}
         </div>
         <PdfDownload view={doc.view} fileName={`${FILE_PREFIX[doc.type] ?? "Doklad"}-${doc.number}.pdf`} />
@@ -221,17 +227,19 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
         {doc.type === "quote"
           ? ""
           : doc.type === "contract"
-            ? "Vystavená smlouva už nejde měnit. Podepište ji s objednatelem prstem níže, nebo stáhněte PDF, vytiskněte ho dvakrát a podepište na papíře. Změny řešte dodatkem nebo novou smlouvou."
+            ? "Vystavená smlouva už nejde měnit (jen stav nebo smazání níže). Podepište ji s objednatelem prstem níže, nebo stáhněte PDF, vytiskněte ho dvakrát a podepište na papíře. Změny řešte dodatkem nebo novou smlouvou."
             : doc.type === "handover"
               ? "Při předání díla protokol podepište s objednatelem prstem níže, nebo ho vytiskněte, vyplňte a podepište na papíře."
               : editable || deletableLast || cancelable || canceled ? ""
                 : payable && doc.status === "paid" ? "Stornovat nebo smazat jde jen nezaplacenou fakturu – nejdřív zrušte zaplacení."
-                : "Vystavený doklad už nejde měnit ani smazat."}
+                : listina ? "" : "Vystavený doklad už nejde měnit ani smazat."}
       </p>
       {(editable || deletableLast || cancelable) && doc.number && (
         <InvoiceEditPanel documentId={doc.id} number={doc.number} canEdit={editable} canDelete={editable || deletableLast} lastOnly={deletableLast}
           vatPayer={company.vatPayer} isAdvance={doc.type === "advance"} />
       )}
+      {listina && <ListinaControls documentId={doc.id} title={`${DOC_TYPE_LABELS[doc.type] ?? "Doklad"} ${doc.number}`} isQuote={doc.type === "quote"}
+        status={canceled ? "canceled" : quote?.decision?.decision ?? doc.status} blockedBy={blockedBy} jobId={doc.jobId} />}
       {quote && <QuotePanel documentId={doc.id} docTitle={`cenovou nabídku ${doc.number}`} customerEmail={quoteEmail} status={quote} canceled={doc.status === "canceled"}
         jobId={doc.jobId} autoOpen={sp.poslat === "1"} justSent={sp.odeslano === "1" ? true : sp.odeslano === "0" ? false : null} />}
       {signable && <SignPanel documentId={doc.id} docTitle={`${DOC_TYPE_LABELS[doc.type]} ${doc.number}`} slots={slots} defaultPlace={party.supplier?.city ?? ""} customerEmail={quoteEmail} link={link} />}

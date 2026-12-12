@@ -722,6 +722,22 @@ async function testy() {
     expect(/upravenou nabídku/.test(await page.getByTestId("poslat-ke-schvaleni").innerText()), "u zakázky chybí poslání upravené nabídky");
   }, page);
 
+  await step("nabídka: ruční zápis odmítnutí a přijetí (zákazník odpověděl telefonem)", async () => {
+    const path = new URL(jobUrl).pathname;
+    const row = async () => (await page.locator(`a[href="${path}"]`).first().innerText()).replace(/\s+/g, " ");
+    for (const [value, job] of [["rejected", /Zamítnuto/], ["accepted", /Schváleno/]]) {
+      await page.goto(base + quoteDoc, { waitUntil: "networkidle" });
+      const sel = page.locator("[data-testid=listina-stav]");
+      await sel.selectOption(value);
+      await page.waitForFunction(() => !document.querySelector("[data-testid=listina-stav]")?.disabled, null, { timeout: 30000 });
+      expect(!(await page.locator("[data-testid=sprava-listiny] [role=alert]").count()), `stav nabídky ${value}: ${await page.locator("[data-testid=sprava-listiny]").innerText()}`);
+      await page.goto(base + quoteDoc, { waitUntil: "networkidle" });
+      expect(await sel.inputValue() === value, `stav nabídky se neuložil: ${await sel.inputValue()}`);
+      await page.goto(base + "/app/zakazky", { waitUntil: "networkidle" });
+      expect(job.test(await row()), `zakázka po ručním stavu nabídky ${value}: ${await row()}`);
+    }
+  }, page);
+
   await step("tlačítko Hotovo: dokončí zakázku, uložení formuláře stav nepřepíše, jde vrátit", async () => {
     const path = new URL(jobUrl).pathname;
     const badge = async () => (await page.locator(`a[href="${path}"]`).first().innerText()).replace(/\s+/g, " ");
@@ -1453,6 +1469,26 @@ async function moduly(page, errors, jobUrl, run) {
     await page.goto(contractUrl, { waitUntil: "networkidle" });
     expect(/podepsaný oběma stranami/.test(await page.locator("main").innerText()), "smlouva není podepsaná oběma stranami");
     await pdfDownload(page);
+  }, page);
+
+  await step("listiny: dodací list – stav odesláno/zrušeno, smazání; smlouvu s protokolem smazat nejde", async () => {
+    const jobId = jobUrl.split("/").pop();
+    await page.goto(`${base}/app/listiny/nova?typ=dodaci-list&zakazka=${jobId}`, { waitUntil: "networkidle" });
+    await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}$/, { timeout: 30000 }), visible(page, "button", /^Vystavit$/).click()]);
+    const dl = page.url();
+    const sel = page.locator("[data-testid=listina-stav]");
+    for (const value of ["sent", "canceled", "issued"]) {
+      await sel.selectOption(value);
+      await page.waitForFunction(() => !document.querySelector("[data-testid=listina-stav]")?.disabled, null, { timeout: 30000 });
+      await page.goto(dl, { waitUntil: "networkidle" });
+      expect(await sel.inputValue() === value, `stav dodacího listu ${value} se neuložil: ${await sel.inputValue()}`);
+    }
+    page.once("dialog", (d) => d.accept());
+    await Promise.all([page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}$/, { timeout: 60000 }), page.locator("[data-testid=smazat-listinu]").click()]);
+    const res = await page.goto(dl, { waitUntil: "networkidle" });
+    expect(res.status() === 404, `smazaný dodací list jde dál otevřít (HTTP ${res.status()})`);
+    await page.goto(contractUrl, { waitUntil: "networkidle" });
+    expect(await page.locator("[data-testid=smazat-listinu]").isDisabled(), "smlouvu s předávacím protokolem jde smazat");
   }, page);
 
   await step("smlouva: oba podpisy mají časové razítko RFC 3161 (ověřitelné openssl)", async () => {

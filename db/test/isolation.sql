@@ -2372,5 +2372,46 @@ select t_eq((select count(*)::int from documents where id = :'jdel_inv' and job_
 select t_fails(format('update documents set job_id = null where id = %L', :'inv1'), 'bez smazání zakázky nejde vystavený doklad odpojit');
 reset role;
 
+-- ---------- listiny: ruční stav a smazání ----------
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+insert into jobs (company_id, title, client_id, status) values (:'company_a', 'Zakázka s nabídkou', :'client_a', 'quote_sent') returning id as ljob \gset
+insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'ljob', :'client_a', 'quote', 'standard', 500, '{"lines":[]}') returning id as lq \gset
+select issue_document(:'lq', '2029-04-01');
+select t_text(set_document_status(:'lq', 'sent'), 'sent', 'listina: nabídku jde označit jako odeslanou');
+select t_text(set_document_status(:'lq', 'accepted'), 'accepted', 'nabídka: přijetí jde zapsat ručně');
+select t_text((select status from jobs where id = :'ljob'), 'approved', 'ručně přijatá nabídka: zakázka je odsouhlasená');
+select t_text(set_document_status(:'lq', 'rejected'), 'rejected', 'nabídka: rozhodnutí jde změnit na odmítnutí');
+select t_text((select status from jobs where id = :'ljob'), 'rejected', 'ručně odmítnutá nabídka: zakázka je zamítnutá');
+select t_text(set_document_status(:'lq', 'sent'), 'sent', 'nabídka: rozhodnutí jde zrušit');
+select t_text((select status from jobs where id = :'ljob'), 'quote_sent', 'zrušené rozhodnutí: zakázka zpět na odeslanou nabídku');
+select t_text(set_document_status(:'lq', 'canceled'), 'canceled', 'listina: nabídku jde zrušit');
+select t_text(set_document_status(:'lq', 'issued'), 'issued', 'listina: zrušenou nabídku jde obnovit');
+select t_fails(format('select set_document_status(%L, %L)', :'jdel_inv', 'canceled'), 'fakturu nejde rušit přes stav listiny');
+select t_fails(format('select delete_document(%L)', :'jdel_inv'), 'fakturu nejde smazat jako listinu');
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'client_a', 'contract', 'standard', 500, '{"lines":[]}') returning id as lc \gset
+select issue_document(:'lc', '2029-04-01');
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot, related_document_id)
+  values (:'company_a', :'client_a', 'amendment', 'standard', 0, '{"lines":[]}', :'lc') returning id as la \gset
+select issue_document(:'la', '2029-04-01');
+select t_fails(format('select set_document_status(%L, %L)', :'lc', 'accepted'), 'smlouva nemá stav přijato');
+select t_fails(format('select delete_document(%L)', :'lc'), 'smlouvu s dodatkem nejde smazat');
+select t_login('00000000-0000-0000-0000-0000000000a2');
+select t_fails(format('select delete_document(%L)', :'la'), 'pracovník listinu smazat nemůže');
+select t_fails(format('select set_document_status(%L, %L)', :'la', 'sent'), 'pracovník stav listiny měnit nemůže');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select delete_document(%L)', :'la'), 'cizí firma listinu smazat nemůže');
+select t_login('00000000-0000-0000-0000-00000000000a');
+select delete_document(:'la');
+select delete_document(:'lc');
+select t_eq((select count(*)::int from documents where id in (:'la', :'lc')), 0, 'dodatek a pak smlouva jdou smazat');
+select delete_document(:'lq');
+select t_eq((select count(*)::int from documents where id = :'lq'), 0, 'nabídka jde smazat i s rozhodnutím');
+select t_text((select status from jobs where id = :'ljob'), 'inquiry', 'smazaná jediná nabídka: zakázka zpět v poptávce');
+select t_fails(format('delete from documents where id = %L', :'inv1'), 'vystavený doklad přímo smazat dál nejde');
+reset role;
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'
