@@ -9,6 +9,7 @@ import { todayInPrague } from "@/lib/calendar";
 import { DocStatusBadge, docState } from "@/components/DocStatusBadge";
 import { JobHistory } from "./JobHistory";
 import { DoneButton } from "./DoneButton";
+import { DeleteJobButton, JobStatusSelect } from "./JobControls";
 import { JobPhotos } from "@/components/JobPhotos";
 import { loadJobPhotos } from "@/lib/job-photos";
 import { JobChat } from "@/components/JobChat";
@@ -40,7 +41,10 @@ export default async function JobPage({ params, searchParams }: PageProps<"/app/
         <Link href="/app/zakazky" className="inline-flex min-h-11 items-center text-[14px] text-muted hover:text-ink sm:min-h-0">← Zakázky</Link>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h1 className="min-w-0 break-words font-display text-[24px] font-extrabold leading-tight">{draft.title}</h1>
-          <DoneButton jobId={id} status={draft.status} />
+          <div className="flex flex-wrap items-center gap-3">
+            <JobStatusSelect key={draft.status} jobId={id} status={draft.status} />
+            <DoneButton jobId={id} status={draft.status} />
+          </div>
         </div>
       </div>
 
@@ -106,6 +110,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/app/
       <JobForm key={draft.id} initial={draft} clients={clients} employees={employees} catalog={catalog} assets={assets} markupPct={company.materialMarkupPct} minMarginPct={company.minMarginPct}
         receipts={receipts} vatPayer={company.vatPayer} trades={trades} quoteSent={documents.some((x) => x.type === "quote" && x.status === "sent")} />
       <JobHistory companyId={company.id} jobId={id} />
+      <DeleteJobButton jobId={id} title={draft.title} issuedDocs={documents.filter((d) => d.number).length} />
     </>
   );
 }

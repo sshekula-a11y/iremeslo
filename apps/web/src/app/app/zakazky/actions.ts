@@ -106,3 +106,47 @@ export async function setJobDone(jobId: string, done: boolean): Promise<{ ok: bo
   revalidatePath("/app");
   return { ok: true };
 }
+
+const JOB_STATUS = z.enum(["inquiry", "quote_sent", "approved", "in_progress", "done", "invoiced", "paid", "rejected"]);
+
+function jobRpcError(message: string, fallback: string): string {
+  if (message.includes("jen pro čtení")) return "Účet je v režimu jen pro čtení.";
+  if (message.includes("oprávnění")) return "Na tuto změnu nemáte oprávnění.";
+  if (/faktur|stav/.test(message)) return message.charAt(0).toUpperCase() + message.slice(1) + ".";
+  return fallback;
+}
+
+/** Ruční změna stavu zakázky. „Vyfakturováno“ a „Zaplaceno“ hlídá databáze podle faktury. */
+export async function setJobStatus(jobId: string, status: string): Promise<{ ok: boolean; error?: string }> {
+  await requireStaff();
+  if (!UUID_RE.test(jobId)) return { ok: false, error: "Neplatná zakázka." };
+  const st = JOB_STATUS.safeParse(status);
+  if (!st.success) return { ok: false, error: "Neznámý stav zakázky." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_job_status", { p_job: jobId, p_status: st.data });
+  if (error) return { ok: false, error: jobRpcError(error.message, "Stav se nepodařilo změnit.") };
+  revalidatePath("/app/zakazky");
+  revalidatePath(`/app/zakazky/${jobId}`);
+  revalidatePath("/app");
+  return { ok: true };
+}
+
+/**
+ * Smazání zakázky: položky, fotky a zprávy zmizí, koncepty dokladů taky.
+ * Vystavené doklady (faktury, nabídky, smlouvy) zůstanou v Dokladech bez zakázky.
+ */
+export async function deleteJob(jobId: string): Promise<{ ok: true; kept: number } | { ok: false; error: string }> {
+  await requireStaff();
+  if (!UUID_RE.test(jobId)) return { ok: false, error: "Neplatná zakázka." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("delete_job", { p_job: jobId });
+  if (error) return { ok: false, error: jobRpcError(error.message, "Zakázku se nepodařilo smazat.") };
+  const r = data as { paths: string[]; kept_documents: number };
+  if (r.paths?.length) await supabase.storage.from("files").remove(r.paths).catch(() => undefined);
+  revalidatePath("/app/zakazky");
+  revalidatePath("/app/doklady");
+  revalidatePath("/app/faktury");
+  revalidatePath("/app/kalendar");
+  revalidatePath("/app");
+  return { ok: true, kept: r.kept_documents ?? 0 };
+}

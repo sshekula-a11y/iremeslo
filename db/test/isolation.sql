@@ -2344,5 +2344,33 @@ set session_replication_role = replica; update companies set ico_verified_at = n
 select t_eq(public.search_provider_count(:'cat_dsg', 'praha'), 0, 'hledání: firma bez ověřeného IČO se nezapočítá');
 delete from provider_categories where company_id = :'company_a';
 
+-- ---------- zakázky: ruční stav a smazání ----------
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');  -- majitel A
+insert into jobs (company_id, title, client_id) values (:'company_a', 'Zakázka ke smazání', :'client_a') returning id as jdel \gset
+select t_text(set_job_status(:'jdel', 'rejected'), 'rejected', 'zakázka: stav jde ručně změnit (zamítnuto)');
+select t_text(set_job_status(:'jdel', 'in_progress'), 'in_progress', 'zakázka: stav jde ručně změnit (probíhá)');
+select t_fails(format('select set_job_status(%L, %L)', :'jdel', 'paid'), 'zakázka bez faktury nemůže být zaplacená');
+select t_fails(format('select set_job_status(%L, %L)', :'jdel', 'nesmysl'), 'zakázka: neznámý stav nejde nastavit');
+insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'jdel', :'client_a', 'invoice', 'standard', 700, '{"lines":[]}') returning id as jdel_inv \gset
+insert into documents (company_id, job_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'jdel', :'client_a', 'quote', 'standard', 700, '{"lines":[]}') returning id as jdel_draft \gset
+select issue_document(:'jdel_inv', '2029-03-01');
+select t_fails(format('select set_job_status(%L, %L)', :'jdel', 'rejected'), 'zakázka s fakturou: stav mimo vyfakturováno/zaplaceno nejde');
+select t_text(set_job_status(:'jdel', 'invoiced'), 'invoiced', 'zakázka s fakturou: vyfakturováno jde');
+select t_fails(format('select set_job_status(%L, %L)', :'jdel', 'paid'), 'zakázka s nezaplacenou fakturou nemůže být zaplacená');
+select t_login('00000000-0000-0000-0000-0000000000a2');  -- pracovník A
+select t_fails(format('select delete_job(%L)', :'jdel'), 'pracovník zakázku smazat nemůže');
+select t_login('00000000-0000-0000-0000-00000000000b');  -- majitel B
+select t_fails(format('select delete_job(%L)', :'jdel'), 'cizí firma zakázku smazat nemůže');
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq((delete_job(:'jdel')->>'kept_documents')::int, 1, 'smazání zakázky: vystavená faktura zůstane');
+select t_eq((select count(*)::int from jobs where id = :'jdel'), 0, 'smazaná zakázka zmizela');
+select t_eq((select count(*)::int from documents where id = :'jdel_draft'), 0, 'smazání zakázky: koncept dokladu se smaže');
+select t_eq((select count(*)::int from documents where id = :'jdel_inv' and job_id is null and number is not null), 1, 'smazání zakázky: faktura zůstane se svým číslem bez zakázky');
+select t_fails(format('update documents set job_id = null where id = %L', :'inv1'), 'bez smazání zakázky nejde vystavený doklad odpojit');
+reset role;
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

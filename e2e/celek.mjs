@@ -1783,6 +1783,36 @@ async function fakturaPlatce(page, run) {
     await page.goto(url, { waitUntil: "networkidle" });
     expect((await page.locator("main").innerText()).includes("Stornováno"), "storno se neuložilo");
   }, page);
+
+  await step("zakázka: ruční změna stavu, smazání; faktura zůstane v dokladech", async () => {
+    // zakázka bez faktury: stav jde změnit ručně, „Zaplaceno“ bez faktury ne
+    await page.goto(base + "/app/zakazky/nova", { waitUntil: "networkidle" });
+    await page.fill("#title", "TEST zakázka ke smazání");
+    await Promise.all([page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}$/, { timeout: 60000 }), visible(page, "button", /^Uložit( zakázku)?$/).click()]);
+    const jobUrl = page.url();
+    const sel = page.locator("[data-testid=zakazka-stav]");
+    await sel.selectOption("rejected");
+    await page.waitForFunction(() => !document.querySelector("[data-testid=zakazka-stav]")?.disabled, null, { timeout: 30000 });
+    await page.goto(jobUrl, { waitUntil: "networkidle" });
+    expect(await sel.inputValue() === "rejected", `stav se neuložil: ${await sel.inputValue()}`);
+    await sel.selectOption("paid");
+    await page.locator("[role=alert]:has-text('faktur')").waitFor({ timeout: 30000 });
+    expect(await sel.inputValue() === "rejected", "nepovolený stav zůstal ve výběru");
+    page.once("dialog", (d) => d.accept());
+    await Promise.all([page.waitForURL(/\/app\/zakazky\?smazano=1$/, { timeout: 60000 }), page.locator("[data-testid=smazat-zakazku]").click()]);
+    await page.locator("[data-testid=zakazka-smazana]").waitFor({ timeout: 15000 });
+    expect(!(await page.locator("main").innerText()).includes("TEST zakázka ke smazání"), "smazaná zakázka je dál v seznamu");
+    // zakázka se stornovanou fakturou: smaže se, faktura zůstane v dokladech se svým číslem
+    await page.goto(url, { waitUntil: "networkidle" });
+    const invNo = (await page.locator("h1 .num").innerText()).trim();
+    await Promise.all([page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}$/, { timeout: 30000 }), page.locator("a", { hasText: "← Zakázka" }).click()]);
+    page.once("dialog", (d) => d.accept());
+    await Promise.all([page.waitForURL(/\/app\/zakazky\?smazano=1$/, { timeout: 60000 }), page.locator("[data-testid=smazat-zakazku]").click()]);
+    await page.goto(url, { waitUntil: "networkidle" });
+    const t = await page.locator("main").innerText();
+    expect(t.includes(invNo) && t.includes("Stornováno"), `faktura ${invNo} po smazání zakázky zmizela`);
+    expect(await page.locator("a", { hasText: "← Zakázka" }).count() === 0, "faktura dál odkazuje na smazanou zakázku");
+  }, page);
 }
 
 /**

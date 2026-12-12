@@ -31,6 +31,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/app/zakazky
         <h1 className="font-display text-[26px] font-extrabold">Zakázky</h1>
         <Link href="/app/zakazky/nova" className="btn-primary">+ Nová zakázka</Link>
       </div>
+      {sp.smazano === "1" && <p className="rounded-xl bg-ok-soft px-3 py-2.5 text-[14px] font-semibold text-ok" role="status" data-testid="zakazka-smazana">Zakázka je smazaná.</p>}
 
       <form className="flex flex-wrap gap-2">
         <input className="field max-w-xs" name="q" defaultValue={q} placeholder="Hledat název nebo číslo" aria-label="Hledat" />
