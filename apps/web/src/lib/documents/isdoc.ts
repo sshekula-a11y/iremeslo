@@ -8,7 +8,7 @@ import { variableSymbol, type InvoiceSnapshot, type Party } from "@iremeslo/core
 
 export interface IsdocInput {
   id: string;
-  type: "invoice" | "invoice_non_payer" | "advance" | "ddpp";
+  type: "invoice" | "invoice_non_payer" | "advance" | "ddpp" | "credit_note";
   number: string;
   issueDate: string;
   taxableDate: string | null;
@@ -16,8 +16,8 @@ export interface IsdocInput {
   snapshot: InvoiceSnapshot;
 }
 
-/** Druh dokladu podle ISDOC: 1 faktura (daňový doklad), 4 zálohová faktura, 5 daňový doklad k přijaté platbě. */
-const DOC_TYPE: Record<IsdocInput["type"], string> = { invoice: "1", invoice_non_payer: "1", advance: "4", ddpp: "5" };
+/** Druh dokladu podle ISDOC: 1 faktura (daňový doklad), 2 opravný daňový doklad (dobropis), 4 zálohová faktura, 5 daňový doklad k přijaté platbě. */
+const DOC_TYPE: Record<IsdocInput["type"], string> = { invoice: "1", invoice_non_payer: "1", credit_note: "2", advance: "4", ddpp: "5" };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const money = (h: number) => (h / 100).toFixed(2);
@@ -52,12 +52,14 @@ function party(p: Party): string {
 export function buildIsdoc(d: IsdocInput): string {
   const s = d.snapshot;
   const vat = s.vatPayer && s.vatMode === "standard" && d.type !== "advance";
+  const credit = d.type === "credit_note" && !!s.relatedNumber;
   const lines = s.lines.map((l, i) => {
     const rate = vat ? l.vatRate : 0;
     const lineVat = Math.round((l.total * rate) / 100);
     const unitVat = Math.round((l.unitPrice * rate) / 100);
     return "<InvoiceLine>"
       + `<ID>${i + 1}</ID>`
+      + (credit ? '<OriginalDocumentReference ref="orig"><LineID>1</LineID></OriginalDocumentReference>' : "")
       + `<InvoicedQuantity unitCode="${esc(l.unit || "ks")}">${qty(l.qty)}</InvoicedQuantity>`
       + `<LineExtensionAmount>${money(l.total)}</LineExtensionAmount>`
       + `<LineExtensionAmountTaxInclusive>${money(l.total + lineVat)}</LineExtensionAmountTaxInclusive>`
@@ -108,6 +110,10 @@ export function buildIsdoc(d: IsdocInput): string {
     + "<LocalCurrencyCode>CZK</LocalCurrencyCode><CurrRate>1</CurrRate><RefCurrRate>1</RefCurrRate>"
     + `<AccountingSupplierParty>${party(s.supplier)}</AccountingSupplierParty>`
     + `<AccountingCustomerParty>${party(s.customer)}</AccountingCustomerParty>`
+    + (credit
+      ? `<OriginalDocumentReferences><OriginalDocumentReference id="orig"><ID>${esc(s.relatedNumber!)}</ID>`
+        + el("IssueDate", s.relatedIssueDate ?? s.relatedTaxableDate) + "</OriginalDocumentReference></OriginalDocumentReferences>"
+      : "")
     + `<InvoiceLines>${lines}</InvoiceLines>`
     + `<TaxTotal>${sub}<TaxAmount>${money(sum("vat"))}</TaxAmount></TaxTotal>`
     + "<LegalMonetaryTotal>"
@@ -120,7 +126,7 @@ export function buildIsdoc(d: IsdocInput): string {
     + `<PaidDepositsAmount>${money(paid)}</PaidDepositsAmount>`
     + `<PayableAmount>${money(s.amountDue)}</PayableAmount>`
     + "</LegalMonetaryTotal>"
-    + (d.type !== "ddpp" && p
+    + (d.type !== "ddpp" && d.type !== "credit_note" && p
       ? "<PaymentMeans><Payment>"
         + `<PaidAmount>${money(s.amountDue)}</PaidAmount><PaymentMeansCode>42</PaymentMeansCode>`
         + "<Details>"

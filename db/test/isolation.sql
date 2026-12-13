@@ -2413,5 +2413,48 @@ select t_text((select status from jobs where id = :'ljob'), 'inquiry', 'smazaná
 select t_fails(format('delete from documents where id = %L', :'inv1'), 'vystavený doklad přímo smazat dál nejde');
 reset role;
 
+-- ---------- opravný daňový doklad (dobropis) ----------
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'client_a', 'invoice', 'standard', 1210, '{"lines":[]}') returning id as cr1 \gset
+select issue_document(:'cr1', '2029-05-01') as cr1_no \gset
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot, related_document_id)
+  values (:'company_a', :'client_a', 'credit_note', 'standard', -100, jsonb_build_object('relatedNumber', :'cr1_no', 'fullCredit', false), :'cr1') returning id as cn_part \gset
+select t_fails(format('select issue_credit_note(%L)', :'cn_part'), 'nezaplacenou fakturu nejde opravit částečně');
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot, related_document_id)
+  values (:'company_a', :'client_a', 'credit_note', 'standard', -1000, jsonb_build_object('relatedNumber', :'cr1_no', 'fullCredit', true), :'cr1') returning id as cn_bad \gset
+select t_fails(format('select issue_credit_note(%L)', :'cn_bad'), 'celý dobropis musí sedět s částkou faktury');
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot, related_document_id)
+  values (:'company_a', :'client_a', 'credit_note', 'standard', -1210, jsonb_build_object('relatedNumber', :'cr1_no', 'fullCredit', true), :'cr1') returning id as cn1 \gset
+select t_login('00000000-0000-0000-0000-0000000000a2');
+select t_fails(format('select issue_credit_note(%L)', :'cn1'), 'pracovník dobropis vystavit nemůže');
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_text((issue_credit_note(:'cn1')->>'settled'), 'true', 'celý dobropis k nezaplacené faktuře se hned vyrovná');
+select t_text((select status from documents where id = :'cr1'), 'canceled', 'opravená nezaplacená faktura se nic nedluží (stornováno)');
+select t_text((select number from documents where id = :'cn1'), 'DB-' || extract(year from now() at time zone 'Europe/Prague')::int || '-001', 'dobropis má číslo z řady DB');
+select t_fails(format('update documents set status = %L where id = %L', 'issued', :'cr1'), 'stav opravené faktury ručně měnit nejde');
+-- zaplacená faktura: částečný dobropis → vrácení peněz
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot)
+  values (:'company_a', :'client_a', 'invoice', 'standard', 1210, '{"lines":[]}') returning id as cr2 \gset
+select issue_document(:'cr2', '2029-05-02') as cr2_no \gset
+insert into payments (company_id, document_id, paid_on, amount, method) values (:'company_a', :'cr2', '2029-05-03', 1210, 'bank');
+update documents set status = 'paid' where id = :'cr2';
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot, related_document_id)
+  values (:'company_a', :'client_a', 'credit_note', 'standard', -121, jsonb_build_object('relatedNumber', :'cr2_no', 'fullCredit', false), :'cr2') returning id as cn2 \gset
+select t_text((issue_credit_note(:'cn2')->>'settled'), 'false', 'dobropis k zaplacené faktuře čeká na vrácení peněz');
+select t_fails(format('select unmark_paid(%L)', :'cr2'), 'faktuře s dobropisem nejde zrušit zaplacení');
+insert into documents (company_id, client_id, type, vat_mode, total_due, snapshot, related_document_id)
+  values (:'company_a', :'client_a', 'credit_note', 'standard', -1210, jsonb_build_object('relatedNumber', :'cr2_no', 'fullCredit', false), :'cr2') returning id as cn3 \gset
+select t_fails(format('select issue_credit_note(%L)', :'cn3'), 'součet oprav nesmí přesáhnout fakturu');
+select mark_credit_refunded(:'cn2', current_date, 'bank');
+select t_eq((select sum(amount)::int from payments where document_id = :'cn2'), -121, 'vrácení peněz je záporná platba');
+select t_text((select status from documents where id = :'cr2'), 'paid', 'částečný dobropis: faktura zůstane zaplacená');
+select unmark_credit_refunded(:'cn2');
+select t_text((select status from documents where id = :'cn2'), 'issued', 'vrácení peněz jde vzít zpět');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select mark_credit_refunded(%L, %L, %L)', :'cn2', '2029-05-04', 'bank'), 'cizí firma vrácení zapsat nemůže');
+reset role;
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

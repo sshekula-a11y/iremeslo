@@ -34,8 +34,9 @@ export async function yearData(companyId: string, year: number, vatPayer: boolea
       .eq("company_id", companyId).or(`and(paid_on.gte.${from},paid_on.lte.${to}),and(paid_on.is.null,issue_date.gte.${from},issue_date.lte.${to})`).limit(5000),
     supabase.from("expenses").select("issue_date, total, vat_base, currency, category, supplier_name, doc_number")
       .eq("company_id", companyId).gte("issue_date", from).lte("issue_date", to).limit(5000),
-    supabase.from("documents").select("type, status, total:snapshot->total")
-      .eq("company_id", companyId).in("type", ["invoice", "invoice_non_payer"]).not("number", "is", null).neq("status", "canceled")
+    // Obrat: vystavené faktury (stornované jen ty, které zrušil opravný doklad – ten se počítá záporně) a opravné doklady.
+    supabase.from("documents").select("id, type, status, total:snapshot->total")
+      .eq("company_id", companyId).in("type", ["invoice", "invoice_non_payer", "credit_note"]).not("number", "is", null)
       .gte("issue_date", from).lte("issue_date", to).limit(5000),
   ]);
 
@@ -46,12 +47,12 @@ export async function yearData(companyId: string, year: number, vatPayer: boolea
   type Doc = { type: string; number: string; vat_mode: string; customer: string | null; recap: { base: number; total: number }[] | null; rate: number | null };
   for (const p of (pay.data ?? []) as unknown as { paid_on: string; amount: string; documents: Doc | null }[]) {
     const d = p.documents;
-    if (!d || !["invoice", "invoice_non_payer", "advance"].includes(d.type)) continue;
+    if (!d || !["invoice", "invoice_non_payer", "advance", "credit_note"].includes(d.type)) continue;
     let amount = Number(p.amount);
     if (vatPayer && d.vat_mode === "standard") {
       const recap = Array.isArray(d.recap) ? d.recap : [];
       const gross = recap.reduce((s, x) => s + x.total, 0);
-      if (gross > 0) amount = amount * (recap.reduce((s, x) => s + x.base, 0) / gross);
+      if (gross !== 0) amount = amount * (recap.reduce((s, x) => s + x.base, 0) / gross);
       else if (d.type === "advance" && d.rate) amount = amount / (1 + Number(d.rate) / 100);
     }
     amount = r2(amount);
@@ -84,7 +85,19 @@ export async function yearData(companyId: string, year: number, vatPayer: boolea
   }
 
   let turnover = 0;
-  for (const d of (inv.data ?? []) as { total: number | null }[]) turnover += Number(d.total ?? 0) / 100;
+  type TurnoverDoc = { id: string; type: string; status: string; total: number | null };
+  const invDocs = (inv.data ?? []) as unknown as TurnoverDoc[];
+  const canceledIds = invDocs.filter((d) => d.status === "canceled" && d.type !== "credit_note").map((d) => d.id);
+  const creditedIds = new Set<string>();
+  if (canceledIds.length) {
+    const { data: cr } = await supabase.from("documents").select("related_document_id")
+      .eq("company_id", companyId).eq("type", "credit_note").not("number", "is", null).in("related_document_id", canceledIds);
+    for (const c of cr ?? []) if (c.related_document_id) creditedIds.add(c.related_document_id as string);
+  }
+  for (const d of invDocs) {
+    if (d.status === "canceled" && d.type !== "credit_note" && !creditedIds.has(d.id)) continue;
+    turnover += Number(d.total ?? 0) / 100;
+  }
   for (const i of (imp.data ?? []) as { kind: string; issue_date: string | null; total: string; currency: string }[]) {
     if (i.kind === "invoice" && i.currency === "CZK" && i.issue_date && i.issue_date >= from && i.issue_date <= to) turnover += Number(i.total);
   }

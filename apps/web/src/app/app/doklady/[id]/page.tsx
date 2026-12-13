@@ -12,6 +12,7 @@ import { IssueDdppButton, MarkPaidForm, UnmarkPaidButton } from "./PaymentPanel"
 import { SignPanel, type SignLinkStatus, type SignSlot } from "./SignPanel";
 import { QuotePanel, type QuoteStatus } from "./QuotePanel";
 import { ListinaControls } from "./ListinaControls";
+import { CreditNoteForm, RefundForm, UnmarkRefundButton } from "./CreditNotePanel";
 import { InvoiceEditPanel } from "./InvoiceEditPanel";
 import { createClient } from "@/lib/supabase/server";
 import { after } from "next/server";
@@ -57,6 +58,15 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   const canceled = doc.status === "canceled";
   // Listiny (nabídka, smlouva, protokol, upomínka, reklamace, dodatek): ruční stav a smazání.
   const listina = ["quote", "contract", "handover", "delivery", "reminder", "claim", "amendment"].includes(doc.type) && !!doc.number;
+  // Opravný daňový doklad (dobropis): k vystavené faktuře plátce DPH bez odečtených záloh a EET.
+  const isCredit = doc.type === "credit_note";
+  const { data: creditRows } = doc.type === "invoice"
+    ? await supabaseEet.from("documents").select("total_due").eq("company_id", company.id).eq("related_document_id", doc.id).eq("type", "credit_note").not("number", "is", null)
+    : { data: [] as { total_due: string }[] };
+  const credited = (creditRows ?? []).reduce((a, r) => a - Number(r.total_due), 0);
+  const hasCredit = (creditRows ?? []).length > 0;
+  const creditable = doc.type === "invoice" && snap.vatPayer && !!doc.number && ["issued", "sent", "paid"].includes(doc.status)
+    && snap.deductions.length === 0 && (eetRows ?? []).length === 0 && credited < Number(doc.totalDue) - 0.005;
   const blockedBy = listina
     ? ((await supabaseEet.from("documents").select("number").eq("company_id", company.id).eq("related_document_id", doc.id).limit(1).maybeSingle()).data?.number ?? null)
     : null;
@@ -117,7 +127,11 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {doc.jobId && <Link href={`/app/zakazky/${doc.jobId}`} className="text-[14px] text-muted hover:text-ink">← Zakázka</Link>}
           <h1 className="font-display text-[24px] font-extrabold">{doc.type === "reminder" && (snap as unknown as { level?: string }).level === "final" ? "Předžalobní výzva" : DOC_TYPE_LABELS[doc.type]} <span className="num">{doc.number}</span></h1>
-          {payable ? <DocStatusBadge state={state} /> : (
+          {isCredit ? (
+            <span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${doc.status === "paid" ? "bg-ok-soft text-ok" : "bg-accent-soft text-accent-ink"}`} data-testid="dobropis-stav">
+              {doc.status === "paid" ? (doc.payments.length ? "Vráceno zákazníkovi" : "Vyrovnáno") : "K vrácení zákazníkovi"}
+            </span>
+          ) : payable ? <DocStatusBadge state={state} /> : (
             quote?.decision ? (
               <span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${quote.decision.decision === "accepted" ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
                 {quote.decision.decision === "accepted" ? "Přijata zákazníkem" : "Odmítnuta zákazníkem"}
@@ -181,10 +195,12 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
                 <p key={i} className="num text-[14px] text-muted">{formatDate(p.paid_on)} · {czk(p.amount)} · {METHOD_LABELS[p.method] ?? p.method}</p>
               ))}
               {doc.payments.length === 0 && <p className="text-[14px] text-muted">Uhrazeno zálohami.</p>}
-              {doc.payments.length > 0 && <UnmarkPaidButton documentId={doc.id} number={doc.number ?? ""} />}
+              {doc.payments.length > 0 && !hasCredit && <UnmarkPaidButton documentId={doc.id} number={doc.number ?? ""} />}
             </div>
           ) : canceled ? (
-            <p className="text-[14px] text-muted" data-testid="doklad-stornovan">Doklad je stornovaný – nic se po zákazníkovi nechce. Číslo {doc.number} zůstává v řadě.</p>
+            <p className="text-[14px] text-muted" data-testid="doklad-stornovan">{hasCredit
+              ? <>Faktura je zrušená opravným daňovým dokladem – nic se po zákazníkovi nechce.</>
+              : <>Doklad je stornovaný – nic se po zákazníkovi nechce. Číslo {doc.number} zůstává v řadě.</>}</p>
           ) : (
             <>
               <p className="text-[14px]">
@@ -207,6 +223,32 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
         </section>
       )}
 
+      {isCredit && doc.number && (
+        <section className="card space-y-2 p-4" aria-label="Vyrovnání opravného dokladu" data-testid="dobropis-vyrovnani">
+          {doc.status === "paid" && doc.payments.length > 0 ? (
+            <>
+              <p className="font-semibold text-ok">Vráceno zákazníkovi</p>
+              {doc.payments.map((p, i) => (
+                <p key={i} className="num text-[14px] text-muted">{formatDate(p.paid_on)} · {czk(String(-Number(p.amount)))} · {METHOD_LABELS[p.method] ?? p.method}</p>
+              ))}
+              <UnmarkRefundButton documentId={doc.id} number={doc.number} />
+            </>
+          ) : doc.status === "paid" ? (
+            <p className="text-[14px] text-muted">Vyrovnáno: opravovaná faktura nebyla zaplacená, opravným dokladem se zrušila. Zákazníkovi se nic nevrací.</p>
+          ) : (
+            <>
+              <p className="text-[14px]">Zákazníkovi vraťte <span className="num font-semibold">{czk(String(-Number(doc.totalDue)))}</span> a pak to tu zapište.</p>
+              <RefundForm documentId={doc.id} today={today} amount={czk(String(-Number(doc.totalDue)))} />
+            </>
+          )}
+        </section>
+      )}
+
+      {creditable && doc.number && (
+        <CreditNoteForm invoiceId={doc.id} number={doc.number} paid={doc.status === "paid"} partialOnly={hasCredit}
+          rates={(snap.recap ?? []).filter((r) => r.base > 0).map((r) => Number(r.rate))} />
+      )}
+
       {doc.related.length > 0 && (
         <section className="card" aria-label="Navázané doklady">
           <h2 className="border-b border-line px-4 py-2.5 text-[14px] font-semibold text-muted">Navázané doklady</h2>
@@ -215,7 +257,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
               <li key={r.id}>
                 <Link href={`/app/doklady/${r.id}`} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-paper">
                   <span className="font-semibold">{DOC_TYPE_LABELS[r.type] ?? r.type} <span className="num">{r.number}</span></span>
-                  <span className="text-[13px] text-muted">{r.type === "invoice" || r.type === "invoice_non_payer" ? "záloha je na ní odečtená" : r.type === "handover" ? "k podpisu při předání díla" : r.type === "contract" ? "smlouva, ke které protokol patří" : DOC_STATUS_LABELS[r.status]}</span>
+                  <span className="text-[13px] text-muted">{r.type === "credit_note" ? `opravný doklad · ${r.status === "paid" ? "vyrovnáno" : "k vrácení"}` : isCredit ? "opravovaná faktura" : r.type === "invoice" || r.type === "invoice_non_payer" ? "záloha je na ní odečtená" : r.type === "handover" ? "k podpisu při předání díla" : r.type === "contract" ? "smlouva, ke které protokol patří" : DOC_STATUS_LABELS[r.status]}</span>
                 </Link>
               </li>
             ))}

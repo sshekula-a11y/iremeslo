@@ -20,7 +20,7 @@ const BULK_FORM = "prevzate-stav";
 
 interface Doc {
   id: string; type: string; number: string; status: string; issue_date: string | null; due_date: string | null;
-  total_due: string; clients: { name: string } | null;
+  total_due: string; clients: { name: string } | null; payments: { amount: string }[] | null;
 }
 interface Imported {
   id: string; kind: string; number: string; issue_date: string | null; due_date: string | null; customer_name: string;
@@ -42,9 +42,9 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
 
   const [{ data: docs }, { data: imp }] = await Promise.all([
     supabase.from("documents")
-      .select("id, type, number, status, issue_date, due_date, total_due, clients(name)")
+      .select("id, type, number, status, issue_date, due_date, total_due, clients(name), payments(amount)")
       .eq("company_id", company.id)
-      .in("type", ["invoice", "invoice_non_payer", "advance", "ddpp"])
+      .in("type", ["invoice", "invoice_non_payer", "advance", "ddpp", "credit_note"])
       .not("number", "is", null)
       .neq("status", "canceled")
       .order("issue_date", { ascending: false })
@@ -57,10 +57,18 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
   ]);
 
   const all: Row[] = [
-    ...((docs ?? []) as unknown as Doc[]).map((d): Row => ({
-      from: "app", key: d.id, date: d.issue_date ?? "", doc: d,
-      state: docState(d.type, d.status, d.due_date, today), cents: d.type === "ddpp" ? 0 : toHundredths(d.total_due),
-    })),
+    ...((docs ?? []) as unknown as Doc[]).map((d): Row => {
+      // Opravný doklad: do součtů jen peníze skutečně vrácené zákazníkovi (záporně). Vyrovnaný zápočtem
+      // (zrušil nezaplacenou fakturu) nic nemění – stornovaná faktura se nepočítá.
+      if (d.type === "credit_note") {
+        const back = (d.payments ?? []).reduce((a, p) => a + toHundredths(p.amount), 0);
+        return { from: "app", key: d.id, date: d.issue_date ?? "", doc: d, state: back ? "paid" : "info", cents: back };
+      }
+      return {
+        from: "app", key: d.id, date: d.issue_date ?? "", doc: d,
+        state: docState(d.type, d.status, d.due_date, today), cents: d.type === "ddpp" ? 0 : toHundredths(d.total_due),
+      };
+    }),
     ...((imp ?? []) as Imported[]).map((i): Row => ({
       from: "imported", key: i.id, date: i.issue_date ?? "", inv: i, cents: i.currency === "CZK" ? toHundredths(i.total) : 0,
       state: i.payment_status === "paid" ? "paid" : i.payment_status === "unknown" ? "unknown" : i.due_date && i.due_date < today ? "overdue" : "unpaid",
@@ -153,7 +161,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/app/fak
               <Link href={`/app/doklady/${r.doc.id}`} className="min-w-0 flex-1">
                 <p className="break-words font-semibold">{r.doc.clients?.name ?? "Bez odběratele"}</p>
                 <p className="text-[13px] text-muted"><span className="num">{r.doc.number}</span> · {DOC_TYPE_LABELS[r.doc.type]}</p>
-                <p className="num text-[13px] text-muted">vystaveno {formatDate(r.doc.issue_date)}{r.doc.due_date && r.doc.type !== "ddpp" ? ` · splatnost ${formatDate(r.doc.due_date)}` : ""}</p>
+                <p className="num text-[13px] text-muted">vystaveno {formatDate(r.doc.issue_date)}{r.doc.due_date && r.doc.type !== "ddpp" && r.doc.type !== "credit_note" ? ` · splatnost ${formatDate(r.doc.due_date)}` : ""}</p>
               </Link>
               <div className="shrink-0 text-right">
                 <p className="num whitespace-nowrap font-semibold">{czk(r.doc.total_due)}</p>

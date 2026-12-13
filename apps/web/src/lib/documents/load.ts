@@ -16,7 +16,7 @@ export const DOC_TYPE_LABELS: Record<string, string> = {
   ddpp: "Daňový doklad k platbě",
   invoice: "Faktura",
   invoice_non_payer: "Faktura",
-  credit_note: "Opravný doklad",
+  credit_note: "Opravný daňový doklad",
   contract: "Smlouva o dílo",
   handover: "Předávací protokol",
   delivery: "Dodací list",
@@ -35,7 +35,7 @@ export const DOC_STATUS_LABELS: Record<string, string> = {
   canceled: "Stornováno",
 };
 
-export const INVOICE_TYPES = ["invoice", "invoice_non_payer", "advance", "ddpp"] as const;
+export const INVOICE_TYPES = ["invoice", "invoice_non_payer", "advance", "ddpp", "credit_note"] as const;
 export const AGREEMENT_TYPES = ["contract", "handover", "delivery", "cash_in", "cash_out", "reminder", "claim", "amendment"] as const;
 
 /** Listiny, které jde podepsat prstem (stejný seznam hlídá databáze v sign_document). */

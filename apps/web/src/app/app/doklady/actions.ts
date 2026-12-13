@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { buildDdpp, buildQuote, DocumentError, toDecimalString, type InvoiceSnapshot, type VatRate } from "@iremeslo/core";
+import { buildCreditNote, buildDdpp, buildQuote, DocumentError, toDecimalString, type InvoiceSnapshot, type VatRate } from "@iremeslo/core";
 import { requireStaff, type ActiveCompany } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { toHundredths } from "@/lib/money";
@@ -343,6 +343,100 @@ export async function deleteDocument(documentId: string): Promise<{ ok: true } |
   revalidatePath("/app/zakazky");
   revalidatePath("/app/listiny");
   if (jobId) revalidatePath(`/app/zakazky/${jobId}`);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Opravný daňový doklad (dobropis) k faktuře plátce DPH
+// ---------------------------------------------------------------------------
+
+export interface CreditLineForm { vatRate: number; amount: string }
+
+/**
+ * Vystaví opravný daňový doklad. lines = null → oprava celé faktury (nezaplacená faktura se tím
+ * vyrovná a označí jako stornovaná); jinak snížení základu po sazbách (jen u zaplacené faktury).
+ */
+export async function createCreditNote(invoiceId: string, reason: string, lines: CreditLineForm[] | null): Promise<CreateResult & { settled?: boolean }> {
+  const company = await requireStaff();
+  if (!uuid.safeParse(invoiceId).success) return { ok: false, error: "Neplatný doklad" };
+  if (typeof reason !== "string") return { ok: false, error: "Napište důvod opravy." };
+  const supabase = await createClient();
+  const { data: inv } = await supabase
+    .from("documents")
+    .select("id, type, number, status, issue_date, taxable_date, job_id, client_id, vat_mode, snapshot")
+    .eq("company_id", company.id)
+    .eq("id", invoiceId)
+    .single();
+  if (!inv || inv.type !== "invoice" || !inv.number) return { ok: false, error: "Opravný daňový doklad se vystavuje jen k faktuře plátce DPH." };
+  if (!["issued", "sent", "paid"].includes(inv.status)) return { ok: false, error: "Stornovanou fakturu nejde opravit." };
+
+  let parsed: { description: string; base: number; vatRate: VatRate }[] | null = null;
+  if (lines !== null) {
+    if (!Array.isArray(lines) || lines.length === 0 || lines.length > 5) return { ok: false, error: "Zadejte, o kolik se snižuje základ." };
+    parsed = [];
+    for (const l of lines) {
+      const base = toHundredths(String(l?.amount ?? ""));
+      if (base <= 0) continue;
+      parsed.push({ description: "", base, vatRate: Number(l.vatRate) as VatRate });
+    }
+    if (!parsed.length) return { ok: false, error: "Zadejte, o kolik se snižuje základ." };
+  }
+  let snapshot: InvoiceSnapshot;
+  try {
+    snapshot = buildCreditNote(inv.snapshot as InvoiceSnapshot, inv.number, inv.taxable_date, reason, parsed);
+  } catch (e) {
+    return { ok: false, error: e instanceof DocumentError ? e.message : "Opravný doklad se nepodařilo spočítat." };
+  }
+  snapshot = { ...snapshot, relatedIssueDate: inv.issue_date ?? undefined };
+
+  const { data: doc, error } = await supabase
+    .from("documents")
+    .insert({
+      company_id: company.id, created_by: await currentUser(), type: "credit_note", status: "draft",
+      job_id: inv.job_id, client_id: inv.client_id, vat_mode: inv.vat_mode, related_document_id: inv.id,
+      total_due: toDecimalString(snapshot.amountDue), snapshot,
+    })
+    .select("id")
+    .single();
+  if (error || !doc) return { ok: false, error: "Opravný doklad se nepodařilo uložit." };
+  const { data, error: rpcErr } = await supabase.rpc("issue_credit_note", { p_document: doc.id });
+  if (rpcErr) {
+    await supabase.from("documents").delete().eq("company_id", company.id).eq("id", doc.id);
+    if (rpcErr.message.includes("potvrďte svůj e-mail")) return { ok: false, error: "Opravný doklad vystavíte po potvrzení e-mailu." };
+    return { ok: false, error: rpcError(rpcErr.message) };
+  }
+  revalidateMoney(inv.job_id);
+  revalidatePath("/app/doklady");
+  revalidatePath(`/app/doklady/${inv.id}`);
+  return { ok: true, id: doc.id, settled: Boolean((data as { settled?: boolean })?.settled) };
+}
+
+/** Peníze z opravného dokladu vrácené zákazníkovi (zapíše zápornou platbu). */
+export async function markCreditRefunded(documentId: string, paidOn: string, method: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireStaff();
+  if (!uuid.safeParse(documentId).success) return { ok: false, error: "Neplatný doklad" };
+  if (!isoDate.safeParse(paidOn).success) return { ok: false, error: "Vyplňte datum vrácení." };
+  if (paidOn > todayInPrague()) return { ok: false, error: "Datum vrácení nemůže být v budoucnosti." };
+  if (!(METHODS as readonly string[]).includes(method)) return { ok: false, error: "Neplatný způsob platby." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("mark_credit_refunded", { p_document: documentId, p_paid_on: paidOn, p_method: method });
+  if (error) return { ok: false, error: rpcError(error.message) };
+  revalidateMoney((data as { job_id: string | null }).job_id);
+  revalidatePath("/app/doklady");
+  revalidatePath(`/app/doklady/${documentId}`);
+  return { ok: true };
+}
+
+/** Zrušení zápisu o vrácení peněz (omyl). */
+export async function unmarkCreditRefunded(documentId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireStaff();
+  if (!uuid.safeParse(documentId).success) return { ok: false, error: "Neplatný doklad" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("unmark_credit_refunded", { p_document: documentId });
+  if (error) return { ok: false, error: rpcError(error.message) };
+  revalidateMoney((data as { job_id: string | null }).job_id);
+  revalidatePath("/app/doklady");
+  revalidatePath(`/app/doklady/${documentId}`);
   return { ok: true };
 }
 

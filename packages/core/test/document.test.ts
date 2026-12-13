@@ -150,3 +150,32 @@ test("povinné údaje faktury: upozornění na rejstřík, DIČ a adresu odběra
   assert.deepEqual(np.errors, []);
   assert.ok(!np.warnings.some((x) => /DIČ|adresa/.test(x)));
 });
+
+import { buildCreditNote } from "../src/index.ts";
+
+test("opravný doklad na celou fakturu: všechny částky záporné, rekapitulace sedí", () => {
+  const cust = { name: "Firma s.r.o.", ico: "27074358", dic: "CZ27074358", city: "Praha" };
+  const inv = buildInvoice({ job: job(), title: "Střecha", supplier, customer: cust, vatPayer: true });
+  const cn = buildCreditNote(inv, "FV-2026-001", "2026-03-01", "Chybně fakturováno", null);
+  assert.equal(cn.kind, "credit_note");
+  assert.equal(cn.total, -inv.total);
+  assert.equal(cn.amountDue, -inv.amountDue);
+  assert.deepEqual(cn.recap.map((r) => r.base), inv.recap.map((r) => -r.base));
+  assert.equal(cn.relatedNumber, "FV-2026-001");
+  assert.match(cn.notes[0] ?? "", /FV-2026-001.*Chybně fakturováno/);
+});
+
+test("částečný opravný doklad: snížení základu, DPH ze základu, nejvýš do výše faktury", () => {
+  const cust = { name: "Firma s.r.o.", ico: "27074358", dic: "CZ27074358", city: "Praha" };
+  const inv = buildInvoice({ job: job(), title: "Střecha", supplier, customer: cust, vatPayer: true });
+  const cn = buildCreditNote(inv, "FV-2026-001", null, "Sleva za vadu", [{ description: "", base: kc(1000), vatRate: 12 }]);
+  assert.equal(cn.recap[0]?.base, -kc(1000));
+  assert.equal(cn.recap[0]?.vat, -kc(120));
+  assert.equal(cn.total, -kc(1120));
+  assert.equal(cn.lines[0]?.description, "Sleva za vadu");
+  assert.throws(() => buildCreditNote(inv, "X", null, "Sleva", [{ description: "", base: kc(1000), vatRate: 21 }]), /sazbě 21/);
+  assert.throws(() => buildCreditNote(inv, "X", null, "Sleva", [{ description: "", base: kc(10_000_000), vatRate: 12 }]), /vyšší/);
+  assert.throws(() => buildCreditNote(inv, "X", null, "", null), /důvod/);
+  const np = buildInvoice({ job: job(), title: "x", supplier, customer: cust, vatPayer: false });
+  assert.throws(() => buildCreditNote(np, "X", null, "Sleva", null), /plátce/);
+});

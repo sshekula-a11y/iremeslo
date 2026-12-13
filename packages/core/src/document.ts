@@ -1,6 +1,6 @@
 import { lineTotal, type Money, type Qty } from "./money.ts";
 import { materialBilledQty, summarizeJob, workQty, type Job } from "./job.ts";
-import { effectiveRate, VAT_TEXTS, type VatMode, type VatRate } from "./vat.ts";
+import { effectiveRate, vatFromBase, VAT_TEXTS, type VatMode, type VatRate } from "./vat.ts";
 import { advanceAmount, computeInvoice, ddppFromPayment, type AdvanceToDeduct, type DeductionRow, type RecapRow } from "./invoice.ts";
 
 /**
@@ -143,7 +143,7 @@ export interface InvoiceLine extends DocumentLine {
 
 export interface InvoiceSnapshot {
   version: 1;
-  kind: "invoice" | "advance" | "ddpp";
+  kind: "invoice" | "advance" | "ddpp" | "credit_note";
   title: string;
   supplier: Party;
   customer: Party;
@@ -166,8 +166,16 @@ export interface InvoiceSnapshot {
   payment: PaymentInfo | null;
   /** záloha: sazba DPH, ze které se po zaplacení spočítá DDPP */
   advanceVatRate?: VatRate;
-  /** DDPP: k jaké zálohové faktuře patří */
+  /** DDPP: k jaké zálohové faktuře patří; opravný doklad: číslo opravované faktury */
   relatedNumber?: string;
+  /** opravný doklad: datum vystavení opravované faktury */
+  relatedIssueDate?: string;
+  /** opravný doklad: DUZP opravované faktury */
+  relatedTaxableDate?: string;
+  /** opravný doklad: důvod opravy (zákonná náležitost) */
+  reason?: string;
+  /** opravný doklad: oprava celé faktury (všechny položky se odečtou) */
+  fullCredit?: boolean;
 }
 
 interface Common {
@@ -368,6 +376,68 @@ export function buildDdpp(advance: InvoiceSnapshot, advanceNumber: string, recei
     payment: null,
     relatedNumber: advanceNumber,
   };
+}
+
+export interface CreditLineInput {
+  description: string;
+  /** o kolik se snižuje základ (bez DPH), kladné číslo v haléřích */
+  base: Money;
+  vatRate: VatRate;
+}
+
+/**
+ * Opravný daňový doklad (dobropis) k faktuře plátce DPH:
+ * - celá faktura (lines = null): všechny položky, sleva i rekapitulace se odečtou,
+ * - částečná oprava: zadané snížení základu po sazbách (jen sazby z původní faktury).
+ * Částky jsou záporné. Fakturu s odečtenou zálohou takto opravit nejde (DDPP by nesedělo).
+ */
+export function buildCreditNote(invoice: InvoiceSnapshot, invoiceNumber: string, invoiceTaxableDate: string | null,
+  reason: string, lines: CreditLineInput[] | null): InvoiceSnapshot {
+  if (invoice.kind !== "invoice" || !invoice.vatPayer) throw new DocumentError("Opravný daňový doklad se vystavuje jen k faktuře plátce DPH.");
+  if (invoice.deductions.length) throw new DocumentError("Fakturu s odečtenou zálohou opravným dokladem opravit nejde – kontaktujte podporu.");
+  const why = reason.trim();
+  if (why.length < 3) throw new DocumentError("Napište důvod opravy.");
+  if (why.length > 300) throw new DocumentError("Důvod opravy je příliš dlouhý.");
+  const common = {
+    version: 1 as const, kind: "credit_note" as const, title: invoice.title, supplier: invoice.supplier, customer: invoice.customer,
+    siteAddress: invoice.siteAddress, vatMode: invoice.vatMode, vatPayer: true, deductions: [], payment: null,
+    relatedNumber: invoiceNumber, relatedTaxableDate: invoiceTaxableDate ?? undefined, reason: why,
+    notes: [`Opravný daňový doklad k faktuře ${invoiceNumber}. Důvod opravy: ${why}`],
+  };
+  if (!lines) {
+    const neg = (r: RecapRow): RecapRow => ({ rate: r.rate, base: -r.base, vat: -r.vat, total: -r.total });
+    const recap = invoice.recap.map(neg);
+    return {
+      ...common, fullCredit: true,
+      lines: invoice.lines.map((l) => ({ ...l, unitPrice: -l.unitPrice, total: -l.total })),
+      subtotal: -invoice.subtotal, discount: -invoice.discount, recap, total: -invoice.total,
+      recapAfterDeductions: recap, rounding: -invoice.rounding, amountDue: -invoice.amountDue,
+    };
+  }
+  if (!lines.length || lines.length > 10) throw new DocumentError("Zadejte, o kolik se faktura snižuje.");
+  const rates = new Set(invoice.recap.map((r) => r.rate));
+  const out: InvoiceLine[] = [];
+  const byRate = new Map<VatRate, Money>();
+  for (const l of lines) {
+    if (!Number.isInteger(l.base) || l.base <= 0) throw new DocumentError("Částka opravy musí být kladná.");
+    const rate = effectiveRate(invoice.vatMode, l.vatRate);
+    if (!rates.has(rate)) throw new DocumentError(`Faktura nemá plnění v sazbě ${l.vatRate} %.`);
+    const desc = l.description.trim() || why;
+    out.push({ description: desc.slice(0, 300), qty: 100, unit: "ks", unitPrice: -l.base, total: -l.base, vatRate: rate });
+    byRate.set(rate, (byRate.get(rate) ?? 0) + l.base);
+  }
+  const recap: RecapRow[] = [];
+  for (const orig of invoice.recap) {
+    const base = byRate.get(orig.rate);
+    if (base == null) continue;
+    if (base > orig.base) throw new DocumentError(`Oprava v sazbě ${orig.rate} % je vyšší než základ na faktuře.`);
+    const vat = invoice.vatMode === "standard" ? vatFromBase(base, orig.rate) : 0;
+    recap.push({ rate: orig.rate, base: -base, vat: -vat, total: -(base + vat) });
+  }
+  const sumBase = recap.reduce((a, r) => a + r.base, 0);
+  const total = recap.reduce((a, r) => a + r.total, 0);
+  if (-total > invoice.total) throw new DocumentError("Oprava je vyšší než celá faktura.");
+  return { ...common, fullCredit: false, lines: out, subtotal: sumBase, discount: 0, recap, total, recapAfterDeductions: recap, rounding: 0, amountDue: total };
 }
 
 /** Variabilní symbol z čísla dokladu: jen číslice (FV-2026-001 → 2026001), nejvýš 10. */

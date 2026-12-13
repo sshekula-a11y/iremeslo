@@ -1821,6 +1821,71 @@ async function fakturaPlatce(page, run) {
     expect((await page.locator("main").innerText()).includes("Stornováno"), "storno se neuložilo");
   }, page);
 
+  await step("dobropis: celá nezaplacená faktura → stornovaná; zaplacená → částečný dobropis → vráceno → zrušit vrácení", async () => {
+    const quick = async (what, price) => {
+      await page.goto(base + "/app/faktury/rychla", { waitUntil: "networkidle" });
+      await page.selectOption("#q-client", { label: `${customer} (IČO 00000019)` });
+      await page.fill("input[aria-label='Popis položky 1']", what);
+      await page.getByLabel(/^Cena\/j/).first().fill(price);
+      await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
+      return page.url().replace(/\?.*$/, "");
+    };
+    const issueCredit = async (reason, partial) => {
+      await page.click("[data-testid=dobropis-otevrit]");
+      if (partial) {
+        await page.check("[data-testid=dobropis-castecna]");
+        await page.fill("[data-testid=dobropis-zaklad-21]", partial);
+      } else await page.check("[data-testid=dobropis-cela]");
+      await page.fill("[data-testid=dobropis-duvod]", reason);
+      page.once("dialog", (d) => d.accept());
+      const before = page.url();
+      await Promise.all([page.waitForURL((u) => u.toString() !== before && /\/app\/doklady\/[0-9a-f-]{36}$/.test(u.toString()), { timeout: 60000 }),
+        page.click("[data-testid=dobropis-vystavit]")]);
+      await page.waitForLoadState("networkidle");
+    };
+
+    // 1) nezaplacená faktura → opravný doklad na celou částku → faktura stornovaná, dobropis vyrovnaný
+    const unpaidUrl = await quick("Faktura k opravě", "1000");
+    expect(await page.locator("[data-testid=dobropis-castecna]").count() === 0, "formulář dobropisu je otevřený předem");
+    await issueCredit("Chybně vystavená faktura", null);
+    let text = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+    for (const want of ["Opravný daňový doklad", "Chybně vystavená faktura", "−1 210,00", "Opravovaná faktura", "DUZP opravované faktury"]) {
+      expect(text.includes(want), `na opravném dokladu chybí „${want}“`);
+    }
+    expect(/^DB-\d{4}-\d{3}/.test((await page.locator("h1 .num").innerText()).trim()), "opravný doklad nemá číslo z řady DB");
+    expect((await page.locator("[data-testid=dobropis-stav]").innerText()).includes("Vyrovnáno"), "dobropis nezaplacené faktury není vyrovnaný");
+    await pdfDownload(page);
+    await page.goto(unpaidUrl, { waitUntil: "networkidle" });
+    text = await page.locator("main").innerText();
+    expect(text.includes("Stornováno") && /zrušená opravným daňovým dokladem/.test(text), "faktura po celém dobropisu není stornovaná");
+    expect(await page.locator("[data-testid=dobropis-otevrit]").count() === 0, "ke stornované faktuře jde vystavit další dobropis");
+    expect(/opravný doklad/.test(await page.locator("section[aria-label='Navázané doklady']").innerText()), "faktura neukazuje navázaný opravný doklad");
+
+    // 2) zaplacená faktura → částečný dobropis (sleva 200 Kč bez DPH) → vráceno → zrušit vrácení
+    const paidUrl = await quick("Faktura se slevou", "1000");
+    const payment = page.locator("section[aria-label=Platba]");
+    await payment.locator("button", { hasText: /^Zaplaceno / }).click();
+    await payment.getByText("Zaplaceno", { exact: true }).waitFor({ timeout: 30000 });
+    await issueCredit("Sleva za vady díla", "200");
+    text = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+    expect(text.includes("−242,00"), `částečný dobropis nemá −242,00 Kč: ${text.slice(0, 400)}`);
+    expect((await page.locator("[data-testid=dobropis-stav]").innerText()).includes("K vrácení"), "částečný dobropis nečeká na vrácení peněz");
+    await page.click("[data-testid=dobropis-vraceno]");
+    await page.locator("[data-testid=dobropis-zrusit-vraceni]").waitFor({ timeout: 30000 });
+    expect((await page.locator("[data-testid=dobropis-stav]").innerText()).includes("Vráceno"), "po vrácení nemá dobropis stav Vráceno");
+    page.once("dialog", (d) => d.accept());
+    await page.click("[data-testid=dobropis-zrusit-vraceni]");
+    await page.locator("[data-testid=dobropis-vraceno]").waitFor({ timeout: 30000 });
+    await page.goto(paidUrl, { waitUntil: "networkidle" });
+    text = await page.locator("main").innerText();
+    expect(text.includes("Zaplaceno"), "faktura po částečném dobropisu není zaplacená");
+    expect(await page.locator("button", { hasText: /^Zrušit zaplacení$/ }).count() === 0, "u faktury s dobropisem jde zrušit zaplacení");
+    await page.click("[data-testid=dobropis-otevrit]");
+    expect(await page.locator("[data-testid=dobropis-cela]").count() === 0, "po částečném dobropisu jde opravit celá faktura");
+    await page.goto(base + "/app/faktury", { waitUntil: "networkidle" });
+    expect((await page.locator("main").innerText()).includes("Opravný daňový doklad"), "opravný doklad chybí v přehledu faktur");
+  }, page);
+
   await step("zakázka: ruční změna stavu, smazání; faktura zůstane v dokladech", async () => {
     // zakázka bez faktury: stav jde změnit ručně, „Zaplaceno“ bez faktury ne
     await page.goto(base + "/app/zakazky/nova", { waitUntil: "networkidle" });

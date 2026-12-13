@@ -128,11 +128,13 @@ export const INVOICE_HEADINGS = {
   invoice_non_payer: "Faktura",
   advance: "Zálohová faktura",
   ddpp: "Daňový doklad k přijaté platbě",
+  credit_note: "Opravný daňový doklad",
 } as const;
 
 export function invoiceHeading(s: InvoiceSnapshot): string {
   if (s.kind === "advance") return INVOICE_HEADINGS.advance;
   if (s.kind === "ddpp") return INVOICE_HEADINGS.ddpp;
+  if (s.kind === "credit_note") return INVOICE_HEADINGS.credit_note;
   return s.vatPayer ? INVOICE_HEADINGS.invoice : INVOICE_HEADINGS.invoice_non_payer;
 }
 
@@ -152,6 +154,13 @@ export function invoiceView(s: InvoiceSnapshot, m: DocumentMeta): DocumentView {
     totals.push({ label: "Základ daně", value: money(s.recap[0]?.base ?? 0) });
     totals.push({ label: `DPH ${s.recap[0]?.rate ?? 0} %`, value: money(s.recap[0]?.vat ?? 0) });
     totals.push({ label: "Přijatá platba", value: formatCzk(s.amountDue), strong: true });
+  } else if (s.kind === "credit_note") {
+    if (standard) {
+      totals.push({ label: "Snížení základu daně", value: money(s.recap.reduce((a, r) => a + r.base, 0)) });
+      totals.push({ label: "Snížení DPH", value: money(s.recap.reduce((a, r) => a + r.vat, 0)) });
+    }
+    if (s.rounding !== 0) totals.push({ label: "Zaokrouhlení", value: money(s.rounding) });
+    totals.push({ label: "Opravou celkem", value: formatCzk(s.amountDue), strong: true });
   } else {
     if (s.discount > 0) {
       totals.push({ label: "Mezisoučet", value: money(s.subtotal) });
@@ -195,11 +204,17 @@ export function invoiceView(s: InvoiceSnapshot, m: DocumentMeta): DocumentView {
   if (s.kind === "invoice" && s.vatPayer) meta.push({ label: "Datum zdan. plnění", value: formatDate(m.taxableDate) });
   if (s.kind === "ddpp") meta.push({ label: "Datum přijetí platby", value: formatDate(m.taxableDate) });
   if (s.kind === "ddpp" && s.relatedNumber) meta.push({ label: "K záloze", value: s.relatedNumber });
-  if (s.kind !== "ddpp") {
+  if (s.kind === "credit_note") {
+    meta.push({ label: "Datum zdan. plnění opravy", value: formatDate(m.taxableDate) });
+    if (s.relatedNumber) meta.push({ label: "Opravovaná faktura", value: s.relatedNumber });
+    if (s.relatedTaxableDate) meta.push({ label: "DUZP opravované faktury", value: formatDate(s.relatedTaxableDate) });
+    if (s.reason) meta.push({ label: "Důvod opravy", value: s.reason });
+  }
+  if (s.kind !== "ddpp" && s.kind !== "credit_note") {
     meta.push({ label: "Datum splatnosti", value: formatDate(m.dueDate) });
     meta.push({ label: "Forma úhrady", value: "Převodem na účet" });
   }
-  if (s.siteAddress && s.kind !== "ddpp") meta.push({ label: "Místo plnění", value: s.siteAddress });
+  if (s.siteAddress && s.kind !== "ddpp" && s.kind !== "credit_note") meta.push({ label: "Místo plnění", value: s.siteAddress });
 
   const priced = standard && s.kind !== "advance";
   return {
@@ -226,7 +241,7 @@ export function invoiceView(s: InvoiceSnapshot, m: DocumentMeta): DocumentView {
     recap,
     payment,
     notes: s.notes,
-    footer: s.kind === "ddpp" ? "Ceny jsou v Kč." : `Při platbě uveďte variabilní symbol ${vs}. Ceny jsou v Kč.`,
+    footer: s.kind === "ddpp" || s.kind === "credit_note" ? "Ceny jsou v Kč." : `Při platbě uveďte variabilní symbol ${vs}. Ceny jsou v Kč.`,
   };
 }
 
