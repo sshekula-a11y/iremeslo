@@ -1052,6 +1052,8 @@ async function svj(page, errors, st, tag) {
     reportPath = new URL(link).pathname;
   }, page);
 
+  await jakToFunguje(page, "/dum", "Obyvatelé hlásí závady");
+
   for (const p of ["/dum", "/dum/zavady", "/dum/opravy", "/dum/revize", "/dum/naklady", "/dum/rozpocet", "/dum/jednotky", "/dum/nastaveni"]) {
     await step(`SVJ: stránka ${p}`, () => checkPage(page, p, errors), page);
   }
@@ -1651,6 +1653,7 @@ async function moduly(page, errors, jobUrl, run) {
   await fakturaPlatce(page, run);
   await aresSamo(page);
   await zivnosti(page);
+  await jakToFunguje(page, "/app", "Poptávky vám přijdou e-mailem");
   await pruvodce(page, "pred");
   await obor(page);
   await pruvodce(page, "po");
@@ -2096,6 +2099,21 @@ async function clickMapPoint(page, svg, x, y) {
  * Průvodce pro novou firmu na přehledu (081): kroky specializace → oblast působení → ověření IČO.
  * Před nastavením oborů jsou první dva kroky nehotové, po nich hotové (ověření IČO závisí na ARES, jen se zobrazí).
  */
+/** Krátké „Jak to funguje“ na přehledu: nový uživatel ho vidí, „Rozumím, skrýt“ ho schová i po obnovení stránky. */
+async function jakToFunguje(page, path, text) {
+  await step(`Přehled ${path}: „Jak to funguje“ pro nové uživatele, skrytí`, async () => {
+    await page.goto(base + path, { waitUntil: "networkidle" });
+    const b = page.locator("[data-testid=jak-to-funguje]");
+    await b.waitFor({ timeout: 15000 });
+    expect((await b.locator("ol > li").count()) === 4 && (await b.innerText()).includes(text), `„Jak to funguje“: ${flat(await b.innerText()).slice(0, 200)}`);
+    await b.locator("[data-testid=jak-to-funguje-skryt]").click();
+    await b.waitFor({ state: "detached", timeout: 15000 });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForTimeout(500);
+    expect(await page.locator("[data-testid=jak-to-funguje]").count() === 0, "„Jak to funguje“ se po skrytí znovu ukázal");
+  }, page);
+}
+
 async function pruvodce(page, faze) {
   await step(`Přehled: průvodce „Začněte dostávat poptávky“ (${faze === "pred" ? "před nastavením" : "po nastavení"})`, async () => {
     await page.goto(base + "/app", { waitUntil: "networkidle" });

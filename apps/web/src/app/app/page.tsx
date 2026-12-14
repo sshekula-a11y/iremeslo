@@ -11,6 +11,15 @@ import { loadJobProfits, totals } from "@/lib/profit";
 import { toHundredths } from "@/lib/money";
 import { addDays, todayInPrague } from "@/lib/calendar";
 import { StartGuide } from "./StartGuide";
+import { HowItWorks, type HowStep } from "@/components/HowItWorks";
+
+/** Krátce, jak iRemeslo funguje pro řemeslníka – od poptávky po fakturu. */
+const HOW_FIRMA: HowStep[] = [
+  { title: "Poptávky vám přijdou e-mailem", text: "Podle specializací a krajů, které si nastavíte, vám pošleme nové poptávky zákazníků z vašeho okolí.", href: "/app/nastaveni#specializace", link: "Nastavit obory" },
+  { title: "Odpovíte nabídkou", text: "Cenu a termín pošlete přímo tady. Zákazník porovná nabídky a vybere – dostanete e-mail.", href: "/poptavky", link: "Veřejné poptávky" },
+  { title: "Z nabídky je zakázka", text: "Termíny v kalendáři, smlouva, předávací protokol a faktura s QR platbou – vše z jedné zakázky.", href: "/app/zakazky", link: "Zakázky" },
+  { title: "Peníze pod kontrolou", text: "Účtenky vyfotíte mobilem, náklady se přiřadí k zakázce a uvidíte, kolik jste skutečně vydělali.", href: "/app/vydaje", link: "Výdaje" },
+];
 
 /** Rychlé akce – nejčastější práce na jedno klepnutí (i na telefonu). */
 const QUICK: { href: string; label: string; icon: IconName }[] = [
@@ -160,6 +169,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/app">) {
           ))}
         </ul>
       </nav>
+
+      {company.role === "owner" && <HowItWorks id="firma" title="Jak iRemeslo funguje" steps={HOW_FIRMA} />}
 
       {company.role === "owner" && <StartGuide specializations={specializationCount ?? 0} areaSaved={!!guide?.saved} verified={!!guide?.verified} />}
 

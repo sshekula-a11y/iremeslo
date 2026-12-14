@@ -6,6 +6,15 @@ import { createClient } from "@/lib/supabase/server";
 import { toHundredths } from "@/lib/money";
 import { SITE_URL } from "@/lib/site";
 import { CopyLink } from "../CopyLink";
+import { HowItWorks, type HowStep } from "@/components/HowItWorks";
+
+/** Krátce, jak iRemeslo funguje pro SVJ – od hlášení závady po zaplacenou opravu. */
+const HOW_SVJ: HowStep[] = [
+  { title: "Obyvatelé hlásí závady", text: "Vyvěste ve vchodu plakát s QR kódem. Vlastníci a nájemníci přes něj nahlásí závadu i s fotkou, bez registrace. Každé hlášení vám přijde e-mailem." },
+  { title: "Ze závady oprava", text: "U závady založíte opravu a jedním formulářem poptáte řemeslníky z okolí. Nabídky porovnáte a vyberete.", href: "/dum/zavady", link: "Závady" },
+  { title: "Byty a vlastníci", text: "Zapište jednotky, podíly a vlastníky – závadu pak přiřadíte k bytu a rozpočet se rozpočítá podle podílů.", href: "/dum/jednotky", link: "Jednotky" },
+  { title: "Revize a peníze", text: "Revize hlídáme a připomeneme 30 a 7 dní předem. Náklady, příjmy a rozpočet domu máte na jednom místě.", href: "/dum/revize", link: "Revize" },
+];
 
 export const metadata: Metadata = { title: "Přehled" };
 
@@ -41,6 +50,7 @@ export default async function DumHome({ searchParams }: { searchParams: Promise<
           </ol>
         </div>
       )}
+      {!sp.vitejte && <HowItWorks id="svj" title="Jak iRemeslo funguje pro SVJ" steps={HOW_SVJ} />}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {tiles.map((x) => (
           <Link key={x.href} href={x.href} className="card p-4 hover:border-ink/30">
