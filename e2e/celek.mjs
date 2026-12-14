@@ -1079,6 +1079,10 @@ async function svj(page, errors, st, tag) {
   }, page);
 
   await step("SVJ: jednotka a vlastník", async () => {
+    // bez zapsaných jednotek nabídne formulář závady odkaz na jejich zapsání (ne výběr s jedinou položkou)
+    await checkPage(page, "/dum/zavady", errors);
+    const bez = page.locator("[data-testid=nova-zavada] [data-testid=zavada-bez-jednotek]");
+    expect(await bez.count() === 1 && await bez.locator("a[href='/dum/jednotky']").count() === 1, "závada bez jednotek: chybí odkaz Zapsat jednotky");
     await checkPage(page, "/dum/jednotky", errors);
     const f = page.locator("[data-testid=nova-jednotka]");
     await f.locator("input[name=label]").fill("12");
@@ -1098,6 +1102,9 @@ async function svj(page, errors, st, tag) {
     await page.reload({ waitUntil: "networkidle" });
     const text = flat(await page.locator("[data-testid=jednotky-seznam]").innerText());
     expect(text.includes("Jana Zkušební (vlastník)") && text.includes("685/10000"), `seznam jednotek: ${text.slice(0, 200)}`);
+    await checkPage(page, "/dum/zavady", errors);
+    const opts = flat(await page.locator("[data-testid=nova-zavada] select[name=unit]").innerText());
+    expect(opts.includes("Společné prostory") && opts.includes("Jednotka 12"), `výběr jednotky u závady: ${opts}`);
   }, page);
 
   await step("SVJ: neplatný odkaz pro hlášení ukáže srozumitelnou zprávu", async () => {

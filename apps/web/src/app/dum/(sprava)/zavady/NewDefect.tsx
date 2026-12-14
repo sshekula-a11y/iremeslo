@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useState } from "react";
 import { useFormAction } from "@/lib/use-form-action";
 import { DefectPhotoPicker } from "../../DefectPhotos";
@@ -11,6 +12,7 @@ export function NewDefect({ buildings, units }: { buildings: { id: string; name:
   const [busy, setBusy] = useState(false);
   const [building, setBuilding] = useState(buildings[0]?.id ?? "");
   const onBusy = useCallback((b: boolean) => setBusy(b), []);
+  const myUnits = units.filter((u) => u.building_id === building);
   const [state, form, pending] = useFormAction(createDefect, {} as SvjState);
   return (
     <form {...form} className="space-y-3" data-testid="nova-zavada">
@@ -25,11 +27,18 @@ export function NewDefect({ buildings, units }: { buildings: { id: string; name:
             </select></label>
         )}
         {buildings.length === 1 && <input type="hidden" name="building" value={building} />}
-        <label className="block"><span className="label">Jednotka (nepovinné)</span>
-          <select name="unit" className="field" defaultValue="">
-            <option value="">– společné prostory –</option>
-            {units.filter((u) => u.building_id === building).map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
-          </select></label>
+        {myUnits.length > 0 ? (
+          <label className="block"><span className="label">Byt / jednotka (nepovinné)</span>
+            <select name="unit" className="field" defaultValue="">
+              <option value="">Společné prostory (žádný byt)</option>
+              {myUnits.map((u) => <option key={u.id} value={u.id}>Jednotka {u.label}</option>)}
+            </select></label>
+        ) : (
+          <div data-testid="zavada-bez-jednotek"><span className="label">Byt / jednotka</span>
+            <p className="text-[14px] text-muted">V domě zatím nejsou zapsané žádné byty. Závada se zapíše ke společným prostorám.{" "}
+              <Link href="/dum/jednotky" className="font-semibold text-accent-ink underline">Zapsat jednotky</Link></p>
+            <input type="hidden" name="unit" value="" /></div>
+        )}
         <label className="block"><span className="label">Kde přesně</span>
           <input name="location" maxLength={120} className="field" placeholder="schodiště, 3. patro" /></label>
         <label className="block"><span className="label">Naléhavost</span>
