@@ -85,7 +85,7 @@ export function SvjAresFields() {
   return (
     <>
       <div className="block">
-        <label htmlFor="svj-adresa" className="label">Adresa domu</label>
+        <label htmlFor="svj-adresa" className="label">Adresa domu – ulice a číslo</label>
         <div className="relative">
           <input id="svj-adresa" className="field" role="combobox" aria-expanded={open && hits.length > 0} aria-controls={listId}
             aria-autocomplete="list" aria-activedescendant={open && hits[active] ? `${listId}-${active}` : undefined}

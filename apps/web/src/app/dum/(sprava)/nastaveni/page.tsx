@@ -4,6 +4,7 @@ import { SITE_URL } from "@/lib/site";
 import { newReportLink, saveBuilding, saveSvj, toggleReport } from "../../actions";
 import { DangerButton, Field, SvjForm } from "../../SvjForm";
 import { Team } from "./Team";
+import { BuildingAddressFields } from "../../BuildingAddressFields";
 
 export const metadata: Metadata = { title: "Dům a nastavení" };
 
@@ -26,11 +27,7 @@ export default async function SettingsPage() {
           <SvjForm action={saveBuilding} submit="Uložit dům">
             <input type="hidden" name="id" value={b.id} />
             <Field label="Název (vchod, dům)" name="name" defaultValue={b.name} maxLength={120} />
-            <div className="grid gap-2 sm:grid-cols-[1fr_1fr_7rem]">
-              <Field label="Ulice a číslo" name="street" defaultValue={b.street} required />
-              <Field label="Obec" name="city" defaultValue={b.city} required />
-              <Field label="PSČ" name="zip" defaultValue={b.zip ?? ""} />
-            </div>
+            <BuildingAddressFields street={b.street} city={b.city} zip={b.zip ?? ""} />
           </SvjForm>
           <div className="border-t border-line pt-3 text-[14px]">
             <p className="font-semibold">Odkaz pro hlášení závad {b.report_enabled ? "" : "(vypnuto)"}</p>
@@ -48,11 +45,7 @@ export default async function SettingsPage() {
         <h2 className="mb-3 font-display text-[18px] font-extrabold">Přidat další dům nebo vchod</h2>
         <SvjForm action={saveBuilding} submit="Přidat dům" reset>
           <Field label="Název" name="name" maxLength={120} placeholder="Vchod B" />
-          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_7rem]">
-            <Field label="Ulice a číslo" name="street" required />
-            <Field label="Obec" name="city" required />
-            <Field label="PSČ" name="zip" />
-          </div>
+          <BuildingAddressFields testid="dum-novy-vchod" />
         </SvjForm>
       </section>
       <Team svjId={svj.id} />

@@ -38,17 +38,19 @@ export async function completeSignUp(_prev: AuthState, form: FormData): Promise<
   const supabase = await createClient();
   const { error: loginError } = await supabase.auth.signInWithPassword(parsed.data);
   if (loginError) return { error: "Účet byl vytvořen, ale přihlášení se nezdařilo. Přihlaste se prosím." };
+  const invite = safeNext(form.get("next"), "");
+  const svj = invite === "/dum" || invite.startsWith("/dum/");
   // Doklad o souhlasu s obchodními podmínkami (verze a čas) – § 1753 OZ, archivace smlouvy (VOP čl. 2).
-  await supabase.auth.updateUser({ data: { terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() } });
+  // signup_app: účet pro SVJ – při dalším přihlášení bez založeného domu vede na /dum/novy, ne na zadání IČO firmy.
+  await supabase.auth.updateUser({ data: { terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString(), ...(svj ? { signup_app: "svj" } : {}) } });
   // Gratulace a další kroky jsou na stránce zadání IČO.
   // Řemeslník, který přišel z poptávky, se po zadání IČO vrátí zpět k ní.
   // Pozvaný zaměstnanec firmu nezakládá – vrátí se k pozvánce a připojí se k firmě.
-  const invite = safeNext(form.get("next"), "");
   if (/^\/pozvanka\?t=[0-9a-f]{40,64}$/.test(invite)) redirect(invite);
   // Pozvaný do výboru SVJ: zpět k pozvánce, přijme ji a otevře se dům.
   if (/^\/pozvanka-svj\?t=[0-9a-f]{64}$/.test(invite)) redirect(invite);
   // Výbor SVJ / správce: rovnou k založení společenství (iRemeslo SVJ), ne k IČO firmy.
-  if (invite === "/dum" || invite.startsWith("/dum/")) redirect("/dum/novy");
+  if (svj) redirect("/dum/novy");
   const back = inquiryReturn(form.get("next"));
   redirect(back ? `/registrace-firmy?vitejte=1&next=${encodeURIComponent(back)}` : "/registrace-firmy?vitejte=1");
 }

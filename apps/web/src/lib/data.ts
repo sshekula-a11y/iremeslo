@@ -8,6 +8,8 @@ export type Role = "owner" | "office" | "worker";
 export interface CurrentUser {
   id: string;
   email: string | null;
+  /** Registroval se přes iRemeslo SVJ (výbor / správce domu), ne jako řemeslník – zakládá společenství, ne firmu. */
+  svjSignup: boolean;
 }
 
 export interface ActiveCompany {
@@ -29,7 +31,8 @@ export async function requireUser(): Promise<CurrentUser> {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) redirect("/prihlaseni");
-  return { id: claims.sub, email: (claims.email as string | undefined) ?? null };
+  const meta = (claims.user_metadata ?? {}) as { signup_app?: unknown };
+  return { id: claims.sub, email: (claims.email as string | undefined) ?? null, svjSignup: meta.signup_app === "svj" };
 }
 
 /** Firma, ve které uživatel právě pracuje. Bez firmy → registrace firmy. */
@@ -43,9 +46,10 @@ export async function requireCompany(): Promise<ActiveCompany> {
   if (error) throw new Error(error.message);
   const rows = (data ?? []).filter((r) => r.companies);
   if (rows.length === 0) {
-    // Člen výboru SVJ bez firmy patří do iRemeslo SVJ.
+    // Člen výboru SVJ bez firmy patří do iRemeslo SVJ. Kdo se registroval pro SVJ a dům ještě nezaložil,
+    // jde k založení společenství (stačí adresa domu, IČO dohledáme), ne k zadání IČO firmy.
     const { count } = await supabase.from("svj_members").select("svj_id", { count: "exact", head: true }).eq("user_id", user.id);
-    redirect(count ? "/dum" : "/registrace-firmy");
+    redirect(count ? "/dum" : user.svjSignup ? "/dum/novy" : "/registrace-firmy");
   }
 
   const wanted = (await cookies()).get(COMPANY_COOKIE)?.value;
