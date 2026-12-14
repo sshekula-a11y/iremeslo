@@ -176,10 +176,18 @@ function db(fresh = false) {
 
 const COLS = "ico,name,obec,okres,nace,person,founded";
 
+/** Dočasný výpadek databáze (limit dotazu za studena, 52x z Cloudflare) – stojí za jeden další pokus. */
+const transient = (m: string) => /statement timeout|<!DOCTYPE|Connection timed out|fetch failed/i.test(m);
+
 export async function getDirectoryFirm(ico: string): Promise<DirectoryFirm | null> {
   if (!/^\d{8}$/.test(ico)) return null;
-  const { data, error } = await db().from("firm_directory").select(COLS).eq("ico", ico).maybeSingle();
-  if (error) throw new Error(`adresář: ${error.message}`);
+  const read = () => db().from("firm_directory").select(COLS).eq("ico", ico).maybeSingle();
+  let { data, error } = await read();
+  if (error && transient(error.message)) {
+    await new Promise((r) => setTimeout(r, 800));
+    ({ data, error } = await read());
+  }
+  if (error) throw new Error(`adresář: ${error.message.slice(0, 200)}`);
   return (data as DirectoryFirm | null) ?? null;
 }
 
@@ -258,7 +266,7 @@ export async function directoryIcos(id: string): Promise<string[]> {
   const args = { p_okres: o.code, p_part: Number(m[2]), p_size: SITEMAP_SIZE };
   let { data, error } = await db(true).rpc("directory_icos_okres", args);
   // Za studena (data mimo paměť databáze) může první čtení narazit na limit dotazu; podruhé už jsou data načtená.
-  if (error && /statement timeout/.test(error.message)) ({ data, error } = await db(true).rpc("directory_icos_okres", args));
+  if (error && transient(error.message)) ({ data, error } = await db(true).rpc("directory_icos_okres", args));
   if (error) throw new Error(`adresář: ${error.message}`);
   return (data as string[] | null) ?? [];
 }
