@@ -94,7 +94,7 @@ function CancelLink({ documentId }: { documentId: string }) {
   );
 }
 
-/** Vytvoří odkaz k podpisu: pošle ho e-mailem, nebo ho řemeslník zkopíruje či sdílí (SMS, WhatsApp…). */
+/** Vytvoří odkaz k podpisu: pošle ho e-mailem, nebo ho řemeslník zkopíruje či sdílí (vlastní zprávou). */
 function RemoteLink({ documentId, docTitle, defaultEmail, hadLink, onClose }: { documentId: string; docTitle: string; defaultEmail: string; hadLink: boolean; onClose: () => void }) {
   const [email, setEmail] = useState(defaultEmail);
   const [url, setUrl] = useState<string | null>(null);
@@ -111,7 +111,7 @@ function RemoteLink({ documentId, docTitle, defaultEmail, hadLink, onClose }: { 
       const res = await createSignLink(documentId, withEmail ? email : "");
       if (!res.ok) { setError(res.error); return; }
       setUrl(res.link);
-      setInfo(withEmail ? (res.emailed ? `Odkaz jsme poslali na ${email.trim()}.` : "E-mail se nepodařilo odeslat – pošlete odkaz jinak (SMS, WhatsApp).") : null);
+      setInfo(withEmail ? (res.emailed ? `Odkaz jsme poslali na ${email.trim()}.` : "E-mail se nepodařilo odeslat – zkopírujte odkaz a pošlete ho zákazníkovi sami.") : null);
     });
   };
   const copy = async () => {
@@ -144,7 +144,7 @@ function RemoteLink({ documentId, docTitle, defaultEmail, hadLink, onClose }: { 
             <button type="button" className="btn-primary" disabled={pending || !email.trim()} onClick={() => create(true)}>{pending ? "Posílám…" : "Poslat e-mailem"}</button>
           </div>
           <button type="button" className="text-[14px] font-semibold text-accent-ink hover:underline" disabled={pending} onClick={() => create(false)}>
-            Jen vytvořit odkaz (pošlu ho SMS nebo WhatsAppem)
+            Jen vytvořit odkaz (pošlu ho zákazníkovi sám)
           </button>
         </>
       ) : (
@@ -156,8 +156,6 @@ function RemoteLink({ documentId, docTitle, defaultEmail, hadLink, onClose }: { 
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-dark min-h-10 px-3 text-[14px]" onClick={copy}>{copied ? "Zkopírováno ✓" : "Kopírovat odkaz"}</button>
-            <a className="btn-ghost min-h-10 px-3 text-[14px]" href={`sms:?&body=${encodeURIComponent(message(url))}`}>Poslat SMS</a>
-            <a className="btn-ghost min-h-10 px-3 text-[14px]" href={`https://wa.me/?text=${encodeURIComponent(message(url))}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
             {canShare && <button type="button" className="btn-ghost min-h-10 px-3 text-[14px]" onClick={share}>Sdílet…</button>}
           </div>
           <p className="text-[13px] text-muted">Odkaz si uložte teď – z bezpečnostních důvodů ho později znovu nezobrazíme (můžete ale vytvořit nový).</p>

@@ -31,7 +31,7 @@ function Svg({ d }: { d: string }) {
 const HIGHLIGHTS = [
   { icon: "M3 8h3l2-3h8l2 3h3v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", title: "Účtenka z fotky", text: "Vyfoťte účtenku – dodavatele, částku i DPH přečteme za vás a započteme do nákladů zakázky." },
   { icon: "M3 17c3-1 4-6 6-6s1 5 3 5 3-6 5-6 2 3 4 3M3 21h18", title: "Podpis prstem", text: "Smlouvu o dílo nebo předávací protokol zákazník podepíše na vašem telefonu, nebo na dálku přes odkaz." },
-  { icon: "M5 12l4 4L19 6", title: "Nabídka přijatá jedním klepnutím", text: "Zákazník nabídku otevře z e-mailu nebo SMS a přijme ji. Zakázka se sama přepne a vám přijde e-mail." },
+  { icon: "M5 12l4 4L19 6", title: "Nabídka přijatá jedním klepnutím", text: "Zákazník nabídku otevře z e-mailu nebo z odkazu od vás a přijme ji. Zakázka se sama přepne a vám přijde e-mail." },
 ];
 
 /** Tmavý pruh s tím, co šetří nejvíc času na stavbě. */

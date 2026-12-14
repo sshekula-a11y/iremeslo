@@ -57,7 +57,7 @@ export const LANDINGS: Landing[] = [
     features: [
       { title: "Zakázka s kalkulací", text: "Práce, materiál, lidé a výdaje. Hned vidíte cenu, náklady, výdělek a marži – a varování, když marže klesne pod vaši hranici." },
       { title: "Nabídka, smlouva, faktura", text: "Ze zakázky vystavíte nabídku v PDF, smlouvu o dílo s předávacím protokolem a fakturu. Nic se nepřepisuje." },
-      { title: "Podpis prstem", text: "Zákazník podepíše na vašem telefonu, nebo na dálku přes odkaz z e-mailu či SMS. Podpis je v PDF s časem a otiskem dokladu." },
+      { title: "Podpis prstem", text: "Zákazník podepíše na vašem telefonu, nebo na dálku přes odkaz z e-mailu či zprávy od vás. Podpis je v PDF s časem a otiskem dokladu." },
       { title: "Nové zakázky z poptávek", text: "Poptávky zákazníků z vašeho oboru a kraje, upozornění e-mailem a nabídka přímo v systému." },
       { title: "Ziskovost a daně", text: "Obrat, zisk a marže po měsících, výdaje z vyfocených účtenek a hlídání limitu DPH a termínů." },
       { title: "Pro vás i partu", text: "Zaměstnanci vidí své zakázky a termíny, ne ceny ani zisk. Kalendář ukáže, kdo kde dělá." },

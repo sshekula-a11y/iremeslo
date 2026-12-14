@@ -198,7 +198,7 @@ export function JobForm({
   }
 
   // Poslat ke schválení: uloží zakázku, vystaví z ní nabídku (nebo použije stejnou nerozhodnutou) a pošle ji e-mailem.
-  // Bez e-mailu otevře nabídku s odkazem pro SMS / WhatsApp.
+  // Bez e-mailu otevře nabídku s odkazem ke zkopírování.
   function onApprove(withEmail = true) {
     const mail = withEmail ? approvalEmail.trim() : "";
     if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { setMessage({ ok: false, text: "Zkontrolujte e-mail zákazníka." }); return; }
@@ -519,7 +519,7 @@ export function JobForm({
               </button>
             </div>
             <button type="button" className="text-[14px] font-semibold text-accent-ink hover:underline" disabled={saving || quoting} onClick={() => onApprove(false)}>
-              {approvalEmail.trim() ? "Nebo místo e-mailu poslat odkaz přes SMS či WhatsApp" : "Nemám e-mail – vytvořit odkaz pro SMS nebo WhatsApp"}
+              {approvalEmail.trim() ? "Nebo jen vytvořit odkaz a poslat ho zákazníkovi sám" : "Nemám e-mail – jen vytvořit odkaz"}
             </button>
             {message && !message.ok && <p className="text-[13px] font-medium text-warn" role="alert">{message.text}</p>}
           </section>

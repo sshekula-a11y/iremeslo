@@ -11,7 +11,7 @@ export const FEATURES = [
   { title: "Cenové nabídky", text: "Profesionální PDF s logem za pár minut. Zákazník ji přes odkaz přijme jedním klepnutím, vám přijde e-mail." },
   { title: "Faktury", text: "Pro plátce i neplátce DPH, zálohy, QR Platba a ISDOC. Čísla dokladů jdou po sobě." },
   { title: "Smlouvy a listiny", text: "Smlouva o dílo, předávací protokol, dodací list se soupisem prací, reklamační protokol a dodatek ke smlouvě." },
-  { title: "Podpis prstem", text: "Zákazník podepíše listinu na vašem telefonu, nebo na dálku přes odkaz z e-mailu či SMS. Podpis je v PDF." },
+  { title: "Podpis prstem", text: "Zákazník podepíše listinu na vašem telefonu, nebo na dálku přes odkaz z e-mailu či zprávy od vás. Podpis je v PDF." },
   { title: "Upomínky a pokladna", text: "Upomínka i předžalobní výzva k neuhrazené faktuře, příjmové a výdajové pokladní doklady s přehledem pokladny." },
   { title: "Pro účetní i přechod", text: "Faktury v ZIP (PDF + ISDOC) pro účetní. Faktury a kontakty převezmete z jiného programu (ZIP, vCard, Excel)." },
   { title: "Kalendář a přehled", text: "Kdo, kde a kdy pracuje. Co čeká na platbu a kolik vyděláte na každé zakázce." },

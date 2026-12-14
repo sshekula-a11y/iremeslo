@@ -664,7 +664,8 @@ async function testy() {
     // e-mail zadaný u nového zákazníka se předvyplní
     expect((await box.locator("#approval-email").inputValue()) === `delivered+e2e-${st.run}-nabidka@resend.dev`, `e-mail zákazníka se nepředvyplnil: ${await box.locator("#approval-email").inputValue()}`);
     // s vyplněným e-mailem nesmí formulář tvrdit „Nemám e-mail“ (hlášení majitele)
-    expect(await box.getByText(/Nemám e-mail/).count() === 0 && await box.getByText(/Nebo místo e-mailu/).count() === 1, "u vyplněného e-mailu stojí „Nemám e-mail“");
+    expect(await box.getByText(/Nemám e-mail/).count() === 0 && await box.getByText(/Nebo jen vytvořit odkaz/).count() === 1, "u vyplněného e-mailu stojí „Nemám e-mail“");
+    expect(!/SMS|WhatsApp/.test(await box.innerText()), "formulář slibuje SMS/WhatsApp, které aplikace neposílá");
     await page.fill("input[aria-label='Popis práce']", "Výmalba stěn a stropů 2× (bílá)"); // neuložená změna se uloží sama
     await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?odeslano=1/, { timeout: 60000 }), box.getByRole("button", { name: "Poslat ke schválení" }).click()]);
     quoteDoc = new URL(page.url()).pathname;
@@ -688,11 +689,12 @@ async function testy() {
     await box.getByRole("button", { name: "Zapnout připomínky" }).click();
     await page.waitForFunction(() => /pošleme mu připomínku/.test(document.querySelector("[data-testid=pripominka-nabidky]")?.textContent ?? ""), null, { timeout: 30000 });
   }, page);
-  await step("odkaz na nabídku pro SMS / WhatsApp", async () => {
+  await step("odkaz na nabídku bez e-mailu (pošle ho řemeslník sám)", async () => {
     await visible(page, "button", /^Poslat znovu$/).click();
     await page.click("button:has-text('Jen vytvořit odkaz')");
     await page.waitForSelector("#quote-url", { timeout: 30000 });
     quoteUrl = await page.inputValue("#quote-url");
+    expect(!/SMS|WhatsApp/.test(await page.locator("main").innerText()), "stránka nabídky slibuje SMS/WhatsApp");
     expect(/\/nabidka\/[0-9a-f]+/.test(quoteUrl), `divný odkaz: ${quoteUrl}`);
   }, page);
   await step("zákazník nabídku přijme odkazem (bez přihlášení)", async () => {

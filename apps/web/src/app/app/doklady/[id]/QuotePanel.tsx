@@ -39,7 +39,7 @@ export function QuotePanel({ documentId, docTitle, customerEmail, status, cancel
       {justSent !== null && !d && l?.state === "active" && (
         justSent
           ? <p role="status" className="rounded-[10px] bg-ok-soft px-3 py-2 font-semibold text-ok" data-testid="nabidka-odeslana">✓ Nabídka odeslána ke schválení. Jakmile ji zákazník přijme nebo odmítne, přijde vám e-mail.</p>
-          : <p role="alert" className="rounded-[10px] bg-warn-soft px-3 py-2 text-[14px] text-warn">E-mail se nepodařilo odeslat. Klepněte na „Poslat znovu“, nebo pošlete odkaz SMS či WhatsAppem.</p>
+          : <p role="alert" className="rounded-[10px] bg-warn-soft px-3 py-2 text-[14px] text-warn">E-mail se nepodařilo odeslat. Klepněte na „Poslat znovu“, nebo zákazníkovi pošlete odkaz sami.</p>
       )}
       {d ? (
         <div className={`rounded-[10px] p-3 ${d.decision === "accepted" ? "bg-ok-soft" : "bg-warn-soft"}`} role="status">
@@ -142,7 +142,7 @@ function SendForm({ documentId, docTitle, defaultEmail, hadLink, onClose }: { do
       if (!res.ok) { setError(res.error); return; }
       pushEvent("quote_send", { send_channel: withEmail ? "email" : "link" });
       setUrl(res.link);
-      setInfo(withEmail ? (res.emailed ? `Nabídku jsme poslali na ${email.trim()}.` : "E-mail se nepodařilo odeslat – pošlete odkaz jinak (SMS, WhatsApp).") : null);
+      setInfo(withEmail ? (res.emailed ? `Nabídku jsme poslali na ${email.trim()}.` : "E-mail se nepodařilo odeslat – zkopírujte odkaz a pošlete ho zákazníkovi sami.") : null);
     });
   };
   const copy = async () => {
@@ -176,7 +176,7 @@ function SendForm({ documentId, docTitle, defaultEmail, hadLink, onClose }: { do
             <button type="button" className="btn-primary" disabled={pending || !email.trim()} onClick={() => send(true)}>{pending ? "Posílám…" : "Poslat e-mailem"}</button>
           </div>
           <button type="button" className="text-[14px] font-semibold text-accent-ink hover:underline" disabled={pending} onClick={() => send(false)}>
-            Jen vytvořit odkaz (pošlu ho SMS nebo WhatsAppem)
+            Jen vytvořit odkaz (pošlu ho zákazníkovi sám)
           </button>
         </>
       ) : (
@@ -188,8 +188,6 @@ function SendForm({ documentId, docTitle, defaultEmail, hadLink, onClose }: { do
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-dark min-h-10 px-3 text-[14px]" onClick={copy}>{copied ? "Zkopírováno ✓" : "Kopírovat odkaz"}</button>
-            <a className="btn-ghost min-h-10 px-3 text-[14px]" href={`sms:?&body=${encodeURIComponent(message(url))}`}>Poslat SMS</a>
-            <a className="btn-ghost min-h-10 px-3 text-[14px]" href={`https://wa.me/?text=${encodeURIComponent(message(url))}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
             {canShare && <button type="button" className="btn-ghost min-h-10 px-3 text-[14px]" onClick={share}>Sdílet…</button>}
           </div>
           <p className="text-[13px] text-muted">Odkaz si uložte teď – z bezpečnostních důvodů ho později znovu nezobrazíme (můžete ale poslat nový).</p>
