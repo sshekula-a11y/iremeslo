@@ -519,7 +519,7 @@ export function JobForm({
               </button>
             </div>
             <button type="button" className="text-[14px] font-semibold text-accent-ink hover:underline" disabled={saving || quoting} onClick={() => onApprove(false)}>
-              Nemám e-mail – vytvořit odkaz pro SMS nebo WhatsApp
+              {approvalEmail.trim() ? "Nebo místo e-mailu poslat odkaz přes SMS či WhatsApp" : "Nemám e-mail – vytvořit odkaz pro SMS nebo WhatsApp"}
             </button>
             {message && !message.ok && <p className="text-[13px] font-medium text-warn" role="alert">{message.text}</p>}
           </section>

@@ -663,6 +663,8 @@ async function testy() {
     const box = page.getByTestId("poslat-ke-schvaleni");
     // e-mail zadaný u nového zákazníka se předvyplní
     expect((await box.locator("#approval-email").inputValue()) === `delivered+e2e-${st.run}-nabidka@resend.dev`, `e-mail zákazníka se nepředvyplnil: ${await box.locator("#approval-email").inputValue()}`);
+    // s vyplněným e-mailem nesmí formulář tvrdit „Nemám e-mail“ (hlášení majitele)
+    expect(await box.getByText(/Nemám e-mail/).count() === 0 && await box.getByText(/Nebo místo e-mailu/).count() === 1, "u vyplněného e-mailu stojí „Nemám e-mail“");
     await page.fill("input[aria-label='Popis práce']", "Výmalba stěn a stropů 2× (bílá)"); // neuložená změna se uloží sama
     await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?odeslano=1/, { timeout: 60000 }), box.getByRole("button", { name: "Poslat ke schválení" }).click()]);
     quoteDoc = new URL(page.url()).pathname;
