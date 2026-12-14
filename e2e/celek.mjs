@@ -155,6 +155,7 @@ async function verejne() {
     await checkPage(page, "/svj", errors);
     const a = page.locator("main a[href*='next=/dum/novy']").first();
     expect(await a.count() === 1, "na /svj chybí odkaz na založení SVJ");
+    expect(await page.locator("[data-testid=svj-prihlaseni][href='/prihlaseni?next=/dum']").isVisible(), "na /svj chybí tlačítko Přihlásit se");
     await page.goto(base + "/dum/zavady", { waitUntil: "networkidle" });
     expect(/\/prihlaseni/.test(page.url()), `/dum bez přihlášení: ${page.url()}`);
   }, page);

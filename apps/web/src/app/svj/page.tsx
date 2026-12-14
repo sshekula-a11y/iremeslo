@@ -60,6 +60,7 @@ export default function SvjPage() {
         lead="Pro výbory SVJ a správce bytových domů. Jednotky a vlastníci, závady s fotkou přes QR kód, opravy, poptávky dodavatelům, revize s upozorněním, náklady a rozpočet.">
         <Link href={START} className="btn-primary">Založit SVJ zdarma</Link>
         <Link href="/poptavky/nova" className="btn border border-white/20 text-white hover:bg-white/10">Poptat opravu už dnes</Link>
+        <Link href="/prihlaseni?next=/dum" data-testid="svj-prihlaseni" className="btn border border-white/20 text-white hover:bg-white/10">Už máte účet? Přihlásit se</Link>
       </PageHero>
 
       <div className="mx-auto max-w-6xl px-5">
