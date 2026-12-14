@@ -8,6 +8,8 @@ import { catalogNode, categoryByPath } from "@/lib/catalog/server";
 import { catalogHref } from "@/lib/catalog";
 import { OKRESY } from "@/lib/directory";
 import { providerCount, resolvePlace } from "@/lib/places";
+import { aresHref, registryNaceLabel, searchRegistry } from "@/lib/registry";
+import { mapyConfigured, mapyHref, searchMapy } from "@/lib/mapy";
 
 export async function generateMetadata({ searchParams }: PageProps<"/hledat">): Promise<Metadata> {
   const sp = await searchParams;
@@ -40,7 +42,11 @@ export default async function SearchPage({ searchParams }: PageProps<"/hledat">)
   const breadcrumb = node && !("redirect" in node) ? node.breadcrumbs.map((b) => b.name).join(" › ") : cat?.name ?? "";
   const place = misto ? await resolvePlace(misto) : null;
   const region = place?.region ?? null;
-  const count = cat ? await providerCount(cat.id, region) : 0;
+  const [count, registry, mapy] = await Promise.all([
+    cat ? providerCount(cat.id, region) : Promise.resolve(0),
+    cat && place ? searchRegistry(cat.id, place) : Promise.resolve(null),
+    cat && place?.city && mapyConfigured() ? searchMapy(cat.name, place.city) : Promise.resolve([]),
+  ]);
   const okres = place?.okres ? OKRESY.find((o) => o.code === place.okres) : undefined;
   const where = place?.city || place?.zip || "";
 
@@ -92,6 +98,58 @@ export default async function SearchPage({ searchParams }: PageProps<"/hledat">)
               <Link href={formHref} className="btn-primary" data-testid="hledat-poptat">Zadat poptávku zdarma</Link>
               <Link href={catalogHref(cat.path)} className="btn border border-line hover:bg-paper">O oboru {cat.name}</Link>
             </div>
+          </section>
+        )}
+
+        {cat && registry && registry.items.length > 0 && (
+          <section className="card p-5 sm:p-6" aria-labelledby="registr" data-testid="hledat-registr">
+            <h2 id="registr" className="font-display text-[20px] font-extrabold">
+              Další firmy z oboru {registry.local > 0 && place?.city ? <>v obci {place.city}</> : okres ? <>v okrese {okres.name}</> : region ? REGION_IN[region] : null}
+            </h2>
+            <p className="mt-1 text-[14px] text-muted">
+              Z veřejného registru ekonomických subjektů (ČSÚ/ARES) podle převažující činnosti – {registry.total.toLocaleString("cs-CZ")}&nbsp;{registry.total === 1 ? "subjekt" : registry.total < 5 ? "subjekty" : "subjektů"}.
+              Nejsou registrované na iRemeslo a jejich práci jsme neověřovali; poptávku jim pošlete sami.
+            </p>
+            <ul className="mt-4 divide-y divide-line">
+              {registry.items.map((f) => (
+                <li key={f.ico} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5" data-testid="registr-firma">
+                  <span className="min-w-0">
+                    {f.src === "adresar"
+                      ? <Link href={`/firma/${f.ico}`} className="font-semibold text-ink hover:text-accent-ink hover:underline">{f.name}</Link>
+                      : <span className="font-semibold">{f.name}</span>}
+                    <span className="block text-[13px] text-muted">{[f.obec, registryNaceLabel(f.nace)].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <a href={aresHref(f.ico)} target="_blank" rel="noopener noreferrer nofollow" className="shrink-0 text-[13px] text-muted underline hover:text-accent-ink">IČO {f.ico}</a>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[12px] text-muted">
+              Jste v seznamu a nechcete tu být? Napište na <a href="mailto:info@iremeslo.cz" className="underline">info@iremeslo.cz</a> – záznam skryjeme.
+              Řemeslník registrovaný na iRemeslo dostává poptávky přímo e-mailem: <Link href="/prihlaseni?rezim=registrace" className="underline">zaregistrovat firmu</Link>.
+            </p>
+          </section>
+        )}
+
+        {cat && mapy.length > 0 && (
+          <section className="card p-5 sm:p-6" aria-labelledby="mapy" data-testid="hledat-mapy">
+            <h2 id="mapy" className="font-display text-[20px] font-extrabold">Na mapě {place?.city ? <>– {place.city}</> : null}</h2>
+            <p className="mt-1 text-[14px] text-muted">
+              Provozovny z Mapy.com. Nejsou registrované na iRemeslo a jejich práci jsme neověřovali; kontakt najdete po otevření na mapě.
+            </p>
+            <ul className="mt-4 divide-y divide-line">
+              {mapy.map((m) => (
+                <li key={`${m.name}|${m.lon},${m.lat}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5" data-testid="mapy-firma">
+                  <span className="min-w-0">
+                    <span className="font-semibold">{m.name}</span>
+                    <span className="block text-[13px] text-muted">{[m.location, m.label].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <a href={mapyHref(m)} target="_blank" rel="noopener noreferrer nofollow" className="shrink-0 text-[13px] text-muted underline hover:text-accent-ink">Otevřít na mapě</a>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[12px] text-muted" data-testid="mapy-zdroj">
+              Zdroj: <a href="https://mapy.com" target="_blank" rel="noopener noreferrer" className="underline">Mapy.com</a> © Seznam.cz, a.s.
+            </p>
           </section>
         )}
 

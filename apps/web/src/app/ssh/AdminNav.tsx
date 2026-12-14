@@ -16,6 +16,7 @@ const ITEMS = [
   { href: "/ssh/chyby", label: "Chyby" },
   { href: "/ssh/hodnoceni", label: "Hodnocení" },
   { href: "/ssh/ai", label: "AI" },
+  { href: "/ssh/mapy", label: "Mapy.com" },
 ];
 
 export function AdminNav() {

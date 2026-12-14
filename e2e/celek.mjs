@@ -139,6 +139,18 @@ async function verejne() {
     await page.evaluate(() => localStorage.removeItem("iremeslo-poptavka-koncept"));
     const href2 = await page.locator("[data-testid=hledat-poptat]").getAttribute("href");
     expect(/psc=602\+00/.test(href2) && /kraj=jihomoravsky/.test(href2), `PSČ se nepřevedlo na kraj: ${href2}`);
+    // firmy z registru ČSÚ/ARES pro obory mimo stavebnictví (autoservisy v Brně)
+    await page.goto(base + "/hledat?sluzba=auto-moto/autoservisy&misto=Brno", { waitUntil: "domcontentloaded" });
+    const reg = page.locator("[data-testid=hledat-registr]");
+    expect(await reg.count() === 1, "na /hledat chybí firmy z registru (autoservisy Brno)");
+    const regN = await reg.locator("[data-testid=registr-firma]").count();
+    expect(regN >= 5 && regN <= 20, `firem z registru je ${regN}, čekáno 5–20`);
+    expect(/Brno/.test(await reg.locator("[data-testid=registr-firma]").first().innerText()), "první firma z registru není z Brna");
+    expect(/ares\.gov\.cz\/ekonomicke-subjekty\?ico=\d{8}/.test(await reg.locator("[data-testid=registr-firma] a[href*='ares.gov.cz']").first().getAttribute("href") ?? ""), "chybí odkaz IČO do ARES");
+    // Mapy.com jen s klíčem a vždy s uvedením zdroje
+    const mapyN = await page.locator("[data-testid=hledat-mapy]").count();
+    if (mapyN) expect(await page.locator("[data-testid=mapy-zdroj]").count() === 1 && await page.locator("[data-testid=mapy-firma]").count() > 0, "blok Mapy.com bez firem nebo bez uvedení zdroje");
+    console.log(`  registr: ${regN} firem, Mapy.com: ${mapyN ? "zapnuto" : "bez klíče (vypnuto)"}`);
     await page.goto(base + "/hledat?sluzba=neexistuje-e2e", { waitUntil: "domcontentloaded" });
     expect(await page.locator("[data-testid=hledat-nezname]").count() === 1 && await page.locator("[data-testid=hledat-formular]").count() === 1, "neznámá služba bez nápovědy a formuláře");
   }, page);
@@ -441,7 +453,7 @@ async function katalog(page, errors) {
   expect((await fetch(`${base}/api/admin/categories`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Hack" }) })).status >= 400, "anonym nesmí zakládat kategorie");
   expect((await fetch(`${base}/ssh/katalog`, { redirect: "manual" })).status !== 200, "/ssh/katalog bez přihlášení");
   expect((await fetch(`${base}/api/ucetni/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "Ahoj" }] }) })).status === 401, "AI účetní bez přihlášení má vrátit 401");
-  for (const p of ["/ssh/katalog/formulare", "/ssh/katalog/nova?typ=pod", "/ssh/katalog/export?format=csv"]) {
+  for (const p of ["/ssh/katalog/formulare", "/ssh/katalog/nova?typ=pod", "/ssh/katalog/export?format=csv", "/ssh/mapy"]) {
     expect((await fetch(`${base}${p}`, { redirect: "manual" })).status !== 200, `${p} bez přihlášení`);
   }
 }

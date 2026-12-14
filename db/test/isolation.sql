@@ -2343,6 +2343,27 @@ select t_eq((select count(*) from firm_directory where ico = '00000019'), 0, 'ad
 select t_eq((select n from firm_directory_okres where okres = 'CZ0642'), 0, 'adresář: skrytí sníží počet v okrese');
 reset role;
 
+-- ---------- registr firem pro hledání „služba + místo“ (105) ----------
+insert into firm_registry (ico, name, obec, okres, nace, person) values
+  ('00000051', 'TEST autoservis Brno', 'Brno', 'CZ0642', '45200', false),
+  ('00000060', 'TEST autoservis Kuřim', 'Kuřim', 'CZ0643', '45200', false),
+  ('00000078', 'TEST autoservis v likvidaci', 'Brno', 'CZ0642', '45200', false),
+  ('00000086', 'TEST doprava Brno', 'Brno', 'CZ0642', '49410', false);
+insert into firm_directory (ico, name, obec, okres, nace, person) values
+  ('00000094', 'TEST elektro Brno', 'Brno', 'CZ0642', '43210', true);
+select id as cat_auto from categories where path = 'auto-moto/autoservisy' \gset
+select id as cat_elektro from categories where path = 'remeslne-prace/elektrikari' \gset
+set role anon;
+select t_eq((public.search_registry(:'cat_auto', 'Brno', 'CZ0642')->>'total')::int, 1, 'registr: autoservis v okrese, bez jiných oborů a firem v likvidaci');
+select t_text((public.search_registry(:'cat_auto', 'Brno', 'CZ0642')->'items'->0->>'src'), 'registr', 'registr: zdroj výsledku');
+select t_eq((public.search_registry(:'cat_auto', null, null, 'jihomoravsky')->>'total')::int, 2, 'registr: jen kraj (z PSČ) → celý kraj');
+select t_eq((public.search_registry(:'cat_auto', null, null, null)->>'total')::int, 0, 'registr: bez místa nic');
+select t_text((public.search_registry(:'cat_elektro', 'Brno', 'CZ0642')->'items'->0->>'ico'), '00000094', 'registr: stavební obor z adresáře');
+select t_fails($q$insert into firm_registry (ico, name, okres) values ('00000108', 'x', 'CZ0642')$q$, 'registr: návštěvník nic nepřidá');
+select hide_directory_firm('00000051');
+select t_eq((public.search_registry(:'cat_auto', 'Brno', 'CZ0642')->>'total')::int, 0, 'registr: skrytí na žádost platí i pro registr');
+reset role;
+
 -- ---------- hledání „služba + místo“ (IR-06) ----------
 select app.directory_obce_refresh();
 set role anon;
