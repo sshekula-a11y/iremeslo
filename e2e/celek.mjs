@@ -1241,7 +1241,7 @@ async function svj(page, errors, st, tag) {
     await page.reload({ waitUntil: "networkidle" });
     const row2 = page.locator("[data-testid=revize-seznam] details").filter({ hasText: "Revize elektroinstalace" }).first();
     const sum2 = flat(await row2.locator("summary").innerText());
-    expect(sum2.includes(fmtIso(isoDate(n))) && sum2.includes(`naposledy ${fmtIso(today)}`), `po zapsání provedení: ${sum2}`);
+    expect(sum2.includes(fmtIso(isoDate(n))) && sum2.includes(`naposledy ${fmtIso(isoDate(new Date()))}`), `po zapsání provedení: ${sum2}`);  // dnešek až teď – test může běžet přes půlnoc
     await row2.locator("summary").click();
     await row2.locator("[data-testid=revize-priloha]").setInputFiles(await pdfFile(`revize-${tag}.pdf`, "<h1>Revizní zpráva</h1>"));
     await row2.locator("[data-testid=prilohy] a", { hasText: `revize-${tag}.pdf` }).waitFor({ timeout: 60000 });
