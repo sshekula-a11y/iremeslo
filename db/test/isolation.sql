@@ -438,6 +438,8 @@ select admin_set_user_banned('00000000-0000-0000-0000-00000000000b', true, 'zneu
 select t_eq((select count(*)::int from admin_users('majitel-b') where banned), 1, 'uživatel je zablokovaný');
 select admin_set_user_banned('00000000-0000-0000-0000-00000000000b', false, 'omyl') \g /dev/null
 select t_eq((select count(*)::int from admin_users('majitel-b') where banned), 0, 'uživatel je odblokovaný');
+select t_eq((select count(*)::int from admin_users('majitel-b') u, jsonb_array_elements(u.companies) c
+  where c ->> 'plan' is not null and c ->> 'status' = 'active'), 1, 'seznam uživatelů ukáže tarif firmy');
 select t_eq((select count(*)::int from admin_actions_recent(50)), 5, 'každý zásah je v záznamu (režim, 2 platby, blokace, odblokování)');
 
 reset role;
@@ -566,8 +568,10 @@ select t_text((select admin_email_settings() ->> 'key_hint'), '…cdef', 'klíč
 select t_text((select admin_email_settings() ->> 'site_url'), 'https://iremeslo.cz', 'adresa webu bez lomítka na konci');
 select t_text((select admin_send_test_email('test@example.cz')::text), 'true', 'zkušební e-mail odeslán');
 select t_eq((select jsonb_array_length(admin_email_settings() -> 'log') >= 3)::int, 1, 'log odeslaných e-mailů');
+select t_eq((select count(*)::int from admin_users('') where id = :'new_user' and unverified), 1, 'seznam uživatelů ukáže nepotvrzený účet');
 select admin_verify_user(:'new_user') \g /dev/null
 select t_eq((select (admin_email_settings() ->> 'unverified_count')::int), 0, 'provozovatel může e-mail potvrdit ručně');
+select t_eq((select count(*)::int from admin_users('') where id = :'new_user' and unverified), 0, 'po aktivaci už účet není nepotvrzený');
 
 -- úklid: nepotvrzený účet bez firmy po 7 dnech zmizí, s firmou zůstane
 reset role;

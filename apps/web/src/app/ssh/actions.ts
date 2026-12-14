@@ -123,7 +123,8 @@ export async function verifyUserEmail(_: AdminState, form: FormData): Promise<Ad
   const { error } = await supabase.rpc("admin_verify_user", { p_user: user.data });
   if (error) return fail(error, "Nepodařilo se uložit.");
   revalidatePath("/ssh/emaily");
-  return { ok: true, message: "Potvrzeno." };
+  revalidatePath("/ssh/uzivatele");
+  return { ok: true, message: "Účet je aktivní." };
 }
 
 // ---------------------------------------------------------------------------
