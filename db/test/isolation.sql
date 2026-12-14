@@ -1534,6 +1534,23 @@ select t_text(get_quote(:'q_token') #>> '{document,number}', 'CN-2026-001', 'zá
 select t_fails('select count(*) from app.quote_links', 'odkazy nejsou čitelné bez funkce');
 select t_fails(format('select decide_quote(%L, %L, %L)', :'q_token', 'accepted', 'J'), 'přijetí bez jména neprojde');
 select t_fails(format('select decide_quote(%L, %L, %L)', :'q_token', 'maybe', 'Jan Novák'), 'neznámé rozhodnutí neprojde');
+-- dotaz k nabídce (104)
+select t_fails(format('select ask_quote(%L, %L, %L)', :'q_token', 'cena', 'abc'), 'prázdný dotaz neprojde');
+select t_fails(format('select ask_quote(%L, %L, %L)', :'q_token', 'nevim', 'Kdy můžete začít?'), 'neznámé téma dotazu neprojde');
+select t_fails(format('select ask_quote(%L, %L, %L)', 'a' || repeat('0', 63), 'cena', 'Kdy můžete začít?'), 'dotaz přes vymyšlený odkaz neprojde');
+select t_fails(format('select ask_quote(%L, %L, %L, %L, %L)', :'q_token', 'cena', 'Kdy můžete začít?', 'Jan', 'neni-email'), 'dotaz s neplatným e-mailem neprojde');
+select t_text(ask_quote(:'q_token', 'realizace', 'Kdy můžete začít a jak dlouho to potrvá?', 'Jan Novák', null, '777 123 456') ->> 'ok', 'true', 'zákazník pošle dotaz k nabídce');
+select t_fails('select count(*) from app.quote_questions', 'dotazy nejsou čitelné bez funkce');
+reset role;
+select t_eq((select count(*)::int from app.quote_questions where document_id = :'cn1' and email = 'delivered+nabidka@resend.dev'), 1, 'dotaz se uloží s e-mailem, kam přišla nabídka');
+select t_eq((select count(*)::int from app.quote_links where document_id = :'cn1' and reminder_of is null and not reminders_off), 0, 'po dotazu se připomínky nabídky zastaví');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq(jsonb_array_length(quote_status(:'cn1') -> 'questions'), 1, 'firma vidí dotaz u nabídky');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_eq((quote_status(:'cn1') is null)::int, 1, 'cizí firma dotaz nevidí');
+reset role;
+set role anon;
 select t_text(decide_quote(:'q_token', 'accepted', 'Jan Novák', 'Začít prosím v pondělí') ->> 'decision', 'accepted', 'zákazník nabídku přijme');
 select t_fails(format('select decide_quote(%L, %L, %L)', :'q_token', 'rejected', 'Jan Novák'), 'o nabídce nejde rozhodnout podruhé');
 select t_text(get_quote(:'q_token') ->> 'state', 'accepted', 'po přijetí odkaz ukazuje přijatou nabídku');

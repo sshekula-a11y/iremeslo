@@ -26,6 +26,7 @@ const FILE_PREFIX: Record<string, string> = {
   contract: "Smlouva-o-dilo", handover: "Predavaci-protokol", delivery: "Dodaci-list", cash_in: "Prijmovy-pokladni-doklad",
   cash_out: "Vydajovy-pokladni-doklad", reminder: "Upominka", claim: "Reklamacni-protokol", amendment: "Dodatek",
 };
+const QUESTION_TOPICS: Record<string, string> = { realizace: "termín a realizace", cena: "cena a platba", rozsah: "rozsah prací a materiál", jine: "jiný dotaz" };
 const METHOD_LABELS: Record<string, string> = { bank: "převodem", cash: "hotově", card: "kartou", other: "jinak" };
 
 export default async function DocumentPage({ params, searchParams }: PageProps<"/app/doklady/[id]">) {
@@ -88,6 +89,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
     if (r) link = { state: r.state, sentTo: r.sent_to, expires: formatDate(r.expires_at.slice(0, 10)), opened: r.opened_at ? formatDate(r.opened_at.slice(0, 10)) : null };
   }
   let quote: QuoteStatus | null = null;
+  let questions: { topic: string; question: string; name: string | null; email: string | null; phone: string | null; at: string }[] = [];
   let quoteEmail = party.customer?.email ?? "";
   if (doc.type === "quote") {
     // Nabídka má údaje zákazníka z doby vystavení; e-mail doplněný u zákazníka později předvyplníme taky.
@@ -99,7 +101,9 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
     const { data } = await (await createClient()).rpc("quote_status", { p_document: doc.id });
     const q = data as { version: number; link: { state: NonNullable<QuoteStatus["link"]>["state"]; sent_to: string | null; created_at: string; expires_at: string; opened_at: string | null; newer: string | null;
         reminders?: { sent: number; last: string | null; off: boolean; next: string | null } } | null;
-      decision: { decision: "accepted" | "rejected"; name: string; note: string | null; decided_at: string } | null } | null;
+      decision: { decision: "accepted" | "rejected"; name: string; note: string | null; decided_at: string } | null;
+      questions?: { topic: string; question: string; name: string | null; email: string | null; phone: string | null; at: string }[] } | null;
+    questions = q?.questions ?? [];
     const when = (ts: string) => new Date(ts).toLocaleString("cs-CZ", { timeZone: "Europe/Prague", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
     if (q) quote = {
       version: q.version,
@@ -284,6 +288,27 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
         status={canceled ? "canceled" : quote?.decision?.decision ?? doc.status} blockedBy={blockedBy} jobId={doc.jobId} />}
       {quote && <QuotePanel documentId={doc.id} docTitle={`cenovou nabídku ${doc.number}`} customerEmail={quoteEmail} status={quote} canceled={doc.status === "canceled"}
         jobId={doc.jobId} autoOpen={sp.poslat === "1"} justSent={sp.odeslano === "1" ? true : sp.odeslano === "0" ? false : null} />}
+      {questions.length > 0 && (
+        <section className="card p-4" aria-label="Dotazy zákazníka" data-testid="dotazy-k-nabidce">
+          <h2 className="font-semibold">Dotazy zákazníka k nabídce ({questions.length})</h2>
+          <p className="text-[13px] text-muted">Každý dotaz vám přišel e-mailem – odpovězte na něj, odpověď půjde zákazníkovi. Když je potřeba něco změnit, upravte zakázku a pošlete novou verzi nabídky.</p>
+          <ul className="mt-3 space-y-3">
+            {questions.map((q, i) => (
+              <li key={i} className="rounded-[10px] bg-paper p-3 ring-1 ring-line">
+                <p className="text-[13px] text-muted">
+                  {new Date(q.at).toLocaleString("cs-CZ", { timeZone: "Europe/Prague", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                  {" · "}{QUESTION_TOPICS[q.topic] ?? q.topic}{q.name ? ` · ${q.name}` : ""}
+                </p>
+                <p className="mt-1 whitespace-pre-line text-[15px]">{q.question}</p>
+                <p className="mt-1 text-[13px]">
+                  {q.email && <a href={`mailto:${q.email}?subject=${encodeURIComponent(`Re: dotaz k nabídce ${doc.number}`)}`} className="font-semibold text-accent-ink underline">Odpovědět e-mailem</a>}
+                  {q.phone && <>{q.email ? " · " : ""}<a href={`tel:${q.phone.replace(/[^0-9+]/g, "")}`} className="font-semibold text-accent-ink underline">Zavolat {q.phone}</a></>}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {signable && <SignPanel documentId={doc.id} docTitle={`${DOC_TYPE_LABELS[doc.type]} ${doc.number}`} slots={slots} defaultPlace={party.supplier?.city ?? ""} customerEmail={quoteEmail} link={link} />}
       <DocumentPaper v={doc.view} />
     </div>

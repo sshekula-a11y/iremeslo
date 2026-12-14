@@ -702,6 +702,13 @@ async function testy() {
     const { page: z, errors: ze } = await newPage();
     const path = new URL(quoteUrl).pathname;
     await checkPage(z, path, ze);
+    // dotaz k nabídce (termín, cena, rozsah…) – firmě přijde e-mail, přijmout jde i potom
+    await z.click("[data-testid=dotaz-otevrit]");
+    await z.selectOption("#q-topic", "realizace");
+    await z.fill("#q-question", "Kdy můžete začít a jak dlouho práce potrvá?");
+    await z.fill("#q-phone", "777 123 456");
+    await z.click("[data-testid=dotaz-odeslat]");
+    await z.locator("[data-testid=dotaz-odeslan]").waitFor({ timeout: 30000 });
     await z.click("button:has-text('Přijmout nabídku')");
     await z.fill("#q-name", "Jan Zákazník");
     await z.click("button:has-text('Potvrdit přijetí')");
@@ -722,6 +729,8 @@ async function testy() {
   }, page);
   await step("přijatou nabídku jde upravit (odkaz do zakázky)", async () => {
     await page.goto(base + quoteDoc, { waitUntil: "networkidle" });
+    const q = await page.locator("[data-testid=dotazy-k-nabidce]").innerText();
+    expect(/Kdy můžete začít/.test(q) && /termín a realizace/.test(q) && /777 123 456/.test(q), `firma nevidí dotaz zákazníka: ${q.slice(0, 300)}`);
     await Promise.all([page.waitForURL(/\/app\/zakazky\/[0-9a-f-]{36}/, { timeout: 30000 }), page.getByTestId("upravit-nabidku").click()]);
     expect(/upravenou nabídku/.test(await page.getByTestId("poslat-ke-schvaleni").innerText()), "u zakázky chybí poslání upravené nabídky");
   }, page);
@@ -994,6 +1003,12 @@ async function svj(page, errors, st, tag) {
     await page.goto(base + "/dum", { waitUntil: "networkidle", timeout: 90000 });
     expect(new URL(page.url()).pathname === "/dum/novy", `bez SVJ vede /dum na ${page.url()}`);
     const f = page.locator("[data-testid=svj-novy]");
+    // IČO → název a adresa z ARES (jen načtení veřejného záznamu ČNB, nic se neuloží; IČO pak vymažeme)
+    await f.locator("input[name=ico]").fill("48136450");
+    await page.waitForFunction(() => /ARES/.test(document.querySelector("[data-testid=svj-ares]")?.textContent ?? "") && !/Načítám/.test(document.querySelector("[data-testid=svj-ares]")?.textContent ?? ""), null, { timeout: 30000 });
+    expect(/národní banka/i.test(await f.locator("input[name=name]").inputValue()), `SVJ: z ARES se nenačetl název: ${await page.locator("[data-testid=svj-ares]").innerText()}`);
+    expect((await f.locator("input[name=city]").inputValue()).length > 1, "SVJ: z ARES se nenačetla obec");
+    await f.locator("input[name=ico]").fill("");
     await f.locator("input[name=name]").fill(SVJ_NAME);
     await f.locator("input[name=street]").fill("Zkušební 12");
     await f.locator("input[name=city]").fill("Brno");

@@ -4,7 +4,8 @@ import { requireUser } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { Logo } from "@/components/Logo";
 import { createSvj } from "../actions";
-import { Field, SvjForm } from "../SvjForm";
+import { SvjForm } from "../SvjForm";
+import { SvjAresFields } from "./SvjAresFields";
 
 export const metadata: Metadata = { title: "Založit společenství · iRemeslo SVJ", robots: { index: false } };
 
@@ -23,17 +24,7 @@ export default async function NewSvjPage() {
         </p>
         <div className="card mt-5 p-5">
           <SvjForm action={createSvj} submit="Založit a pokračovat" testid="svj-novy">
-            <Field label="Název společenství" name="name" required minLength={2} maxLength={200} placeholder="Společenství vlastníků Lipová 12, Brno" />
-            <Field label="IČO (nepovinné)" name="ico" inputMode="numeric" maxLength={10} placeholder="8 číslic" />
-            <fieldset className="space-y-3 border-t border-line pt-3">
-              <legend className="label pt-3">První dům</legend>
-              <Field label="Ulice a číslo domu" name="street" required minLength={2} maxLength={200} placeholder="Lipová 12" />
-              <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
-                <Field label="Obec" name="city" required minLength={2} maxLength={100} placeholder="Brno" />
-                <Field label="PSČ" name="zip" inputMode="numeric" maxLength={6} placeholder="602 00" />
-              </div>
-              <Field label="Název domu (nepovinné)" name="building" maxLength={120} placeholder="např. Vchod A" hint="Když má SVJ víc vchodů nebo domů, pojmenujte je – každý dostane vlastní odkaz pro hlášení závad." />
-            </fieldset>
+            <SvjAresFields />
             <label className="block">
               <span className="label">Vaše role</span>
               <select name="role" className="field" defaultValue="vybor">
