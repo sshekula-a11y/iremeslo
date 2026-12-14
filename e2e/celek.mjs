@@ -147,6 +147,12 @@ async function verejne() {
     expect(regN >= 5 && regN <= 20, `firem z registru je ${regN}, čekáno 5–20`);
     expect(/Brno/.test(await reg.locator("[data-testid=registr-firma]").first().innerText()), "první firma z registru není z Brna");
     expect(/ares\.gov\.cz\/ekonomicke-subjekty\?ico=\d{8}/.test(await reg.locator("[data-testid=registr-firma] a[href*='ares.gov.cz']").first().getAttribute("href") ?? ""), "chybí odkaz IČO do ARES");
+    // velký okres (dříve dotaz přes 3 s = limit anonymního návštěvníka → sekce chyběla) a celý kraj bez okresu
+    for (const [q, what] of [["doprava-logistika/stehovani&misto=Plzeň", "stěhování Plzeň"], ["stavebnictvi&misto=Praha", "stavebnictví Praha"]]) {
+      await page.goto(base + "/hledat?sluzba=" + q, { waitUntil: "domcontentloaded" });
+      expect(await page.locator("[data-testid=registr-firma]").count() >= 5, `na /hledat chybí firmy z registru (${what})`);
+    }
+    await page.goto(base + "/hledat?sluzba=auto-moto/autoservisy&misto=Brno", { waitUntil: "domcontentloaded" });
     // Mapy.com jen s klíčem a vždy s uvedením zdroje
     const mapyN = await page.locator("[data-testid=hledat-mapy]").count();
     if (mapyN) expect(await page.locator("[data-testid=mapy-zdroj]").count() === 1 && await page.locator("[data-testid=mapy-firma]").count() > 0, "blok Mapy.com bez firem nebo bez uvedení zdroje");
