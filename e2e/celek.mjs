@@ -556,6 +556,8 @@ async function priprava() {
     await page.fill("#password", PASSWORD);
     await page.check("input[name=terms]");
     await Promise.all([page.waitForURL(/registrace-firmy/, { timeout: 60000 }), page.click("button:has-text('Vytvořit účet zdarma')")]);
+    // SVJ na zadání IČO firmy nepatří: odkaz k založení společenství podle adresy domu
+    expect(await page.locator("[data-testid=registrace-svj] a[href='/dum/novy']").isVisible(), "na zadání IČO chybí odkaz pro SVJ (založení podle adresy)");
   }, page);
   await step("založení firmy: vymyšlené IČO formulář odmítne", async () => {
     await page.fill("#ico", "00000019");
@@ -1053,6 +1055,20 @@ async function svj(page, errors, st, tag) {
   for (const p of ["/dum", "/dum/zavady", "/dum/opravy", "/dum/revize", "/dum/naklady", "/dum/rozpocet", "/dum/jednotky", "/dum/nastaveni"]) {
     await step(`SVJ: stránka ${p}`, () => checkPage(page, p, errors), page);
   }
+
+  await step("SVJ: přidání domu – našeptávač „Ulice a číslo“ doplní obec, PSČ a IČO SVJ z adresy (nic se neuloží)", async () => {
+    await checkPage(page, "/dum/nastaveni", errors);
+    const f = page.locator("[data-testid=dum-novy-vchod]");
+    await f.locator("input[name=street]").pressSequentially("Lípová 473 Pra", { delay: 40 });
+    const opt = f.locator("[data-testid=dum-adresy] [role=option]", { hasText: "Lípová 473/12" });
+    await opt.first().waitFor({ timeout: 30000 });
+    await opt.first().click();
+    await page.waitForFunction(() => /doplnili|neodpovídá|nepodařilo/.test(document.querySelector("[data-testid=dum-novy-vchod] [data-testid=dum-adresa-stav]")?.textContent ?? ""), null, { timeout: 30000 });
+    const stav = await f.locator("[data-testid=dum-adresa-stav]").innerText();
+    expect(await f.locator("input[name=street]").inputValue() === "Lípová 473/12", `přidání domu: ulice z adresy: ${await f.locator("input[name=street]").inputValue()}`);
+    expect(await f.locator("input[name=city]").inputValue() === "Praha 2" && await f.locator("input[name=zip]").inputValue() === "120 00", `přidání domu: obec/PSČ z adresy (${stav})`);
+    expect(stav.includes("07692684"), `přidání domu: podle adresy se neukázalo IČO SVJ: ${stav}`);
+  }, page);
 
   await step("SVJ: plakát s QR kódem pro vchod", async () => {
     await checkPage(page, "/dum", errors);

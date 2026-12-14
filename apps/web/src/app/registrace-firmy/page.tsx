@@ -4,12 +4,16 @@ import { requireUser } from "@/lib/data";
 import { CompanyForm } from "./CompanyForm";
 import { SIGNUP_STEP_COUNT, SignupSteps } from "@/components/SignupSteps";
 import { DataLayerEvent } from "@/components/DataLayerEvent";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { inquiryReturn } from "@/lib/safe-next";
 
 export const metadata: Metadata = { title: "Registrace firmy", robots: { index: false, follow: false } };
 
 export default async function RegisterCompanyPage({ searchParams }: PageProps<"/registrace-firmy">) {
   const user = await requireUser();
+  // Účet založený pro SVJ: IČO firmy nezadává – společenství založí podle adresy domu (IČO dohledáme z adresy).
+  if (user.svjSignup) redirect("/dum/novy");
   const { vitejte, next: rawNext } = await searchParams;
   const next = inquiryReturn(rawNext);
   const justRegistered = vitejte === "1";
@@ -57,6 +61,12 @@ export default async function RegisterCompanyPage({ searchParams }: PageProps<"/
           {next && (
             <p className="mb-4 rounded-xl bg-accent-soft px-3 py-2.5 text-[14px]">
               Po založení firmy vás vrátíme zpět k poptávce. Kontakt na zadavatele se zobrazí, jakmile ověříme IČO v ARES (obvykle do dvou minut).
+            </p>
+          )}
+          {!next && (
+            <p className="mb-4 rounded-xl border border-line bg-white px-3 py-2.5 text-[14px]" data-testid="registrace-svj">
+              Zakládáte <strong>společenství vlastníků (SVJ)</strong>? IČO nepotřebujete – stačí adresa domu, IČO podle ní dohledáme.{" "}
+              <Link href="/dum/novy" className="font-semibold text-accent-ink underline">Založit SVJ podle adresy</Link>
             </p>
           )}
           <CompanyForm next={next} />
