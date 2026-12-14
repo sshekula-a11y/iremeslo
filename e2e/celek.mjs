@@ -1003,6 +1003,17 @@ async function svj(page, errors, st, tag) {
     await page.goto(base + "/dum", { waitUntil: "networkidle", timeout: 90000 });
     expect(new URL(page.url()).pathname === "/dum/novy", `bez SVJ vede /dum na ${page.url()}`);
     const f = page.locator("[data-testid=svj-novy]");
+    // adresa podle prvních písmen (RÚIAN) → po výběru ulice, obec, PSČ a IČO + název SVJ v domě z ARES (jen načtení, nic se neuloží)
+    await page.locator("#svj-adresa").pressSequentially("Lípová 473 Pra", { delay: 40 });
+    const opt = page.locator("[data-testid=svj-adresy] [role=option]", { hasText: "Lípová 473/12" });
+    await opt.first().waitFor({ timeout: 30000 });
+    await opt.first().click();
+    await page.waitForFunction(() => /IČO|nenašli|neodpovídá/.test(document.querySelector("[data-testid=svj-adresa-stav]")?.textContent ?? ""), null, { timeout: 30000 });
+    const adrStav = await page.locator("[data-testid=svj-adresa-stav]").innerText();
+    expect(await f.locator("input[name=ico]").inputValue() === "07692684", `SVJ: podle adresy se nedohledalo IČO: ${adrStav}`);
+    expect(/Společenství vlastníků Lípová 473/.test(await f.locator("input[name=name]").inputValue()), "SVJ: podle adresy se nedoplnil název");
+    expect(await f.locator("input[name=street]").inputValue() === "Lípová 473/12", `SVJ: ulice z adresy: ${await f.locator("input[name=street]").inputValue()}`);
+    expect(await f.locator("input[name=city]").inputValue() === "Praha 2" && await f.locator("input[name=zip]").inputValue() === "120 00", "SVJ: obec/PSČ z adresy");
     // IČO → název a adresa z ARES (jen načtení veřejného záznamu ČNB, nic se neuloží; IČO pak vymažeme)
     await f.locator("input[name=ico]").fill("48136450");
     await page.waitForFunction(() => /ARES/.test(document.querySelector("[data-testid=svj-ares]")?.textContent ?? "") && !/Načítám/.test(document.querySelector("[data-testid=svj-ares]")?.textContent ?? ""), null, { timeout: 30000 });
