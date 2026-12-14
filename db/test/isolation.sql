@@ -440,6 +440,8 @@ select admin_set_user_banned('00000000-0000-0000-0000-00000000000b', false, 'omy
 select t_eq((select count(*)::int from admin_users('majitel-b') where banned), 0, 'uživatel je odblokovaný');
 select t_eq((select count(*)::int from admin_users('majitel-b') u, jsonb_array_elements(u.companies) c
   where c ->> 'plan' is not null and c ->> 'status' = 'active'), 1, 'seznam uživatelů ukáže tarif firmy');
+select t_eq((select count(*)::int from admin_users('majitel-b') u, jsonb_array_elements(u.companies) c
+  where c ->> 'plan_id' = 'zakladni'), 1, 'seznam uživatelů vrací plan_id pro formulář tarifu');
 select t_eq((select count(*)::int from admin_actions_recent(50)), 5, 'každý zásah je v záznamu (režim, 2 platby, blokace, odblokování)');
 
 reset role;
