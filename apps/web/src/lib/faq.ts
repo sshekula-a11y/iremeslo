@@ -24,7 +24,7 @@ export const FAQ_TRADESMEN: Faq[] = [
     a: "Procházejte poptávky, filtrujte podle oboru a kraje, zobrazte si kontakt a ozvěte se zákazníkovi. Kontakty vidí firmy s IČO ověřeným v ARES – ověření proběhne automaticky po zadání IČO.",
     link: { href: "/poptavky", label: "Poptávky" },
   },
-  { q: "Kolik to stojí?", a: "30 dní zdarma se všemi funkcemi, pak tarif Start za 249 Kč, Profi za 499 Kč nebo Firma za 990 Kč měsíčně bez DPH. Tarify se liší počtem uživatelů, kontaktů z poptávek a funkcemi jako sklad nebo přehled ziskovosti.", link: { href: "/cenik", label: "Ceník" } },
+  { q: "Kolik to stojí?", a: "3 měsíce zdarma se všemi funkcemi, pak tarif Start za 249 Kč, Profi za 499 Kč nebo Firma za 990 Kč měsíčně bez DPH. Tarify se liší počtem uživatelů, kontaktů z poptávek a funkcemi jako sklad nebo přehled ziskovosti.", link: { href: "/cenik", label: "Ceník" } },
   { q: "Co obsahuje bezplatné období?", a: "Všechny funkce bez omezení, bez platební karty. Platí jednou pro každé IČO a samo se nezmění v placené předplatné." },
   { q: "Funguje to na mobilu?", a: "Ano, v prohlížeči na telefonu i počítači. Na telefonu si aplikaci můžete přidat na plochu a otevírat jako aplikaci." },
   { q: "Jak fungují kalkulace?", a: "Zadáte práci, materiál, zaměstnance a výdaje. Aplikace spočítá cenu, náklady, výdělek i marži a upozorní, když marže klesne pod vaši hranici." },

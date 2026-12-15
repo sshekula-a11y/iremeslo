@@ -37,7 +37,7 @@ const STEPS: Step[] = [
     title: "Založte firmu – stačí IČO",
     lead: "Zaregistrujete se e-mailem a zadáte IČO. Název, adresu, DIČ, zápis v rejstříku i to, jestli jste plátce DPH, načteme z ARES.",
     points: [
-      "Hotovo za minutu, 30 dní zdarma, bez platební karty",
+      "Hotovo za minutu, 3 měsíce zdarma, bez platební karty",
       "Funguje pro OSVČ i s.r.o., plátce i neplátce DPH",
       "Logo, razítko, podpis a účet doplníte v nastavení",
     ],
@@ -224,7 +224,7 @@ export default function HowItWorksPage() {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-10">
           <div>
             <h2 className="font-display text-[24px] font-extrabold">Vyzkoušejte to na své první zakázce</h2>
-            <p className="mt-1 text-white/75">30 dní zdarma, bez platební karty.</p>
+            <p className="mt-1 text-white/75">3 měsíce zdarma, bez platební karty.</p>
           </div>
           <Link href="/prihlaseni?rezim=registrace" className="btn-primary">Vyzkoušet zdarma</Link>
         </div>

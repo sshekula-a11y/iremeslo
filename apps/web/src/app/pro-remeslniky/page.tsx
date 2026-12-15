@@ -16,7 +16,7 @@ import { BigCta, DevicesBand, Eyebrow, HighlightsDark, MigrateSteps, NewsPill } 
 
 export const metadata: Metadata = {
   title: "Program pro řemeslníky – zakázky, nabídky, faktury",
-  description: `Poptávky od zákazníků, kalkulace s marží, nabídky v PDF, faktury, smlouvy s podpisem prstem a kalendář. 30 dní zdarma, pak od ${PRICE_FROM} Kč měsíčně.`,
+  description: `Poptávky od zákazníků, kalkulace s marží, nabídky v PDF, faktury, smlouvy s podpisem prstem a kalendář. 3 měsíce zdarma, pak od ${PRICE_FROM} Kč měsíčně.`,
   alternates: { canonical: "/pro-remeslniky" },
 };
 
@@ -42,7 +42,7 @@ export default function TradesmenPage() {
               Na stavbě v telefonu, večer na počítači.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link href="/prihlaseni?rezim=registrace" className="btn-primary min-h-14 px-7 text-[18px]">Vyzkoušet 30 dní zdarma <span aria-hidden="true">→</span></Link>
+              <Link href="/prihlaseni?rezim=registrace" className="btn-primary min-h-14 px-7 text-[18px]">Vyzkoušet 3 měsíce zdarma <span aria-hidden="true">→</span></Link>
               <Link href="/poptavky" className="btn min-h-14 border border-white/25 px-6 text-white hover:bg-white/10">Prohlédnout poptávky</Link>
             </div>
             <p className="mt-4 text-[14px] text-white/60"><span className="text-accent" aria-hidden="true">✓ </span>Bez platební karty · pak od {PRICE_FROM} Kč měsíčně bez DPH</p>
@@ -95,7 +95,7 @@ export default function TradesmenPage() {
           <div className="max-w-2xl">
             <h2 id="cena" className="font-display text-[22px] font-extrabold">Cena</h2>
             <p className="mt-1 text-[16px]">
-              <strong>30 dní zdarma</strong>, pak od <strong className="num">{PRICE_FROM} Kč</strong> měsíčně bez DPH.
+              <strong>3 měsíce zdarma</strong>, pak od <strong className="num">{PRICE_FROM} Kč</strong> měsíčně bez DPH.
               Tři tarify podle velikosti firmy, platba převodem na fakturu, zrušení kdykoli.
             </p>
           </div>

@@ -34,7 +34,7 @@ export default function FaqPage() {
         <section id="remeslnici" className="mt-12 scroll-mt-4" aria-labelledby="h-remeslnici">
           <h2 id="h-remeslnici" className="mb-3 font-display text-[22px] font-extrabold">Pro řemeslníky</h2>
           <FaqList items={FAQ_TRADESMEN} />
-          <Link href="/prihlaseni?rezim=registrace" className="btn-dark mt-4">Vyzkoušet 30 dní zdarma</Link>
+          <Link href="/prihlaseni?rezim=registrace" className="btn-dark mt-4">Vyzkoušet 3 měsíce zdarma</Link>
         </section>
 
         <p className="mt-12 text-[15px] text-muted">

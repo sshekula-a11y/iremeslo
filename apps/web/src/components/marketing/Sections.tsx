@@ -123,7 +123,7 @@ export function MigrateSteps() {
 }
 
 /** Velká závěrečná výzva přes celou šířku. */
-export function BigCta({ href = "/prihlaseni?rezim=registrace", label = "Vyzkoušet 30 dní zdarma", children }: { href?: string; label?: string; children?: ReactNode }) {
+export function BigCta({ href = "/prihlaseni?rezim=registrace", label = "Vyzkoušet 3 měsíce zdarma", children }: { href?: string; label?: string; children?: ReactNode }) {
   return (
     <section className="border-t-4 border-accent bg-ink text-white" aria-labelledby="zaver" data-testid="zaver">
       <div className="mx-auto max-w-4xl px-5 py-16 text-center sm:py-20">

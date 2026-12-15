@@ -71,7 +71,7 @@ export function IcoResult({ c, heading, cta = true }: { c: IcoCheck; heading?: s
         <a href={`https://ares.gov.cz/ekonomicke-subjekty?ico=${c.ico}`} target="_blank" rel="noopener" className="font-semibold text-accent-ink underline">Detail v ARES</a>
       </p>
       {cta && <p className="border-t border-line px-5 py-3 text-[14px]">
-        Je to vaše firma? <Link href="/pro-remeslniky" className="font-semibold text-accent-ink underline">Získávejte zakázky přes iRemeslo – 30 dní zdarma →</Link>
+        Je to vaše firma? <Link href="/pro-remeslniky" className="font-semibold text-accent-ink underline">Získávejte zakázky přes iRemeslo – 3 měsíce zdarma →</Link>
       </p>}
     </section>
   );

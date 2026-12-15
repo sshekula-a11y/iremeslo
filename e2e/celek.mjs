@@ -177,6 +177,18 @@ async function verejne() {
     await page.goto(base + "/dum/zavady", { waitUntil: "networkidle" });
     expect(/\/prihlaseni/.test(page.url()), `/dum bez přihlášení: ${page.url()}`);
   }, page);
+  await step("pilotní provoz: 3 měsíce zdarma na webu, nikde 30 dní zdarma", async () => {
+    for (const p of ["/", "/cenik", "/pro-remeslniky", "/obchodni-podminky", "/prihlaseni?rezim=registrace"]) {
+      await page.goto(base + p, { waitUntil: "networkidle" });
+      const t = flat(await page.locator("body").innerText());
+      expect(/3 měsíce/.test(t), `${p}: chybí 3 měsíce zdarma`);
+      expect(!/30 dní zdarma|zkušební období v délce 30 dní/i.test(t), `${p}: zůstalo 30 dní zdarma`);
+    }
+    for (const p of ["/", "/cenik"]) {
+      await page.goto(base + p, { waitUntil: "networkidle" });
+      expect(/Pilotní provoz/.test(await page.locator("main").innerText()), `${p}: chybí „Pilotní provoz“`);
+    }
+  }, page);
   await step("úvodní stránka: jen skutečné poptávky (žádné ukázky), počet sedí s databází", async () => {
     await page.goto(base + "/", { waitUntil: "networkidle" });
     const { data: db } = await anonClient().rpc("list_inquiries", { p_limit: 1 });
