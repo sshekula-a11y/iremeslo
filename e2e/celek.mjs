@@ -383,7 +383,10 @@ async function verejne() {
       expect(mp.errors.length === 0, `mapa krajů: chyba v prohlížeči – ${mp.errors[0]}`);
     } finally { await mp.ctx.close(); }
     const xml = await (await fetch(base + "/sitemap.xml")).text();
-    expect(/\/poptavky\/[a-z-]+\/[a-z-]+-kraj</.test(xml) || /\/poptavky\/kraj\/[a-z-]+</.test(xml), "v sitemapě nejsou stránky oborů a krajů");
+    // stránky oboru/kraje jsou v sitemapě jen tam, kde je aspoň jedna aktivní skutečná poptávka (bez poptávek tam nemají být)
+    const { data: aktivni } = await anonClient().rpc("list_inquiries", { p_limit: 1 });
+    const maKraje = /\/poptavky\/[a-z-]+\/[a-z-]+-kraj</.test(xml) || /\/poptavky\/kraj\/[a-z-]+</.test(xml);
+    expect((aktivni ?? []).length ? maKraje : !maKraje, (aktivni ?? []).length ? "v sitemapě nejsou stránky oborů a krajů" : "v sitemapě jsou stránky oborů a krajů, i když není žádná poptávka");
   }, page);
   await step("katalog oborů: stránky /obory, drobečky, canonical, noindex, API a hledání s překlepem", () => katalog(page, errors), page);
   await step("formulář poptávky: kroky bez předčasných chyb a s kontrolou při odeslání", () => inquiryFormChecks(page), page);
