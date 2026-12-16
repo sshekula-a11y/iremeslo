@@ -9,6 +9,10 @@ import { checkIcoForDirectory } from "@/lib/ico-check";
 import { getDirectoryFirm, naceLabel, nearbyFirms, okresByCode } from "@/lib/directory";
 import { SITE_URL } from "@/lib/site";
 import { hideFirm } from "./actions";
+import { getPublicProfile, profileImageUrl, webHref, type CompanyProfile } from "@/lib/profile";
+import { CompanyProfileView } from "@/components/CompanyProfileView";
+import { AddFirmCta } from "@/components/AddFirmCta";
+import { ProfileView } from "./ProfileTracker";
 
 // Stránka se ukládá na týden (živé ověření z ARES se tak volá nejvýš jednou týdně), vykreslí se až na první dotaz.
 export const revalidate = 604800;
@@ -16,7 +20,17 @@ export async function generateStaticParams() { return []; }
 
 export async function generateMetadata({ params }: PageProps<"/firma/[ico]">): Promise<Metadata> {
   const { ico } = await params;
-  const f = await getDirectoryFirm(ico);
+  const [f, profile] = await Promise.all([getDirectoryFirm(ico), getPublicProfile(ico)]);
+  if (profile) {
+    const obory = profile.categories.slice(0, 3).join(", ");
+    return {
+      title: `${profile.name} – ${obory || "řemeslník"}${profile.city ? `, ${profile.city}` : ""}`,
+      description: (profile.about ?? `${profile.name} (IČO ${profile.ico})${obory ? ` – ${obory}` : ""}${profile.city ? `, ${profile.city}` : ""}.`).slice(0, 155)
+        + (profile.rating.count ? ` Hodnocení ${String(profile.rating.avg).replace(".", ",")}/5.` : ""),
+      alternates: { canonical: `/firma/${profile.ico}` },
+      ...(profile.logo ? { openGraph: { images: [profileImageUrl(profile.logo)] } } : {}),
+    };
+  }
   if (!f) return { title: "Firma nenalezena", robots: { index: false, follow: true } };
   const obor = naceLabel(f.nace);
   return {
@@ -28,7 +42,8 @@ export async function generateMetadata({ params }: PageProps<"/firma/[ico]">): P
 
 export default async function FirmPage({ params }: PageProps<"/firma/[ico]">) {
   const { ico } = await params;
-  const f = await getDirectoryFirm(ico);
+  const [f, profile] = await Promise.all([getDirectoryFirm(ico), getPublicProfile(ico)]);
+  if (profile) return <ProfilePage p={profile} />;
   if (!f) notFound();
   const okres = okresByCode(f.okres);
   const obor = naceLabel(f.nace);
@@ -88,14 +103,9 @@ export default async function FirmPage({ params }: PageProps<"/firma/[ico]">) {
           <Link href="/poptavky/nova" className="btn-primary">Zadat poptávku zdarma</Link>
         </section>
 
-        <section className="card p-5" aria-labelledby="vase-firma" data-testid="firma-prevzit">
-          <h2 id="vase-firma" className="font-display text-[20px] font-extrabold">Je to vaše firma?</h2>
-          <p className="mt-1 text-[15px] text-muted">
-            Zaregistrujte se zdarma a dostávejte poptávky z okolí e-mailem. V aplikaci pak spočítáte cenu, pošlete nabídku ke schválení a vystavíte fakturu s vlastním logem.
-            Při registraci zadejte IČO <span className="num font-semibold text-ink">{f.ico}</span>.
-          </p>
-          <Link href="/prihlaseni?rezim=registrace" className="btn-primary mt-3 inline-flex">Registrovat zdarma</Link>
-        </section>
+        <div data-testid="firma-prevzit">
+          <AddFirmCta ico={f.ico} title="Je to vaše firma? Přidejte ji zdarma" />
+        </div>
 
         {nearby.length > 0 && (
           <section aria-labelledby="dalsi" className="space-y-3">
@@ -132,6 +142,53 @@ export default async function FirmPage({ params }: PageProps<"/firma/[ico]">) {
             </form>
           </details>
         </section>
+      </div>
+      <SiteFooter />
+    </main>
+  );
+}
+
+/** Stránka firmy, která si na iRemeslo zveřejnila vlastní profil. */
+function ProfilePage({ p }: { p: CompanyProfile }) {
+  const web = webHref(p.web);
+  return (
+    <main>
+      <JsonLd
+        trail={[["Obory", "/obory"], [p.name, `/firma/${p.ico}`]]}
+        nodes={[{
+          "@type": "HomeAndConstructionBusiness",
+          "@id": `${SITE_URL}/firma/${p.ico}#firma`,
+          name: p.name,
+          url: `${SITE_URL}/firma/${p.ico}`,
+          identifier: { "@type": "PropertyValue", propertyID: "IČO", value: p.ico },
+          ...(p.city ? { address: { "@type": "PostalAddress", addressLocality: p.city, addressCountry: "CZ" } } : {}),
+          ...(p.about ? { description: p.about } : {}),
+          ...(p.logo ? { logo: profileImageUrl(p.logo) } : {}),
+          ...(p.gallery.length ? { image: p.gallery.map(profileImageUrl) } : {}),
+          ...(p.phone ? { telephone: p.phone } : {}),
+          ...(web ? { sameAs: [web] } : {}),
+          ...(p.rating.count && p.rating.avg ? { aggregateRating: { "@type": "AggregateRating", ratingValue: p.rating.avg, reviewCount: p.rating.count, bestRating: 5, worstRating: 1 } } : {}),
+        }]}
+      />
+      <ProfileView ico={p.ico} />
+      <SiteHeader />
+      <header className="bg-ink text-white">
+        <div className="mx-auto max-w-3xl px-5 pb-8 pt-6 sm:pt-10">
+          <nav aria-label="Drobečková navigace" className="text-[13px] text-white/60">
+            <Link href="/obory" className="hover:text-white">Obory a řemeslníci</Link>
+          </nav>
+          <h1 className="mt-3 font-display text-[30px] font-extrabold leading-[1.1] tracking-tight sm:text-[40px]" data-testid="firma-nazev">{p.name}</h1>
+          <p className="num mt-2 text-[16px] text-white/80">
+            IČO {p.ico}{p.city ? ` · ${p.city}` : ""}{p.categories.length ? ` · ${p.categories.slice(0, 2).join(", ")}` : ""}
+          </p>
+        </div>
+      </header>
+      <div className="mx-auto max-w-3xl space-y-8 px-5 py-8">
+        <CompanyProfileView p={p} />
+        <p className="border-t border-line pt-6 text-[13px] text-muted">
+          Profil spravuje firma sama. IČO je ověřené v ARES; DPH, insolvenci a živnosti si ověříte na <Link href={`/overit-ico?ico=${p.ico}`} prefetch={false} className="font-semibold text-accent-ink underline">stránce Ověřit IČO</Link>.
+          Nesouhlasí něco? Napište na <a href="mailto:info@iremeslo.cz" className="underline">info@iremeslo.cz</a>.
+        </p>
       </div>
       <SiteFooter />
     </main>

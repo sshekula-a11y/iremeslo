@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AddFirmCta } from "@/components/AddFirmCta";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/JsonLd";
@@ -63,6 +64,7 @@ export default async function AdresarPage({ searchParams }: PageProps<"/adresar"
           </div>
           <Link href="/overit-ico" className="btn-primary">Ověřit IČO</Link>
         </section>
+        <AddFirmCta title="Chybí tu vaše firma? Přidejte ji zdarma" />
         <p className="text-[13px] text-muted">Zdroj: Registr ekonomických subjektů (otevřená data ČSÚ), aktivní subjekty s převažující činností CZ-NACE 41 a 43, bez subjektů v likvidaci, konkurzu nebo insolvenci. Nejde o hodnocení ani doporučení.</p>
       </div>
       <SiteFooter />

@@ -7,6 +7,7 @@ import { inquiryHref, inquiryListHref, type InquiryList } from "@/lib/inquiries"
 import { catalogSitemap } from "@/lib/catalog/server";
 import { catalogHref } from "@/lib/catalog";
 import { OKRESY } from "@/lib/directory";
+import { listPublicProfiles } from "@/lib/profile";
 
 // Mapa webu se obnovuje každou hodinu (nové poptávky), ne při každém dotazu robota.
 export const revalidate = 3600;
@@ -57,9 +58,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const catalog = (await catalogSitemap()).map((c) => ({
       url: `${SITE_URL}${catalogHref(c.path)}`, lastModified: c.updated_at, changeFrequency: "weekly" as const, priority: c.level === 1 ? 0.8 : 0.6,
     }));
+    // zveřejněné profily registrovaných firem (adresář z registrů má vlastní sitemap-firmy.xml)
+    const profiles = (await listPublicProfiles()).map((f) => ({
+      url: `${SITE_URL}/firma/${f.ico}`, lastModified: f.updated_at, changeFrequency: "weekly" as const, priority: 0.6,
+    }));
     const listPages = [...lists].map(([h, at]) => ({ url: `${SITE_URL}${h}`, lastModified: at, changeFrequency: "daily" as const, priority: 0.7 }));
     return [...pages,
-      { url: `${SITE_URL}/obory`, changeFrequency: "weekly", priority: 0.8 }, ...catalog, ...listPages, ...items];
+      { url: `${SITE_URL}/obory`, changeFrequency: "weekly", priority: 0.8 }, ...catalog, ...listPages, ...items, ...profiles];
   } catch {
     return pages;
   }

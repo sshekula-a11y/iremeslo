@@ -53,4 +53,6 @@ select
   (select count(*) from public.svj where name = 'TEST e2e SVJ (smazat)') as zbyla_svj,
   (select count(*) from public.firm_directory where name = 'TEST e2e (smazat)') as zbyle_v_adresari,
   (select count(*) from storage.objects where bucket_id in ('svj-files', 'svj-photos')
-     and split_part(name, '/', 1) not in (select id::text from public.svj union all select photos_folder::text from public.svj_defects where photos_folder is not null)) as sirotci_soubory_svj;
+     and split_part(name, '/', 1) not in (select id::text from public.svj union all select photos_folder::text from public.svj_defects where photos_folder is not null)) as sirotci_soubory_svj,
+  (select count(*) from storage.objects where bucket_id = 'company-profiles'
+     and split_part(name, '/', 1) not in (select id::text from public.companies)) as sirotci_soubory_profilu;

@@ -69,6 +69,14 @@ export default async function SettingsPage() {
 
       <TradesSection result={trades} ico={c.ico} />
 
+      <Link href="/app/profil" className="card flex items-center justify-between gap-3 p-4 hover:border-ink/30" data-testid="odkaz-profil">
+        <span>
+          <span className="block font-display text-[17px] font-bold">Veřejný profil firmy</span>
+          <span className="block text-[14px] text-muted">Zdarma: logo, fotogalerie, odkaz na web, kontakt, reference a statistiky zobrazení</span>
+        </span>
+        <span className="text-[20px] text-accent-ink" aria-hidden="true">→</span>
+      </Link>
+
       <Link href="/app/nastaveni/faktura" className="card flex items-center justify-between gap-3 p-4 hover:border-ink/30">
         <span>
           <span className="block font-display text-[17px] font-bold">Vzhled faktury</span>

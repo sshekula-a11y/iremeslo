@@ -1,6 +1,7 @@
 import { catalogIcon } from "@/lib/catalog-icons";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AddFirmCta } from "@/components/AddFirmCta";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { catalogTree } from "@/lib/catalog/server";
@@ -59,6 +60,7 @@ export default async function CatalogIndex() {
             );
           })}
         </ul>
+        <AddFirmCta className="mt-8" title="Děláte některý z těchto oborů? Přidejte firmu zdarma" />
       </div>
       <SiteFooter />
     </main>

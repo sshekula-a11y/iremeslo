@@ -177,6 +177,23 @@ async function verejne() {
     await page.goto(base + "/dum/zavady", { waitUntil: "networkidle" });
     expect(/\/prihlaseni/.test(page.url()), `/dum bez přihlášení: ${page.url()}`);
   }, page);
+  await step("„Přidat svoji firmu zdarma“: úvod (pod ověřením ARES), /firmy, /obory, /adresar – 6 výhod a registrace", async () => {
+    for (const path of ["/", "/firmy", "/obory", "/adresar"]) {
+      await checkPage(page, path, errors);
+      const box = page.getByTestId("pridat-firmu");
+      expect(await box.count() === 1, `${path}: chybí blok Přidat svoji firmu`);
+      const text = await box.innerText();
+      for (const w of ["Statistiky", "Náhled do poptávek zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
+        expect(text.includes(w), `${path}: v bloku chybí „${w}“`);
+      expect(await box.locator("a[href='/prihlaseni?rezim=registrace']").count() === 1, `${path}: blok neodkazuje na registraci`);
+    }
+    // na úvodu hned pod ověřením řemeslníka v ARES
+    const order = await page.goto(base + "/", { waitUntil: "networkidle" }).then(() => page.evaluate(() => {
+      const ares = document.querySelector("[data-testid=overit-ico-uvod]"), cta = document.querySelector("[data-testid=pridat-firmu]");
+      return !!ares && !!cta && !!(ares.compareDocumentPosition(cta) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }));
+    expect(order, "na úvodu má být blok pod ověřením v ARES");
+  }, page);
   await step("pilotní provoz: 3 měsíce zdarma na webu, nikde 30 dní zdarma", async () => {
     for (const p of ["/", "/cenik", "/pro-remeslniky", "/obchodni-podminky", "/prihlaseni?rezim=registrace"]) {
       await page.goto(base + p, { waitUntil: "networkidle" });
@@ -384,9 +401,11 @@ async function verejne() {
     } finally { await mp.ctx.close(); }
     const xml = await (await fetch(base + "/sitemap.xml")).text();
     // stránky oboru/kraje jsou v sitemapě jen tam, kde je aspoň jedna aktivní skutečná poptávka (bez poptávek tam nemají být)
-    const { data: aktivni } = await anonClient().rpc("list_inquiries", { p_limit: 1 });
+    const { data: aktivni, error: aErr } = await anonClient().rpc("list_inquiries", { p_limit: 1 });
+    expect(!aErr && Array.isArray(aktivni?.items), `list_inquiries: ${aErr?.message ?? "neočekávaný tvar odpovědi"}`);
+    const jsou = aktivni.items.length > 0;
     const maKraje = /\/poptavky\/[a-z-]+\/[a-z-]+-kraj</.test(xml) || /\/poptavky\/kraj\/[a-z-]+</.test(xml);
-    expect((aktivni ?? []).length ? maKraje : !maKraje, (aktivni ?? []).length ? "v sitemapě nejsou stránky oborů a krajů" : "v sitemapě jsou stránky oborů a krajů, i když není žádná poptávka");
+    expect(jsou ? maKraje : !maKraje, jsou ? "v sitemapě nejsou stránky oborů a krajů" : "v sitemapě jsou stránky oborů a krajů, i když není žádná poptávka");
   }, page);
   await step("katalog oborů: stránky /obory, drobečky, canonical, noindex, API a hledání s překlepem", () => katalog(page, errors), page);
   await step("formulář poptávky: kroky bez předčasných chyb a s kontrolou při odeslání", () => inquiryFormChecks(page), page);
@@ -867,6 +886,60 @@ async function testy() {
       expect(await p2.page.locator("[data-testid=adresar-skryto]").count() === 1, "chybí potvrzení skrytí");
       expect((await fetch(base + "/firma/00000019")).status === 404, "skrytá firma má být 404");
     } finally { await p2.page.context().close(); }
+  }, page);
+  await step("veřejný profil firmy: popis, logo, fotogalerie, zveřejnění, stránka /firma/IČO, statistiky, pak skrýt a smazat fotky", async () => {
+    // (po skrytí stránky z adresáře: zveřejněný profil má na /firma/<IČO> přednost před záznamem z registru)
+    await checkPage(page, "/app/profil", errors);
+    expect(await page.getByTestId("profil-statistiky").count() === 1, "chybí statistiky profilu");
+    const about = `Profil zkušební firmy ${st.run}. Malujeme a opravujeme fasády.`;
+    await page.fill("#profil-popis", about);
+    await page.getByTestId("profil-zverejnit").check();
+    await page.getByTestId("profil-ulozit").click();
+    await page.getByTestId("profil-ulozeno").waitFor({ timeout: 30000 });
+    await page.getByTestId("profil-logo-soubor").setInputFiles(await pngFile(page, "logo.png", "LOGO"));
+    await page.getByTestId("profil-logo-nahled").waitFor({ timeout: 30000 });
+    await page.getByTestId("profil-galerie-soubor").setInputFiles([await pngFile(page, "prace-1.png", "Hotová fasáda")]);
+    await page.waitForFunction(() => /^1 \/ 12/.test(document.querySelector("[data-testid=profil-galerie-pocet]")?.textContent ?? ""), null, { timeout: 30000 });
+    await page.reload({ waitUntil: "networkidle" });
+    const state = await page.getByTestId("profil-stav").innerText();
+    expect(/je zveřejněný/.test(state), `profil není zveřejněný: ${state.slice(0, 160)}`);
+    const before = Number((await page.getByTestId("profil-stat-30-zobrazeni").innerText()).replace(/\D/g, ""));
+    try {
+
+    const p2 = await newPage();
+    try {
+      await checkPage(p2.page, "/firma/00000019", p2.errors);
+      expect((await p2.page.getByTestId("firma-nazev").innerText()) === COMPANY, "veřejný profil: jiný název firmy");
+      expect((await p2.page.getByTestId("profil-popis").innerText()).includes(about), "veřejný profil: chybí popis");
+      for (const sel of ["profil-logo", "profil-galerie"]) {
+        const loaded = await p2.page.locator(`[data-testid=${sel}] img, img[data-testid=${sel}]`).first()
+          .evaluate((img) => img.complete && img.naturalWidth > 0);
+        expect(loaded, `veřejný profil: obrázek ${sel} se nenačetl`);
+      }
+      expect(await p2.page.getByTestId("profil-bez-referenci").count() === 1, "veřejný profil: chybí sekce referencí");
+      const ld = await p2.page.locator("script[type='application/ld+json']").allInnerTexts();
+      expect(ld.some((t) => t.includes("HomeAndConstructionBusiness") && t.includes("00000019")), "veřejný profil: chybí strukturovaná data firmy");
+      await p2.page.waitForTimeout(1500);  // zápis zobrazení (profile_event) z prohlížeče
+    } finally { await p2.page.context().close(); }
+    await page.reload({ waitUntil: "networkidle" });
+    const after = Number((await page.getByTestId("profil-stat-30-zobrazeni").innerText()).replace(/\D/g, ""));
+    expect(after === before + 1, `statistiky: zobrazení ${before} → ${after}, čekal jsem +1`);
+    } finally {
+    // úklid i po chybě: fotka a logo pryč z úložiště, profil skrytý → stránka je zase 404 (záznam v adresáři je skrytý)
+    await page.goto(base + "/app/profil", { waitUntil: "networkidle" });
+    await page.getByTestId("profil-foto-smazat").first().click();
+    await page.waitForFunction(() => /^0 \/ 12/.test(document.querySelector("[data-testid=profil-galerie-pocet]")?.textContent ?? ""), null, { timeout: 30000 });
+    await page.getByRole("button", { name: "Odebrat" }).click();
+    await page.waitForFunction(() => !document.querySelector("[data-testid=profil-logo-nahled]"), null, { timeout: 30000 });
+    await page.getByTestId("profil-zverejnit").uncheck();
+    await page.getByTestId("profil-ulozit").click();
+    await page.getByTestId("profil-ulozeno").waitFor({ timeout: 30000 });
+    }
+    expect((await fetch(base + "/firma/00000019")).status === 404, "skrytý profil (a skrytý záznam v adresáři) má být 404");
+    const sb = await supabaseAs(st.email);
+    const { data: m } = await sb.from("memberships").select("company_id").eq("role", "owner").limit(1).single();
+    const { data: files, error: listErr } = await sb.storage.from("company-profiles").list(m.company_id, { limit: 20 });
+    expect(!listErr && (files ?? []).length === 0, `v úložišti profilu zůstaly soubory: ${listErr?.message ?? (files ?? []).map((f) => f.name).join(", ")}`);
   }, page);
   await step("potvrzení poptávky odkazem z e-mailu", async () => {
     const { page: z, errors: ze } = await newPage();

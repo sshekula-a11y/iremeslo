@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { AddFirmCta } from "@/components/AddFirmCta";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/JsonLd";
@@ -119,6 +120,8 @@ export default function CompaniesPage() {
           </ul>
           <Link href="/cenik" className="mt-4 inline-block font-semibold text-accent-ink underline">Srovnání všech tarifů →</Link>
         </Section>
+
+        <AddFirmCta title="Přidejte svoji firmu zdarma" />
 
         <FaqSection items={FAQ} />
 

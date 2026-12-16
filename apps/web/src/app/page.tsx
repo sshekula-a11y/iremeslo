@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AddFirmCta } from "@/components/AddFirmCta";
 import Image from "next/image";
 import { SITE_URL } from "@/lib/site";
 import { JsonLd } from "@/components/JsonLd";
@@ -148,6 +149,10 @@ export default async function Home() {
             </form>
           </div>
         </section>
+
+        <div className="pt-6">
+          <AddFirmCta />
+        </div>
 
         <section className="pt-14" aria-labelledby="koncept" data-testid="koncept">
           <p className="text-[13px] font-bold uppercase tracking-wider text-accent-ink">Pro řemeslníky a firmy</p>

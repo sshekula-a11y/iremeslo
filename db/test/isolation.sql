@@ -2498,6 +2498,50 @@ select unmark_credit_refunded(:'cn2');
 select t_text((select status from documents where id = :'cn2'), 'issued', 'vrácení peněz jde vzít zpět');
 select t_login('00000000-0000-0000-0000-00000000000b');
 select t_fails(format('select mark_credit_refunded(%L, %L, %L)', :'cn2', '2029-05-04', 'bank'), 'cizí firma vrácení zapsat nemůže');
+-- ---------- veřejný profil firmy (110) ----------
+reset role;
+select set_config('app.ares', 'on', false) \g /dev/null
+update companies set ico_verified_at = now() where id = :'company_a';
+select set_config('app.ares', 'off', false) \g /dev/null
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq((select count(*)::int from (select public.company_public_profile('25020137') p) x where p is null), 1, 'nezveřejněný profil není vidět');
+select t_text(save_company_profile(:'company_a', true, 'Malujeme byty v Praze.', true, false), '25020137', 'majitel uloží profil');
+insert into storage.objects (bucket_id, name) values ('company-profiles', :'company_a' || '/g-abc12345.jpg');
+insert into storage.objects (bucket_id, name) values ('company-profiles', :'company_a' || '/logo-abc12345.png');
+select set_company_profile_logo(:'company_a', :'company_a' || '/logo-abc12345.png');
+select t_fails(format($q$insert into storage.objects (bucket_id, name) values ('company-profiles', %L)$q$, :'company_b' || '/g-abc12345.jpg'),
+  'do galerie cizí firmy nahrát nejde');
+select t_fails(format($q$insert into storage.objects (bucket_id, name) values ('company-profiles', %L)$q$, :'company_a' || '/jiny-abc12345.jpg'),
+  'do profilu jde nahrát jen logo nebo fotka galerie');
+select t_fails(format('select save_company_profile(%L, true, null, true, true)', :'company_b'), 'cizí profil uložit nejde');
+select t_fails(format('select set_company_profile_logo(%L, %L)', :'company_a', :'company_a' || '/logo-neexistuje1.png'), 'logo musí být nahrané');
+select t_login('00000000-0000-0000-0000-0000000000a1');
+select t_fails(format('select save_company_profile(%L, false, null, true, true)', :'company_a'), 'profil upravuje jen majitel, ne kancelář');
+select t_fails(format($q$insert into storage.objects (bucket_id, name) values ('company-profiles', %L)$q$, :'company_a' || '/g-def12345.jpg'),
+  'kancelář do galerie nenahrává');
+set role anon;
+select t_text((public.company_public_profile('25020137')->>'about'), 'Malujeme byty v Praze.', 'zveřejněný profil ověřené firmy vidí každý');
+select t_eq(jsonb_array_length(public.company_public_profile('25020137')->'gallery'), 1, 'profil ukáže fotky galerie');
+select t_text((public.company_public_profile('25020137')->>'logo'), :'company_a' || '/logo-abc12345.png', 'profil ukáže logo');
+select t_eq((select count(*)::int from (select public.company_public_profile('25020137')->'email' e) x where e = 'null'::jsonb or e is null), 1, 'skrytý e-mail profil neukáže');
+select public.profile_event('25020137', 'view');
+select public.profile_event('25020137', 'web');
+select public.profile_event('25020137', 'nesmysl');
+select public.profile_event('27074358', 'view');
+select t_eq(jsonb_array_length(public.company_profile_list()), 1, 'seznam profilů obsahuje jen zveřejněné');
+select t_fails('select * from app.profile_stats', 'statistiky nikdo cizí přímo nečte');
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select t_eq(((my_company_profile(:'company_a')->'stats_30d'->>'views'))::int, 1, 'majitel vidí počet zobrazení');
+select t_eq(((my_company_profile(:'company_a')->'stats_30d'->>'web'))::int, 1, 'majitel vidí kliknutí na web');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select my_company_profile(%L)', :'company_a'), 'cizí firma statistiky nevidí');
+select t_eq((select count(*)::int from (select public.company_public_profile('27074358') p) x where p is null), 1, 'firma bez profilu se neukáže');
+reset role;
+update auth.users set banned_until = now() + interval '1 day' where id = '00000000-0000-0000-0000-00000000000a';
+select t_eq((select count(*)::int from (select public.company_public_profile('25020137') p) x where p is null), 1, 'profil zablokovaného majitele se skryje');
+update auth.users set banned_until = null where id = '00000000-0000-0000-0000-00000000000a';
 reset role;
 
 \echo

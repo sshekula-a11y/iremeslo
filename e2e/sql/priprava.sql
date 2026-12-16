@@ -45,3 +45,13 @@ begin
   insert into public.job_labor (company_id, job_id, employee_id, qty_planned, unit) values (co, j, e, 2, 'den');
   raise notice 'komunikátor připraven: zakázka %', j;
 end $$;
+
+-- 6) veřejný profil firmy (110): zkušební firma dostane ověřené IČO, aby šel profil zveřejnit na /firma/00000019.
+--    Test profil sám vyplní, zveřejní, zkontroluje a zase skryje (fotky smaže); firmu smaže e2e/sql/uklid.sql.
+--    Ověření smí zapsat jen kontrola ARES – příznak app.ares to dovolí jen v této transakci.
+select set_config('app.ares', 'on', true);
+update public.companies c set ico_verified_at = now(), ares_name = 'TEST e2e (smazat)'
+where c.name = 'TEST e2e (smazat)' and c.ico = '00000019'
+  and exists (select 1 from public.memberships m join auth.users u on u.id = m.user_id
+              where m.company_id = c.id and m.role = 'owner' and u.email = 'delivered+e2e-r-' || '{{run}}' || '@resend.dev');
+select count(*) as overene_zkusebni_firmy from public.companies where name = 'TEST e2e (smazat)' and ico_verified_at is not null;
