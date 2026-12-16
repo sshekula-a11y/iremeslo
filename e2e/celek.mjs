@@ -194,6 +194,25 @@ async function verejne() {
     }));
     expect(order, "na úvodu má být blok pod ověřením v ARES");
   }, page);
+  await step("ceník: balíček Firemní profil 0 Kč natrvalo se 6 výhodami a registrací, otázka v FAQ", async () => {
+    await checkPage(page, "/cenik", errors);
+    const box = page.getByTestId("cenik-zdarma");
+    expect(await box.count() === 1, "v ceníku chybí balíček zdarma");
+    const text = flat(await box.innerText());
+    expect(/0\s*Kč/.test(text) && /zdarma natrvalo/.test(text), "balíček zdarma bez 0 Kč natrvalo");
+    for (const w of ["Statistiky", "Náhled do poptávek zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
+      expect(text.includes(w), `v balíčku zdarma chybí „${w}“`);
+    expect(await box.locator("a[href='/prihlaseni?rezim=registrace']").count() === 1, "balíček zdarma neodkazuje na registraci");
+    const all = await page.locator("main").innerText();
+    expect(all.includes("Je firemní profil opravdu zdarma?"), "v FAQ ceníku chybí otázka na profil zdarma");
+    expect(!all.includes("po 30 dnech"), "v ceníku zůstalo „po 30 dnech“");
+    // balíček zdarma je před placenými tarify
+    const before = await page.evaluate(() => {
+      const free = document.querySelector("[data-testid=cenik-zdarma]"), paid = document.getElementById("plan-start");
+      return !!free && !!paid && !!(free.compareDocumentPosition(paid) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(before, "balíček zdarma má být nad placenými tarify");
+  }, page);
   await step("pilotní provoz: 3 měsíce zdarma na webu, nikde 30 dní zdarma", async () => {
     for (const p of ["/", "/cenik", "/pro-remeslniky", "/obchodni-podminky", "/prihlaseni?rezim=registrace"]) {
       await page.goto(base + p, { waitUntil: "networkidle" });

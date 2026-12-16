@@ -4,11 +4,12 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/JsonLd";
 import { SOFTWARE_APP } from "@/lib/seo";
+import { ADD_FIRM_BENEFITS } from "@/components/AddFirmCta";
 import { COMPARISON, PLANS, PRICE_FROM, VAT_PCT, kc, withVat } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Ceník",
-  description: `3 měsíce zdarma se vším bez platební karty, pak tarif Start od ${PRICE_FROM} Kč, Profi 499 Kč nebo Firma 990 Kč měsíčně bez DPH. Platba převodem na fakturu, zrušení kdykoli.`,
+  description: `Firemní profil zdarma natrvalo. Aplikace: 3 měsíce zdarma se vším bez platební karty, pak tarif Start od ${PRICE_FROM} Kč, Profi 499 Kč nebo Firma 990 Kč měsíčně bez DPH. Platba převodem na fakturu, zrušení kdykoli.`,
   alternates: { canonical: "/cenik" },
 };
 
@@ -28,8 +29,8 @@ const FEATURES = [
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
-    q: "Co se stane po 30 dnech zdarma?",
-    a: "Nic automaticky. Zkušební období se samo nezmění v placené a nic vám neúčtujeme. Pokud nepokračujete, účet přejde do režimu jen pro čtení – data uvidíte a stáhnete, nové doklady ale nevystavíte.",
+    q: "Co se stane po zkušebním období?",
+    a: "Nic automaticky. Zkušební období se samo nezmění v placené a nic vám neúčtujeme. Pokud nepokračujete, účet přejde do režimu jen pro čtení – data uvidíte a stáhnete, nové doklady ale nevystavíte. Firemní profil zůstává zdarma a dál ho můžete upravovat.",
   },
   {
     q: "Jak zaplatím?",
@@ -56,6 +57,10 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     a: "3 měsíce zdarma se všemi funkcemi a bez omezení uživatelů, bez platební karty. Platí jednou pro každé IČO. Na konci si vyberete tarif, nebo účet přejde do režimu jen pro čtení.",
   },
   {
+    q: "Je firemní profil opravdu zdarma?",
+    a: "Ano, natrvalo a bez platební karty. Logo, fotogalerie, popis, odkaz na web, kontakt, reference, statistiky návštěvnosti i náhled do nových poptávek z vašeho oboru a kraje získáte jen tím, že firmu přidáte. Profil se zveřejní, až IČO ověříme v ARES. Platí se jen za aplikaci (zakázky, faktury, kontakty na zákazníky z poptávek).",
+  },
+  {
     q: "Platí zákazníci za zadání poptávky?",
     a: "Ne. Zadání poptávky je pro zákazníky vždy zdarma a bez registrace. Platí jen řemeslníci za aplikaci.",
   },
@@ -70,11 +75,34 @@ export default function PricingPage() {
       <div className="mx-auto max-w-5xl px-5 py-10 sm:py-14">
         <h1 className="font-display text-[32px] font-extrabold leading-tight sm:text-[40px]">Ceník</h1>
         <p className="mt-2 max-w-2xl text-[17px] text-muted">
-          Pilotní provoz: vyzkoušejte <strong className="text-ink">3 měsíce zdarma se vším</strong> bez platební karty. Pak si vyberete tarif od{" "}
+          <strong className="text-ink">Firemní profil je zdarma natrvalo.</strong> Pilotní provoz: aplikaci vyzkoušejte <strong className="text-ink">3 měsíce zdarma se vším</strong> bez platební karty. Pak si vyberete tarif od{" "}
           <strong className="text-ink">{PRICE_FROM} Kč měsíčně</strong> bez DPH.
         </p>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <section aria-labelledby="plan-zdarma" data-testid="cenik-zdarma"
+          className="card mt-8 grid gap-5 border-t-4 border-t-accent p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <div className="flex flex-col">
+            <h2 id="plan-zdarma" className="font-display text-[20px] font-extrabold">Firemní profil</h2>
+            <p className="text-[14px] text-muted">Přidejte svoji firmu – zákazníci vás najdou podle oboru a místa</p>
+            <p className="mt-4">
+              <span className="num font-display text-[36px] font-extrabold leading-none">0&nbsp;Kč</span>
+              <span className="ml-1 text-[15px] font-semibold text-ok">zdarma natrvalo</span>
+            </p>
+            <p className="mt-1 text-[14px] text-muted">bez platební karty, i po skončení zkušebního období</p>
+            <div className="mt-auto pt-5">
+              <Link href="/prihlaseni?rezim=registrace" className="btn-primary w-full">Přidat firmu zdarma</Link>
+            </div>
+          </div>
+          <ul className="grid content-start gap-2.5 text-[15px] sm:grid-cols-2">
+            {ADD_FIRM_BENEFITS.map(([t, d]) => (
+              <Li key={t}><strong>{t}</strong> <span className="text-muted">– {d}</span></Li>
+            ))}
+          </ul>
+        </section>
+
+        <h2 className="mt-10 font-display text-[24px] font-extrabold">Aplikace pro řemeslníky a firmy</h2>
+        <p className="mt-1 max-w-2xl text-[15px] text-muted">Zakázky, nabídky, faktury, smlouvy a další – 3 měsíce zdarma se vším, pak jeden z tarifů.</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
           {PLANS.map((p) => {
             const saving = p.month * 12 - p.year;
             return (
