@@ -8,7 +8,7 @@ import { TERMS_VALID_FROM, TERMS_VERSION } from "@/lib/legal";
 export const metadata: Metadata = {
   alternates: { canonical: "/obchodni-podminky" },
   title: "Obchodní podmínky",
-  description: "Všeobecné obchodní podmínky platformy iRemeslo.cz: registrace, zkušební období, předplatné, odpovědnost, data a ukončení smlouvy.",
+  description: "Všeobecné obchodní podmínky platformy iRemeslo.cz: registrace, zkušební období, bezplatný firemní profil, předplatné, odpovědnost, data a ukončení smlouvy.",
 };
 
 const VALID_FROM = TERMS_VALID_FROM;
@@ -18,7 +18,7 @@ const VERSION = TERMS_VERSION;
  * Všeobecné obchodní podmínky (VOP) podle § 1751 a násl. zákona č. 89/2012 Sb., občanský zákoník.
  * Smlouva se uzavírá jen s podnikateli (registrace vyžaduje IČO), proto se neuplatní ustanovení o spotřebitelských smlouvách.
  * Text odpovídá tomu, jak platforma funguje: zkušební období 3 měsíce jednou na IČO, po skončení předplatného
- * režim jen pro čtení (migrace 007), zpracování údajů zákazníků uživatele (čl. 28 GDPR).
+ * režim jen pro čtení (migrace 007), veřejný firemní profil zdarma natrvalo (migrace 110, úprava jen majitel bez předplatného), zpracování údajů zákazníků uživatele (čl. 28 GDPR).
  * Ověřeno proti znění OZ § 435, 1751–1753, 1826, 2898 (zakonyprolidi.cz) a GDPR čl. 28 (eur-lex.europa.eu), 11/2026.
  */
 export default function TermsPage() {
@@ -90,7 +90,7 @@ export default function TermsPage() {
           </ol>
         </Part>
 
-        <Part n={3} title="Zkušební období">
+        <Part n={3} title="Zkušební období a bezplatný firemní profil">
           <ol className="list-decimal space-y-2 pl-5">
             <li>
               Po založení firmy získává uživatel <strong>bezplatné zkušební období v délce 3 měsíců</strong>. Zkušební období
@@ -103,6 +103,25 @@ export default function TermsPage() {
             <li>
               Po skončení zkušebního období bez sjednaného předplatného přejde účet do <strong>režimu jen pro čtení</strong>:
               uživatel vidí všechna svá data a může stahovat vystavené doklady, nemůže však vytvářet nové zakázky ani doklady.
+              Bezplatný firemní profil podle odst. 4 tím není dotčen.
+            </li>
+            <li data-testid="vop-profil-zdarma">
+              Uživatel s rolí majitele může <strong>bezplatně a na dobu neurčitou</strong>, bez ohledu na zkušební období
+              a předplatné, vést <strong>veřejný firemní profil</strong> na adrese iremeslo.cz/firma/IČO (logo, fotogalerie,
+              popis firmy, odkaz na web, telefon a e-mail), prohlížet statistiky jeho návštěvnosti a nahlížet do seznamu
+              nových veřejných poptávek. Za tyto funkce provozovatel neúčtuje žádnou úplatu, a to ani po skončení zkušebního
+              období. Zobrazení kontaktních údajů zadavatelů poptávek a ostatní funkce služby se řídí čl. 4 a čl. 5 odst. 5.
+            </li>
+            <li>
+              Profil se zveřejní, jen pokud jej uživatel sám zapne a provozovatel ověřil IČO firmy ve veřejném registru ARES.
+              Spolu s profilem se zobrazují údaje firmy z registru, obory a oblast působení, které uživatel ve službě nastavil,
+              a ověřená hodnocení zákazníků. Telefon a e-mail může uživatel na profilu skrýt a celý profil může kdykoli
+              přestat zveřejňovat.
+            </li>
+            <li>
+              Uživatel odpovídá za pravdivost a zákonnost obsahu profilu a za to, že má k fotografiím a logu potřebná práva
+              (čl. 5 odst. 4). Provozovatel může profil skrýt, pokud porušuje právní předpisy, práva třetích osob nebo tyto
+              podmínky, anebo pokud vznikne důvodná pochybnost, že firma uživateli nepatří.
             </li>
           </ol>
         </Part>

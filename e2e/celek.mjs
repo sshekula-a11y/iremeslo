@@ -212,6 +212,11 @@ async function verejne() {
       return !!free && !!paid && !!(free.compareDocumentPosition(paid) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
     expect(before, "balíček zdarma má být nad placenými tarify");
+    // obchodní podmínky: bezplatný profil natrvalo (čl. 3 odst. 4), nejen v ceníku
+    await checkPage(page, "/obchodni-podminky", errors);
+    const vop = flat(await page.getByTestId("vop-profil-zdarma").innerText().catch(() => ""));
+    expect(/bezplatně a na dobu neurčitou/.test(vop) && /firemní profil/.test(vop), "v obchodních podmínkách chybí bezplatný firemní profil");
+    expect(/verze 1\.3/.test(await page.locator("article header").innerText()), "obchodní podmínky nemají novou verzi 1.3");
   }, page);
   await step("pilotní provoz: 3 měsíce zdarma na webu, nikde 30 dní zdarma", async () => {
     for (const p of ["/", "/cenik", "/pro-remeslniky", "/obchodni-podminky", "/prihlaseni?rezim=registrace"]) {
