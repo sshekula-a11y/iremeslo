@@ -24,7 +24,7 @@ export default async function NewPasswordPage({ searchParams }: PageProps<"/prih
           </>
         ) : (
           <div className="card p-5 sm:p-6">
-            <p className="text-[15px]">{info.reason === "used" ? "Tento odkaz už byl použitý." : "Odkaz je neplatný nebo vypršel (platí 1 hodinu)."}</p>
+            <p className="text-[15px]">{info.reason === "used" ? "Tento odkaz už byl použitý." : "Odkaz je neplatný nebo vypršel."}</p>
             <Link href="/prihlaseni/zapomenute-heslo" className="btn-primary mt-4 w-full">Poslat nový odkaz</Link>
           </div>
         )}

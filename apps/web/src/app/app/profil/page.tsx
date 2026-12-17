@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { MyProfile, ProfileStats } from "@/lib/profile";
 import { CompanyProfileView } from "@/components/CompanyProfileView";
 import { ProfileEditor } from "./ProfileEditor";
+import { DataLayerEvent } from "@/components/DataLayerEvent";
+import { requireUser } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Veřejný profil firmy" };
 
@@ -27,8 +29,10 @@ function StatRow({ label, s, id }: { label: string; s: ProfileStats; id: string 
   );
 }
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: PageProps<"/app/profil">) {
   const company = await requireStaff();
+  const justAdded = (await searchParams).pridano === "1";
+  const user = justAdded ? await requireUser() : null;
   const supabase = await createClient();
   const [{ data, error }, { data: c }] = await Promise.all([
     supabase.rpc("my_company_profile", { p_company: company.id }),
@@ -45,6 +49,23 @@ export default async function ProfilePage() {
         <h1 className="font-display text-[26px] font-extrabold">Veřejný profil firmy</h1>
         <p className="text-[14px] text-muted">Zdarma. Zákazníci vás najdou podle oboru a místa, uvidí logo, fotky prací, kontakt a ověřená hodnocení.</p>
       </div>
+
+      {justAdded && (
+        <section className="card overflow-hidden" aria-labelledby="firma-pridana" data-testid="profil-pridano">
+          <DataLayerEvent name="sign_up" />
+          <div className="bg-ink px-5 py-5 text-white">
+            <h2 id="firma-pridana" className="font-display text-[22px] font-extrabold leading-tight">Firma {p.name} je přidaná</h2>
+            <p className="mt-1 text-[15px] text-white/75">Teď doplňte logo, popis činnosti a fotky prací – profil se zveřejní sám, jakmile ověříme IČO v ARES.</p>
+          </div>
+          <p className="flex gap-3 px-5 py-4 text-[14px]">
+            <span aria-hidden="true" className="text-[18px] leading-5">✉</span>
+            <span>
+              Účet jsme vám založili automaticky. Na <strong className="break-all">{user?.email}</strong> jsme poslali přihlašovací e-mail a odkaz
+              „Nastavit heslo“ – bez hesla se příště nepřihlásíte. Odkaz zároveň potvrdí e-mail a platí 7 dní.
+            </span>
+          </p>
+        </section>
+      )}
 
       {p.live ? (
         <p className="rounded-xl bg-ok-soft px-4 py-3 text-[15px] text-ok" data-testid="profil-stav">

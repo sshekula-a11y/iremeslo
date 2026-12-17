@@ -2569,5 +2569,37 @@ update companies set read_only = false where id = :'company_a';
 delete from app.inquiry_offers where inquiry_id = :'finq';
 delete from app.inquiries where id = :'finq';
 
+-- ---------- přidat firmu bez registrace: účet automaticky, heslo odkazem z e-mailu (112) ----------
+set role anon;
+select t_login(null) \g /dev/null
+select signup_add_firm('  Nova.Firma@Example.CZ ', 'NahodneHeslo-112-xyz') as af_user \gset
+reset role;
+select t_text((select email from auth.users where id = :'af_user'), 'nova.firma@example.cz', '112: e-mail uložený malými písmeny');
+select t_text((select raw_user_meta_data ->> 'auto_account' from auth.users where id = :'af_user'), 'true', '112: účet označený jako založený automaticky');
+select t_eq((select count(*)::int from auth.users where id = :'af_user' and encrypted_password = extensions.crypt('NahodneHeslo-112-xyz', encrypted_password)), 1,
+  '112: s heslem z prohlížeče jde poprvé přihlásit');
+select t_eq((select count(*)::int from auth.identities where user_id = :'af_user' and provider = 'email'), 1, '112: založená identita e-mail');
+select t_eq((select count(*)::int from app.unverified_users where user_id = :'af_user'), 1, '112: e-mail zatím nepotvrzený');
+select t_eq((select count(*)::int from app.email_verifications where user_id = :'af_user'), 0, '112: neposílá se běžný potvrzovací e-mail');
+select t_eq((select count(*)::int from app.password_resets where user_id = :'af_user' and expires_at > now() + interval '6 days'), 1, '112: odkaz na heslo platí 7 dní');
+select t_eq((select count(*)::int from app.email_log where to_email = 'nova.firma@example.cz' and kind = 'firma_pridana'), 1, '112: e-mail „firma je přidaná“ v logu');
+select t_text((select body ->> 'subject' from net._test_requests order by id desc limit 1), 'Vaše firma je přidaná na iRemeslo.cz', '112: e-mail odešel přes Resend');
+select t_eq((select count(*)::int from net._test_requests where body ->> 'html' like '%nova.firma@example.cz%' and body ->> 'subject' like 'Vaše firma%'), 1,
+  '112: v e-mailu je přihlašovací e-mail');
+select t_eq((select count(*)::int from net._test_requests where body ->> 'html' like '%NahodneHeslo%'), 0, '112: heslo se e-mailem neposílá');
+select substring((select body ->> 'html' from net._test_requests order by id desc limit 1) from '/prihlaseni/nove-heslo\?t=([0-9a-f]{64})') as af_token \gset
+select t_eq(length(:'af_token'), 64, '112: v e-mailu je odkaz na nastavení hesla');
+set role anon;
+select t_text((password_reset_info(:'af_token') ->> 'ok'), 'true', '112: odkaz z e-mailu platí');
+select t_fails($q$select signup_add_firm('nova.firma@example.cz', 'JineHeslo-112-abc')$q$, '112: stejný e-mail nejde přidat dvakrát');
+select t_fails($q$select signup_with_password('NOVA.FIRMA@example.cz', 'JineHeslo-112-abc')$q$, '112: ani běžnou registrací');
+select t_fails($q$select signup_add_firm('neplatny-email', 'NahodneHeslo-112-xyz')$q$, '112: neplatný e-mail neprojde');
+select t_text(reset_password(:'af_token', 'MojeNoveHeslo112'), 'nova.firma@example.cz', '112: heslo se nastaví odkazem z e-mailu');
+reset role;
+select t_eq((select count(*)::int from app.unverified_users where user_id = :'af_user'), 0, '112: nastavení hesla potvrdí e-mail');
+select t_eq((select count(*)::int from auth.users where id = :'af_user' and encrypted_password = extensions.crypt('MojeNoveHeslo112', encrypted_password)), 1,
+  '112: přihlášení novým heslem');
+delete from auth.users where id = :'af_user';
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

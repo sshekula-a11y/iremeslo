@@ -25,6 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/o-nas`, changeFrequency: "yearly", priority: 0.4 },
     { url: `${SITE_URL}/caste-otazky`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/cenik`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/pridat-firmu`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/jak-to-funguje`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/overit-ico`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/adresar`, changeFrequency: "monthly", priority: 0.6 },

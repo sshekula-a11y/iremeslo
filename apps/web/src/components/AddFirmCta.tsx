@@ -10,7 +10,7 @@ export const ADD_FIRM_BENEFITS: [string, string][] = [
   ["Reference", "ověřená hodnocení zákazníků po dokončené zakázce"],
 ];
 
-/** Pozvánka pro řemeslníky a firmy: veřejný profil zdarma. `ico` = připomenout IČO (stránka firmy z adresáře). */
+/** Pozvánka pro řemeslníky a firmy: veřejný profil zdarma. `ico` = předvyplnit IČO ve formuláři (stránka firmy z adresáře). */
 export function AddFirmCta({ ico, title = "Přidat svoji firmu zdarma", className = "" }: { ico?: string; title?: string; className?: string }) {
   return (
     <section className={`card border-t-4 border-t-accent p-5 sm:p-6 ${className}`} aria-labelledby="pridat-firmu" data-testid="pridat-firmu">
@@ -18,7 +18,7 @@ export function AddFirmCta({ ico, title = "Přidat svoji firmu zdarma", classNam
         {title} <span aria-hidden="true" className="text-accent-ink">+</span>
       </h2>
       <p className="mt-1 text-[15px] text-muted">
-        Veřejný profil firmy na iRemeslo – zákazníci vás najdou podle oboru a místa. Profil je zdarma{ico ? <>; při registraci zadejte IČO <span className="num font-semibold text-ink">{ico}</span></> : ""}.
+        Veřejný profil firmy na iRemeslo – zákazníci vás najdou podle oboru a místa. Profil je zdarma, stačí IČO a e-mail – bez registrace.
       </p>
       <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
         {ADD_FIRM_BENEFITS.map(([t, d]) => (
@@ -28,7 +28,7 @@ export function AddFirmCta({ ico, title = "Přidat svoji firmu zdarma", classNam
           </li>
         ))}
       </ul>
-      <Link href="/prihlaseni?rezim=registrace" className="btn-primary mt-5 inline-flex">Přidat firmu zdarma</Link>
+      <Link href={ico ? `/pridat-firmu?ico=${ico}` : "/pridat-firmu"} className="btn-primary mt-5 inline-flex">Přidat firmu zdarma</Link>
     </section>
   );
 }

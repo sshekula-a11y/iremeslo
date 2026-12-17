@@ -177,7 +177,7 @@ async function verejne() {
     await page.goto(base + "/dum/zavady", { waitUntil: "networkidle" });
     expect(/\/prihlaseni/.test(page.url()), `/dum bez přihlášení: ${page.url()}`);
   }, page);
-  await step("„Přidat svoji firmu zdarma“: úvod (pod ověřením ARES), /firmy, /obory, /adresar – 6 výhod a registrace", async () => {
+  await step("„Přidat svoji firmu zdarma“: úvod (pod ověřením ARES), /firmy, /obory, /adresar – 6 výhod a formulář Přidat firmu", async () => {
     for (const path of ["/", "/firmy", "/obory", "/adresar"]) {
       await checkPage(page, path, errors);
       const box = page.getByTestId("pridat-firmu");
@@ -185,7 +185,7 @@ async function verejne() {
       const text = await box.innerText();
       for (const w of ["Statistiky", "Poptávky zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
         expect(text.includes(w), `${path}: v bloku chybí „${w}“`);
-      expect(await box.locator("a[href='/prihlaseni?rezim=registrace']").count() === 1, `${path}: blok neodkazuje na registraci`);
+      expect(await box.locator("a[href='/pridat-firmu']").count() === 1, `${path}: blok neodkazuje na formulář Přidat firmu`);
     }
     // na úvodu hned pod ověřením řemeslníka v ARES
     const order = await page.goto(base + "/", { waitUntil: "networkidle" }).then(() => page.evaluate(() => {
@@ -202,7 +202,7 @@ async function verejne() {
     expect(/0\s*Kč/.test(text) && /zdarma natrvalo/.test(text), "balíček zdarma bez 0 Kč natrvalo");
     for (const w of ["Statistiky", "Poptávky zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
       expect(text.includes(w), `v balíčku zdarma chybí „${w}“`);
-    expect(await box.locator("a[href='/prihlaseni?rezim=registrace']").count() === 1, "balíček zdarma neodkazuje na registraci");
+    expect(await box.locator("a[href='/pridat-firmu']").count() === 1, "balíček zdarma neodkazuje na formulář Přidat firmu");
     const all = await page.locator("main").innerText();
     expect(all.includes("Je firemní profil opravdu zdarma?"), "v FAQ ceníku chybí otázka na profil zdarma");
     expect(!all.includes("po 30 dnech"), "v ceníku zůstalo „po 30 dnech“");
@@ -217,6 +217,27 @@ async function verejne() {
     const vop = flat(await page.getByTestId("vop-profil-zdarma").innerText().catch(() => ""));
     expect(/bezplatně a na dobu neurčitou/.test(vop) && /firemní profil/.test(vop) && /reagovat na ně nabídkou/.test(vop), "v obchodních podmínkách chybí bezplatný firemní profil");
     expect(/verze 1\.3/.test(await page.locator("article header").innerText()), "obchodní podmínky nemají novou verzi 1.3");
+  }, page);
+  await step("přidat firmu bez registrace: tlačítka vedou rovnou na formulář IČO + e-mail (bez hesla)", async () => {
+    await checkPage(page, "/", errors);
+    expect(await page.getByTestId("pridat-firmu").locator("a[href='/pridat-firmu']").count() === 1, "úvod: „Přidat firmu zdarma“ nevede na /pridat-firmu");
+    expect(await page.getByTestId("paticka-pridat-firmu").getAttribute("href") === "/pridat-firmu", "v patičce chybí „Přidat firmu zdarma“");
+    await checkPage(page, "/pridat-firmu", errors);
+    const form = page.getByTestId("pridat-firmu-formular");
+    expect(await form.count() === 1, "/pridat-firmu: chybí formulář");
+    expect(await form.locator("#af-ico").count() === 1 && await form.locator("#af-email").count() === 1, "formulář nemá IČO a e-mail");
+    expect(await form.locator("input[type=password]").count() === 0, "přidání firmy nemá chtít heslo");
+    // zkušební IČO v ARES není: firma se nepřidá a žádný účet nevznikne
+    await form.locator("#af-ico").fill("00000019");
+    await page.getByTestId("pridat-firmu-chyba-ico").waitFor({ timeout: 30000 });
+    expect(/nenašli/.test(await page.getByTestId("pridat-firmu-chyba-ico").innerText()), "neexistující IČO: chybí hláška z ARES");
+    await form.locator("#af-email").fill("test-e2e-pridat-firmu@example.com");
+    await form.locator("input[name=terms]").check();
+    await form.locator("button:has-text('Přidat firmu zdarma')").click();
+    await form.locator("[role=alert]:has-text('Nejdřív zadejte IČO')").waitFor({ timeout: 10000 });
+    // z adresáře: IČO firmy je ve formuláři předvyplněné
+    await page.goto(base + "/pridat-firmu?ico=00000019", { waitUntil: "networkidle" });
+    expect(await page.locator("#af-ico").inputValue() === "00000019", "IČO z odkazu se nepředvyplnilo");
   }, page);
   await step("pilotní provoz: 3 měsíce zdarma na webu, nikde 30 dní zdarma", async () => {
     for (const p of ["/", "/cenik", "/pro-remeslniky", "/obchodni-podminky", "/prihlaseni?rezim=registrace"]) {
@@ -608,6 +629,20 @@ async function priprava() {
   const inquiryTitle = `test e2e ${run} Vymalování bytu`; // malé písmeno: web ho zvětší
   const { page } = await newPage();
 
+  // Přidat firmu bez registrace (migrace 112): účet založí databáze s náhodným heslem z prohlížeče, na e-mail přijde
+  // „Firma je přidaná“ s odkazem Nastavit heslo (kontrola.sql: druh firma_pridana). Celý formulář se zkušebním IČO
+  // projít nejde (v ARES není a skutečné IČO cizí firmy použít nesmíme) – formulář ověřuje fáze verejne.
+  await step("přidat firmu: účet se založí automaticky a s heslem z prohlížeče jde přihlásit", async () => {
+    const sb = anonClient();
+    const addEmail = `delivered+e2e-${run}-pridat@resend.dev`, pw = `Auto-${run}-${Math.random().toString(36).slice(2)}`;
+    const { error } = await sb.rpc("signup_add_firm", { p_email: addEmail, p_password: pw });
+    if (error) throw error;
+    const again = await sb.rpc("signup_add_firm", { p_email: addEmail, p_password: pw });
+    expect(again.error && /registrovaný/.test(again.error.message), "stejný e-mail jde přidat dvakrát");
+    const { data, error: le } = await sb.auth.signInWithPassword({ email: addEmail, password: pw });
+    if (le) throw le;
+    expect(data.user?.user_metadata?.auto_account === true, "účet není označený jako automatický");
+  });
   await step("registrace řemeslníka", async () => {
     await page.goto(base + "/prihlaseni?rezim=registrace", { waitUntil: "networkidle", timeout: 90000 });
     await page.fill("#email", email);

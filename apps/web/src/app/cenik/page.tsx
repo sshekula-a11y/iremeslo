@@ -90,7 +90,7 @@ export default function PricingPage() {
             </p>
             <p className="mt-1 text-[14px] text-muted">bez platební karty, i po skončení zkušebního období</p>
             <div className="mt-auto pt-5">
-              <Link href="/prihlaseni?rezim=registrace" className="btn-primary w-full">Přidat firmu zdarma</Link>
+              <Link href="/pridat-firmu" className="btn-primary w-full">Přidat firmu zdarma</Link>
             </div>
           </div>
           <ul className="grid content-start gap-2.5 text-[15px] sm:grid-cols-2">

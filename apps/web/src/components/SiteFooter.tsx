@@ -33,6 +33,7 @@ export function SiteFooter() {
           <Link href="/kalkulace-zakazek" className={link}>Kalkulace zakázek</Link>
           <Link href="/evidence-zakazek" className={link}>Evidence zakázek</Link>
           <Link href="/poptavky" className={link}>Poptávky</Link>
+          <Link href="/pridat-firmu" className={link} data-testid="paticka-pridat-firmu">Přidat firmu zdarma</Link>
           <Link href="/prihlaseni?rezim=registrace" className={link}>Vyzkoušet 3 měsíce zdarma</Link>
         </Col>
         <Col title="Podpora">
