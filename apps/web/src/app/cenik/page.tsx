@@ -58,7 +58,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Je firemní profil opravdu zdarma?",
-    a: "Ano, natrvalo a bez platební karty. Logo, fotogalerie, popis, odkaz na web, kontakt, reference, statistiky návštěvnosti i náhled do nových poptávek z vašeho oboru a kraje získáte jen tím, že firmu přidáte. Profil se zveřejní, až IČO ověříme v ARES. Platí se jen za aplikaci (zakázky, faktury, kontakty na zákazníky z poptávek).",
+    a: "Ano, natrvalo a bez platební karty. Logo, popis činnosti, fotogalerie, odkaz na web, kontakt, reference a statistiky návštěvnosti získáte jen tím, že firmu přidáte. Zdarma můžete také prohlížet nové poptávky a reagovat na ně nabídkou – kontakt na zákazníka uvidíte, až si vaši nabídku vybere. Profil se zveřejní, až IČO ověříme v ARES. Platí se jen za aplikaci (zakázky, faktury, smlouvy) a za přímé kontakty z poptávek bez nabídky.",
   },
   {
     q: "Platí zákazníci za zadání poptávky?",

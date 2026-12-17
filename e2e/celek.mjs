@@ -183,7 +183,7 @@ async function verejne() {
       const box = page.getByTestId("pridat-firmu");
       expect(await box.count() === 1, `${path}: chybí blok Přidat svoji firmu`);
       const text = await box.innerText();
-      for (const w of ["Statistiky", "Náhled do poptávek zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
+      for (const w of ["Statistiky", "Poptávky zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
         expect(text.includes(w), `${path}: v bloku chybí „${w}“`);
       expect(await box.locator("a[href='/prihlaseni?rezim=registrace']").count() === 1, `${path}: blok neodkazuje na registraci`);
     }
@@ -200,7 +200,7 @@ async function verejne() {
     expect(await box.count() === 1, "v ceníku chybí balíček zdarma");
     const text = flat(await box.innerText());
     expect(/0\s*Kč/.test(text) && /zdarma natrvalo/.test(text), "balíček zdarma bez 0 Kč natrvalo");
-    for (const w of ["Statistiky", "Náhled do poptávek zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
+    for (const w of ["Statistiky", "Poptávky zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
       expect(text.includes(w), `v balíčku zdarma chybí „${w}“`);
     expect(await box.locator("a[href='/prihlaseni?rezim=registrace']").count() === 1, "balíček zdarma neodkazuje na registraci");
     const all = await page.locator("main").innerText();
@@ -215,7 +215,7 @@ async function verejne() {
     // obchodní podmínky: bezplatný profil natrvalo (čl. 3 odst. 4), nejen v ceníku
     await checkPage(page, "/obchodni-podminky", errors);
     const vop = flat(await page.getByTestId("vop-profil-zdarma").innerText().catch(() => ""));
-    expect(/bezplatně a na dobu neurčitou/.test(vop) && /firemní profil/.test(vop), "v obchodních podmínkách chybí bezplatný firemní profil");
+    expect(/bezplatně a na dobu neurčitou/.test(vop) && /firemní profil/.test(vop) && /reagovat na ně nabídkou/.test(vop), "v obchodních podmínkách chybí bezplatný firemní profil");
     expect(/verze 1\.3/.test(await page.locator("article header").innerText()), "obchodní podmínky nemají novou verzi 1.3");
   }, page);
   await step("pilotní provoz: 3 měsíce zdarma na webu, nikde 30 dní zdarma", async () => {

@@ -2544,5 +2544,30 @@ select t_eq((select count(*)::int from (select public.company_public_profile('25
 update auth.users set banned_until = null where id = '00000000-0000-0000-0000-00000000000a';
 reset role;
 
+-- ---------- účet zdarma: nabídka na poptávku bez předplatného (111) ----------
+set app.ares = 'on';
+select t_login(null) \g /dev/null
+update companies set read_only = true, ico_verified_at = coalesce(ico_verified_at, now()) where id = :'company_a';
+reset app.ares;
+insert into app.inquiries (status, confirmed_at, category, region, title, description, city, street, term, contact_name, contact_phone, contact_email, token_hash)
+values ('open', now(), 'malovani', 'praha', 'Výmalba pokoje 20 m2', 'Výmalba pokoje, bílá, strop i stěny.', 'Praha', 'Krátká 3', 'month', 'Petr Zadavatel', '+420 777 000 222', 'petr-111@example.cz', 'offer-test-111')
+returning id as finq \gset
+set role authenticated;
+select t_login('00000000-0000-0000-0000-00000000000a');
+select (send_offer(:'company_a', :'finq', 9500, null, '2 dny', 'Pokoj vymalujeme za dva dny včetně zakrytí.') ->> 'id')::uuid as foffer \gset
+select t_text(my_offer_for(:'company_a', :'finq') #>> '{offer,status}', 'sent', '111: majitel bez předplatného (jen pro čtení) pošle nabídku na poptávku');
+select t_eq(withdraw_offer(:'company_a', :'foffer')::int, 1, '111: majitel bez předplatného nabídku i stáhne');
+select t_login('00000000-0000-0000-0000-0000000000a1');
+select t_fails(format('select send_offer(%L, %L, 9000, null, null, %L)', :'company_a', :'finq', 'Kancelář bez předplatného nabídku neposílá.'),
+  '111: bez předplatného nabídku nepošle kancelář, jen majitel');
+select t_login('00000000-0000-0000-0000-00000000000b');
+select t_fails(format('select send_offer(%L, %L, 9000, null, null, %L)', :'company_a', :'finq', 'Za cizí firmu bez předplatného taky ne.'),
+  '111: za cizí firmu nabídku poslat nejde ani bez předplatného');
+reset role;
+select t_login(null) \g /dev/null
+update companies set read_only = false where id = :'company_a';
+delete from app.inquiry_offers where inquiry_id = :'finq';
+delete from app.inquiries where id = :'finq';
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

@@ -3,8 +3,8 @@ import Link from "next/link";
 /** Co firma dostane, když se přidá (blok „Přidat svoji firmu zdarma“ na úvodu, u oborů a v adresáři). */
 export const ADD_FIRM_BENEFITS: [string, string][] = [
   ["Statistiky", "kolik lidí si profil prohlédlo a kliklo na web nebo telefon"],
-  ["Náhled do poptávek zdarma", "seznam nových poptávek z vašeho oboru a kraje"],
-  ["Vlastní logo a fotogalerie", "až 12 fotek vašich prací"],
+  ["Poptávky zdarma", "prohlížejte nové poptávky z oboru a kraje a reagujte na ně nabídkou"],
+  ["Vlastní logo a fotogalerie", "logo, popis činnosti a až 12 fotek vašich prací"],
   ["Odkaz na váš web", "přímo z profilu firmy"],
   ["Kontakt", "telefon a e-mail na profilu, zákazník vám zavolá rovnou"],
   ["Reference", "ověřená hodnocení zákazníků po dokončené zakázce"],

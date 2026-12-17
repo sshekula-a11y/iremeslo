@@ -16,6 +16,7 @@ const MESSAGES: [string, string][] = [
   ["30 nabídek", "Dnes jste poslali už 30 nabídek. Další pošlete zítra."],
   ["rozhodl", "Zákazník už o nabídce rozhodl."],
   ["jen pro čtení", "Účet je v režimu jen pro čtení."],
+  ["nemáte oprávnění", "Bez předplatného posílá nabídky jen majitel firmy."],
 ];
 
 export async function sendOffer(inquiryId: string, f: { price: string; start: string; duration: string; message: string; validDays: string }): Promise<OfferResult> {

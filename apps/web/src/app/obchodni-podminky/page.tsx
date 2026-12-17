@@ -108,9 +108,10 @@ export default function TermsPage() {
             <li data-testid="vop-profil-zdarma">
               Uživatel s rolí majitele může <strong>bezplatně a na dobu neurčitou</strong>, bez ohledu na zkušební období
               a předplatné, vést <strong>veřejný firemní profil</strong> na adrese iremeslo.cz/firma/IČO (logo, fotogalerie,
-              popis firmy, odkaz na web, telefon a e-mail), prohlížet statistiky jeho návštěvnosti a nahlížet do seznamu
-              nových veřejných poptávek. Za tyto funkce provozovatel neúčtuje žádnou úplatu, a to ani po skončení zkušebního
-              období. Zobrazení kontaktních údajů zadavatelů poptávek a ostatní funkce služby se řídí čl. 4 a čl. 5 odst. 5.
+              popis firmy, odkaz na web, telefon a e-mail), prohlížet statistiky jeho návštěvnosti, prohlížet veřejné
+              poptávky a <strong>reagovat na ně nabídkou</strong> ve službě; kontaktní údaje zadavatele uvidí, až zadavatel
+              jeho nabídku vybere. Nabídku lze poslat jen s potvrzeným e-mailem a IČO ověřeným v ARES. Za tyto funkce provozovatel neúčtuje žádnou úplatu, a to ani po skončení zkušebního
+              období. Přímé zobrazení kontaktních údajů zadavatelů poptávek bez nabídky a ostatní funkce služby se řídí čl. 4 a čl. 5 odst. 5.
             </li>
             <li>
               Profil se zveřejní, jen pokud jej uživatel sám zapne a provozovatel ověřil IČO firmy ve veřejném registru ARES.
