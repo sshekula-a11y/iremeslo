@@ -2601,5 +2601,44 @@ select t_eq((select count(*)::int from auth.users where id = :'af_user' and encr
   '112: přihlášení novým heslem');
 delete from auth.users where id = :'af_user';
 
+-- ---------- provoz a bezpečnost (113) ----------
+select t_eq((select count(*)::int from app.directory_hide_log where ico in ('00000019', '00000051') and hidden), 2, '113: každé skrytí firmy se zapíše');
+insert into firm_directory (ico, name, obec, okres, nace, person) values ('00000116', 'TEST limit skrytí', 'Brno', 'CZ0642', '43210', false);
+insert into app.directory_hide_log (ico, hidden) select lpad(g::text, 8, '9'), true from generate_series(1, 30) g;
+set role anon;
+select t_eq(hide_directory_firm('00000116')::int, 0, '113: nad limitem 30 za hodinu se nic neskryje');
+select t_eq(hide_directory_firm('abc')::int, 0, '113: neplatné IČO se ignoruje');
+reset role;
+select t_eq((select count(*)::int from firm_directory where ico = '00000116' and hidden_at is null), 1, '113: firma zůstala v adresáři');
+select t_eq((select count(*)::int from app.error_log where source = 'adresar' and message like 'Skrytí firmy z adresáře zastaveno limitem%'), 1, '113: zastavení limitem jde do přehledu chyb');
+delete from app.directory_hide_log where ico like '9%';
+set role anon;
+select t_eq(hide_directory_firm('00000116')::int, 1, '113: pod limitem skrytí funguje');
+reset role;
+delete from firm_directory where ico = '00000116';
+
+update app.email_log set checked_at = now() where checked_at is null;
+insert into net._http_response (id, status_code, content) values (-77131, 200, '{"id":"ok"}'), (-77132, 429, '{"message":"daily quota exceeded"}');
+insert into app.email_log (to_email, kind, request_id, error, created_at) values
+  ('ok@example.cz', 'test_ok', -77131, null, now() - interval '10 minutes'),
+  ('limit@example.cz', 'test_limit', -77132, null, now() - interval '10 minutes'),
+  ('chyba@example.cz', 'test_chyba', null, 'chybí klíč Resend', now() - interval '10 minutes'),
+  ('ceka@example.cz', 'test_ceka', -77133, null, now() - interval '10 minutes');
+select t_eq(app.check_email_failures(), 2, '113: hlídání e-mailů najde 2 neodeslané (limit Resend, chybějící klíč)');
+select t_eq((select count(*)::int from app.error_log where source = 'email' and message like 'E-mail se neodeslal (test_limit): Resend 429%'), 1, '113: chyba Resend v přehledu chyb');
+select t_eq((select count(*)::int from app.error_log where source = 'email' and message = 'E-mail se neodeslal (test_chyba): chybí klíč Resend'), 1, '113: chybějící klíč v přehledu chyb');
+select t_eq((select count(*)::int from app.email_log where kind = 'test_ceka' and checked_at is null), 1, '113: e-mail bez odpovědi se zatím jen čeká');
+select t_eq(app.check_email_failures(), 0, '113: stejný e-mail se nehlásí dvakrát');
+update app.email_log set created_at = now() - interval '2 hours' where kind = 'test_ceka';
+select t_eq(app.check_email_failures(), 1, '113: bez odpovědi po hodině = chyba');
+set role anon;
+select t_fails('select app.check_email_failures()', '113: hlídání e-mailů nespustí návštěvník');
+reset role;
+delete from app.email_log where kind like 'test_%';
+delete from net._http_response where id in (-77131, -77132);
+delete from app.error_log where source in ('email', 'adresar');
+select t_eq((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and p.proname = 'is_listina'
+  and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')), 1, '113: pomocné funkce mají pevnou search_path');
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

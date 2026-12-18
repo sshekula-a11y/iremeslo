@@ -42,6 +42,7 @@ begin
   delete from app.catalog_audit where table_name = 'category_redirects'
     and coalesce(after ->> 'old_path', before ->> 'old_path') = 'e2e-test-presmerovani';
   delete from public.firm_directory where ico = '00000019' and name = 'TEST e2e (smazat)';
+  delete from app.directory_hide_log where ico = '00000019';  -- záznam skrytí zkušební firmy (113)
   perform public.app_directory_recount();  -- skrytí zkušební firmy v testu ubralo 1 z počtu v okrese
   raise notice 'smazáno firem: %', n_firm;
 end $$;

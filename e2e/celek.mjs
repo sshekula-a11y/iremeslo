@@ -104,6 +104,12 @@ async function verejne() {
       expect(cfg.crons?.some((c) => c.path === "/api/zdravi"), `${f}: chybí denní plánovač /api/zdravi`);
     }
   });
+  await step("adresář: skrytí firmy (námitka) přijímá jen platné IČO a běží s limitem proti hromadnému zneužití (113)", async () => {
+    const { data, error } = await anonClient().rpc("hide_directory_firm", { p_ico: "abc" });
+    expect(!error && data === false, `neplatné IČO: ${error?.message ?? data}`);
+    const sql = readFileSync(new URL("../db/migrations/113_provoz_bezpecnost.sql", import.meta.url), "utf8");
+    expect(/directory_hide_log/.test(sql) && /iremeslo-email-failures/.test(sql), "chybí limit skrytí nebo hlídání e-mailů");
+  });
   await step("česká stránka 404 s navigací a e-mail info@iremeslo.cz v patičce i na /kontakt", async () => {
     const r = await page.goto(base + "/tahle-stranka-neexistuje-e2e", { waitUntil: "domcontentloaded" });
     expect(r.status() === 404, `neexistující adresa vrací HTTP ${r.status()}`);
