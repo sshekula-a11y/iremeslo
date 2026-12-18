@@ -94,6 +94,16 @@ async function verejne() {
     expect(!gtm.some((u) => u.includes("GTM-TGP5XC9X")), "načítá se odebraný kontejner GTM-TGP5XC9X");
     await ctx.close();
   }, page);
+  await step("databáze neusne: /api/zdravi dělá skutečný dotaz (bez mezipaměti) a denní plánovač ve vercel.json ji volá", async () => {
+    const r = await fetch(base + "/api/zdravi", { cache: "no-store" });
+    const j = await r.json().catch(() => ({}));
+    expect(r.status === 200 && j.ok === true, `/api/zdravi vrací HTTP ${r.status} ${JSON.stringify(j)}`);
+    expect(/no-store/.test(r.headers.get("cache-control") ?? ""), "/api/zdravi se ukládá do mezipaměti – dotaz by nedošel do databáze");
+    for (const f of ["vercel.json", "apps/web/vercel.json"]) {
+      const cfg = JSON.parse(readFileSync(new URL("../" + f, import.meta.url), "utf8"));
+      expect(cfg.crons?.some((c) => c.path === "/api/zdravi"), `${f}: chybí denní plánovač /api/zdravi`);
+    }
+  });
   await step("česká stránka 404 s navigací a e-mail info@iremeslo.cz v patičce i na /kontakt", async () => {
     const r = await page.goto(base + "/tahle-stranka-neexistuje-e2e", { waitUntil: "domcontentloaded" });
     expect(r.status() === 404, `neexistující adresa vrací HTTP ${r.status()}`);
