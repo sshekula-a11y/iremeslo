@@ -42,6 +42,21 @@ export async function setProfileLogo(name: string | null): Promise<ProfileState>
   return { ok: true };
 }
 
+/** Nastaví nebo odebere titulní fotku profilu (115); starou smaže z úložiště. */
+export async function setProfileCover(name: string | null): Promise<ProfileState> {
+  const company = await requireCompany();
+  if (company.role !== "owner") return { error: "Profil firmy může upravit jen majitel." };
+  if (name !== null && !new RegExp(`^${company.id}/cover-[0-9a-z]{6,32}\\.(jpg|png|webp)$`).test(name)) return { error: "Neplatný soubor." };
+  const supabase = await createClient();
+  const { data: before } = await supabase.rpc("my_company_profile", { p_company: company.id });
+  const old = (before as { cover?: string | null } | null)?.cover ?? null;
+  const { data, error } = await supabase.rpc("set_company_profile_cover", { p_company: company.id, p_name: name });
+  if (error) return { error: "Uložení titulní fotky se nezdařilo." };
+  if (old && old !== name) await supabase.storage.from(PROFILE_BUCKET).remove([old]);
+  refresh(data as string | null);
+  return { ok: true };
+}
+
 /** Převezme logo z faktur (Nastavení → Vzhled dokladů) do veřejného profilu. */
 export async function copyInvoiceLogo(): Promise<ProfileState> {
   const company = await requireCompany();

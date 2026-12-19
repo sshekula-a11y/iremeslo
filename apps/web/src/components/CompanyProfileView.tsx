@@ -18,13 +18,13 @@ const avgLabel = (a: number | null) => (a ?? 0).toLocaleString("cs-CZ", { minimu
 export function CompanyProfileView({ p, preview = false }: { p: CompanyProfile; preview?: boolean }) {
   const web = webHref(p.web);
   const phoneHref = p.phone ? `tel:${p.phone.replace(/[^\d+]/g, "")}` : null;
-  const img = (file: string, index?: number) => (preview ? profileImageUrl(file) : publicImagePath(p.ico, file, index));
+  const img = (file: string, index?: number | "cover") => (preview ? profileImageUrl(file) : publicImagePath(p.ico, file, index));
   const link = (kind: "web" | "phone" | "email", href: string, label: React.ReactNode, cls: string, external = false) =>
     preview
       ? <a href={href} className={cls} {...(external ? { target: "_blank", rel: "nofollow noopener" } : {})}>{label}</a>
       : <TrackedLink ico={p.ico} kind={kind} href={href} className={cls} external={external}>{label}</TrackedLink>;
   const regionNames = p.regions.map((r) => REGION_LABEL[r] ?? r);
-  const cover = p.gallery[0];
+  const cover = p.cover ?? null;
   const Name = preview ? "p" : "h1";
   const gallery = p.gallery.map((g, i) => ({ src: img(g, i), href: img(g, i), alt: `${p.name} – ukázka práce ${i + 1}` }));
   const facts: [string, React.ReactNode, string][] = [
@@ -40,32 +40,26 @@ export function CompanyProfileView({ p, preview = false }: { p: CompanyProfile; 
     <div className="space-y-6" data-testid="profil-firmy">
       {/* úvodní karta */}
       <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-line" data-testid="profil-hlavicka">
-        <div className="relative h-36 bg-gradient-to-br from-ink via-ink-2 to-ink sm:h-60">
-          {cover ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={img(cover, 0)} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
-          ) : (
-            <div aria-hidden="true" className="absolute inset-0 opacity-25 [background-image:radial-gradient(circle_at_20%_30%,#fe820d_0,transparent_40%),radial-gradient(circle_at_85%_70%,#ffffff_0,transparent_35%)]" />
-          )}
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
-          {p.verified && (
-            <span className="absolute right-3 top-3 rounded-full bg-white/95 px-3 py-1 text-[13px] font-semibold text-ok shadow sm:right-5 sm:top-5">✓ Ověřená firma</span>
-          )}
-        </div>
+        {cover && (
+          <div className="relative aspect-[3/1] max-h-72 w-full bg-ink sm:aspect-[4/1]" data-testid="profil-titulni">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={img(cover, "cover")} alt={`${p.name} – titulní fotka`} className="h-full w-full object-cover" />
+          </div>
+        )}
 
-        <div className="px-5 pb-6 sm:px-8 sm:pb-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
+        <div className="px-5 pb-6 pt-5 sm:px-8 sm:pb-8 sm:pt-7">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
             {p.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={img(p.logo)} alt={`Logo ${p.name}`} data-testid="profil-logo"
-                className="relative z-10 -mt-16 size-32 shrink-0 rounded-2xl bg-white object-contain p-2 shadow-lg ring-4 ring-white sm:-mt-24 sm:size-44" />
+                className="size-28 shrink-0 rounded-2xl bg-white object-contain p-2 ring-1 ring-line sm:size-36" />
             ) : (
               <span aria-hidden="true"
-                className="relative z-10 -mt-16 grid size-32 shrink-0 place-items-center rounded-2xl bg-accent font-display text-[56px] font-extrabold text-white shadow-lg ring-4 ring-white sm:-mt-24 sm:size-44 sm:text-[72px]">
+                className="grid size-28 shrink-0 place-items-center rounded-2xl bg-accent font-display text-[52px] font-extrabold text-white sm:size-36 sm:text-[64px]">
                 {p.name.trim().charAt(0).toUpperCase()}
               </span>
             )}
-            <div className="min-w-0 flex-1 sm:pb-1">
+            <div className="min-w-0 flex-1">
               <Name className="font-display text-[28px] font-extrabold leading-[1.1] tracking-tight sm:text-[38px]" {...(preview ? {} : { "data-testid": "firma-nazev" })}>
                 {p.name}
               </Name>

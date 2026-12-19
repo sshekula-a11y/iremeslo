@@ -2516,6 +2516,14 @@ select t_fails(format($q$insert into storage.objects (bucket_id, name) values ('
   'do profilu jde nahrát jen logo nebo fotka galerie');
 select t_fails(format('select save_company_profile(%L, true, null, true, true)', :'company_b'), 'cizí profil uložit nejde');
 select t_fails(format('select set_company_profile_logo(%L, %L)', :'company_a', :'company_a' || '/logo-neexistuje1.png'), 'logo musí být nahrané');
+-- titulní fotka (115)
+insert into storage.objects (bucket_id, name) values ('company-profiles', :'company_a' || '/cover-abc12345.jpg');
+select t_text(set_company_profile_cover(:'company_a', :'company_a' || '/cover-abc12345.jpg'), '25020137', '115: majitel nastaví titulní fotku');
+select t_fails(format('select set_company_profile_cover(%L, %L)', :'company_a', :'company_a' || '/cover-neexistuje1.jpg'), '115: titulní fotka musí být nahraná');
+select t_fails(format('select set_company_profile_cover(%L, %L)', :'company_a', :'company_a' || '/g-abc12345.jpg'), '115: titulní fotka nesmí být fotka galerie');
+select t_fails(format('select set_company_profile_cover(%L, null)', :'company_b'), '115: cizí titulní fotku měnit nejde');
+select t_fails(format($q$insert into storage.objects (bucket_id, name) values ('company-profiles', %L)$q$, :'company_b' || '/cover-abc12345.jpg'),
+  '115: titulní fotku cizí firmě nahrát nejde');
 select t_login('00000000-0000-0000-0000-0000000000a1');
 select t_fails(format('select save_company_profile(%L, false, null, true, true)', :'company_a'), 'profil upravuje jen majitel, ne kancelář');
 select t_fails(format($q$insert into storage.objects (bucket_id, name) values ('company-profiles', %L)$q$, :'company_a' || '/g-def12345.jpg'),
@@ -2524,6 +2532,8 @@ set role anon;
 select t_text((public.company_public_profile('25020137')->>'about'), 'Malujeme byty v Praze.', 'zveřejněný profil ověřené firmy vidí každý');
 select t_eq(jsonb_array_length(public.company_public_profile('25020137')->'gallery'), 1, 'profil ukáže fotky galerie');
 select t_text((public.company_public_profile('25020137')->>'logo'), :'company_a' || '/logo-abc12345.png', 'profil ukáže logo');
+select t_text((public.company_public_profile('25020137')->>'cover'), :'company_a' || '/cover-abc12345.jpg', '115: profil ukáže titulní fotku');
+select t_eq(jsonb_array_length(public.company_public_profile('25020137')->'gallery'), 1, '115: titulní fotka se nepočítá do galerie');
 select t_eq((select count(*)::int from (select public.company_public_profile('25020137')->'email' e) x where e = 'null'::jsonb or e is null), 1, 'skrytý e-mail profil neukáže');
 select public.profile_event('25020137', 'view');
 select public.profile_event('25020137', 'web');

@@ -103,6 +103,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/app/prof
         canEdit={canEdit}
         initial={{ published: p.published, about: p.about ?? "", showPhone: p.show_phone, showEmail: p.show_email }}
         logo={p.logo}
+        cover={p.cover ?? null}
         gallery={p.gallery}
         hasInvoiceLogo={!!c?.logo_path}
       />

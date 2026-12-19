@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/firma/[ico]">): P
       description: (profile.about ?? `${profile.name} (IČO ${profile.ico})${obory ? ` – ${obory}` : ""}${profile.city ? `, ${profile.city}` : ""}.`).slice(0, 155)
         + (profile.rating.count ? ` Hodnocení ${String(profile.rating.avg).replace(".", ",")}/5.` : ""),
       alternates: { canonical: `/firma/${profile.ico}` },
-      ...(profile.logo || profile.gallery[0] ? { openGraph: { images: [SITE_URL + publicImagePath(profile.ico, profile.gallery[0] ?? profile.logo, profile.gallery[0] ? 0 : undefined)] } } : {}),
+      ...(profile.logo || profile.cover || profile.gallery[0] ? { openGraph: { images: [SITE_URL + (profile.cover ? publicImagePath(profile.ico, profile.cover, "cover") : profile.gallery[0] ? publicImagePath(profile.ico, profile.gallery[0], 0) : publicImagePath(profile.ico, profile.logo!))] } } : {}),
     };
   }
   if (!f) return { title: "Firma nenalezena", robots: { index: false, follow: true } };

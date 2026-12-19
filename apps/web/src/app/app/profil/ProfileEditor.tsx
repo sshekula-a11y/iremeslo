@@ -6,16 +6,17 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { prepareImage } from "../nastaveni/prepareImage";
 import { PROFILE_BUCKET, profileImageUrl } from "@/lib/profile";
-import { galleryChanged, saveProfile, setProfileLogo, copyInvoiceLogo } from "./actions";
+import { galleryChanged, saveProfile, setProfileLogo, setProfileCover, copyInvoiceLogo } from "./actions";
 
 const MAX_GALLERY = 12;
 const rand = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-export function ProfileEditor({ companyId, canEdit, initial, logo, gallery, hasInvoiceLogo }: {
+export function ProfileEditor({ companyId, canEdit, initial, logo, cover = null, gallery, hasInvoiceLogo }: {
   companyId: string;
   canEdit: boolean;
   initial: { published: boolean; about: string; showPhone: boolean; showEmail: boolean };
   logo: string | null;
+  cover?: string | null;
   gallery: string[];
   hasInvoiceLogo: boolean;
 }) {
@@ -25,6 +26,7 @@ export function ProfileEditor({ companyId, canEdit, initial, logo, gallery, hasI
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const logoInput = useRef<HTMLInputElement>(null);
+  const coverInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
 
   const run = (fn: () => Promise<{ ok?: boolean; error?: string } | void>, done?: string) => {
@@ -38,13 +40,13 @@ export function ProfileEditor({ companyId, canEdit, initial, logo, gallery, hasI
     });
   };
 
-  async function upload(file: File, prefix: "logo" | "g"): Promise<string> {
+  async function upload(file: File, prefix: "logo" | "g" | "cover"): Promise<string> {
     if (!file.type.startsWith("image/")) throw new Error("Vyberte obrázek nebo fotku.");
     const prepared = await prepareImage(file, { removeBackground: false });
     const name = `${companyId}/${prefix}-${rand()}.${prepared.ext}`;
     const { error: upErr } = await createClient().storage.from(PROFILE_BUCKET)
       .upload(name, prepared.blob, { contentType: prepared.ext === "png" ? "image/png" : "image/jpeg", upsert: false });
-    if (upErr) throw new Error(prefix === "g" ? `Fotku se nepodařilo nahrát (nejvýš ${MAX_GALLERY} fotek).` : "Logo se nepodařilo nahrát.");
+    if (upErr) throw new Error(prefix === "g" ? `Fotku se nepodařilo nahrát (nejvýš ${MAX_GALLERY} fotek).` : prefix === "cover" ? "Titulní fotku se nepodařilo nahrát." : "Logo se nepodařilo nahrát.");
     return name;
   }
 
@@ -55,6 +57,15 @@ export function ProfileEditor({ companyId, canEdit, initial, logo, gallery, hasI
     run(async () => {
       try { return await setProfileLogo(await upload(f, "logo")); } catch (err) { return { error: (err as Error).message }; }
     }, "Logo je uložené.");
+  };
+
+  const onCover = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    run(async () => {
+      try { return await setProfileCover(await upload(f, "cover")); } catch (err) { return { error: (err as Error).message }; }
+    }, "Titulní fotka je uložená.");
   };
 
   const onGallery = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -131,6 +142,22 @@ export function ProfileEditor({ companyId, canEdit, initial, logo, gallery, hasI
             </div>
           )}
         </div>
+      </section>
+
+      <section className="card space-y-3 p-4 sm:p-5" aria-labelledby="profil-titulni-nadpis">
+        <h2 id="profil-titulni-nadpis" className="font-display text-[19px] font-bold">Titulní fotka <span className="text-[14px] font-normal text-muted">(nepovinná)</span></h2>
+        <p className="text-[14px] text-muted">Široká fotka nahoře na profilu – třeba tým, auto s logem nebo povedená zakázka. Bez ní se profil ukáže jen s logem.</p>
+        {cover && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={profileImageUrl(cover)} alt="Titulní fotka" className="aspect-[4/1] w-full rounded-xl object-cover ring-1 ring-line" data-testid="profil-titulni-nahled" />
+        )}
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <input ref={coverInput} type="file" accept="image/png,image/jpeg,image/webp,image/heic" className="sr-only" aria-label="Titulní fotka – soubor" onChange={onCover} data-testid="profil-titulni-soubor" />
+            <button type="button" className="btn-ghost" disabled={busy} onClick={() => coverInput.current?.click()}>{cover ? "Změnit titulní fotku" : "Nahrát titulní fotku"}</button>
+            {cover && <button type="button" className="btn-ghost" disabled={busy} onClick={() => run(() => setProfileCover(null), "Titulní fotka je odebraná.")} data-testid="profil-titulni-odebrat">Odebrat</button>}
+          </div>
+        )}
       </section>
 
       <section className="card space-y-3 p-4 sm:p-5" aria-labelledby="profil-galerie-nadpis">

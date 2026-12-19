@@ -120,6 +120,11 @@ async function verejne() {
     await checkPage(page, `/firma/${ico}`, errors);
     expect(await page.getByTestId("profil-hlavicka").count() === 1 && await page.getByTestId("profil-udaje").count() === 1, "profil bez úvodní karty nebo rychlých údajů");
     const logo = page.getByTestId("profil-logo");
+    const titulni = page.getByTestId("profil-titulni");
+    if (await titulni.count() && await logo.count()) {
+      const c = await titulni.boundingBox(), l = await logo.boundingBox(), h = await page.getByTestId("firma-nazev").boundingBox();
+      expect(l.y >= c.y + c.height - 1 && h.y >= c.y + c.height - 1, "titulní fotka překrývá logo nebo název");
+    }
     if (await logo.count()) {
       const box = await logo.boundingBox();
       expect(box && box.width >= 120, `logo je malé (${box?.width}px)`);
@@ -1028,6 +1033,9 @@ async function testy() {
     await page.getByTestId("profil-ulozeno").waitFor({ timeout: 30000 });
     await page.getByTestId("profil-logo-soubor").setInputFiles(await pngFile(page, "logo.png", "LOGO"));
     await page.getByTestId("profil-logo-nahled").waitFor({ timeout: 30000 });
+    // titulní fotka (115): nepovinná, nahoře na profilu, nepřekrývá logo ani název
+    await page.getByTestId("profil-titulni-soubor").setInputFiles(await pngFile(page, "titulni.png", "TITULNÍ FOTKA"));
+    await page.getByTestId("profil-titulni-nahled").waitFor({ timeout: 30000 });
     await page.getByTestId("profil-galerie-soubor").setInputFiles([await pngFile(page, "prace-1.png", "Hotová fasáda")]);
     await page.waitForFunction(() => /^1 \/ 12/.test(document.querySelector("[data-testid=profil-galerie-pocet]")?.textContent ?? ""), null, { timeout: 30000 });
     await page.reload({ waitUntil: "networkidle" });
@@ -1041,13 +1049,20 @@ async function testy() {
       await checkPage(p2.page, "/firma/00000019", p2.errors);
       expect((await p2.page.getByTestId("firma-nazev").innerText()) === COMPANY, "veřejný profil: jiný název firmy");
       expect((await p2.page.getByTestId("profil-popis").innerText()).includes(about), "veřejný profil: chybí popis");
-      for (const sel of ["profil-logo", "profil-galerie"]) {
+      for (const sel of ["profil-logo", "profil-galerie", "profil-titulni"]) {
         const loaded = await p2.page.locator(`[data-testid=${sel}] img, img[data-testid=${sel}]`).first()
           .evaluate((img) => img.complete && img.naturalWidth > 0);
         expect(loaded, `veřejný profil: obrázek ${sel} se nenačetl`);
       }
       // čitelné adresy obrázků na vlastní doméně a zvětšení fotky na stránce (ne stažení souboru)
       expect(/^\/firma\/00000019\/logo\?v=/.test(await p2.page.getByTestId("profil-logo").getAttribute("src") ?? ""), "veřejný profil: logo není na adrese /firma/IČO/logo");
+      expect(/^\/firma\/00000019\/titulni\?v=/.test(await p2.page.locator("[data-testid=profil-titulni] img").getAttribute("src") ?? ""), "veřejný profil: titulní fotka není na adrese /firma/IČO/titulni");
+      {
+        const c = await p2.page.getByTestId("profil-titulni").boundingBox();
+        const l = await p2.page.getByTestId("profil-logo").boundingBox();
+        const h = await p2.page.getByTestId("firma-nazev").boundingBox();
+        expect(c && l && h && l.y >= c.y + c.height - 1 && h.y >= c.y + c.height - 1, "veřejný profil: titulní fotka překrývá logo nebo název");
+      }
       expect(/^\/firma\/00000019\/foto\/1\?v=/.test(await p2.page.getByTestId("profil-foto").first().getAttribute("href") ?? ""), "veřejný profil: fotka není na adrese /firma/IČO/foto/1");
       await p2.page.getByTestId("profil-foto").first().click();
       await p2.page.getByTestId("profil-lightbox-foto").waitFor({ timeout: 10000 });
@@ -1070,7 +1085,9 @@ async function testy() {
     await page.goto(base + "/app/profil", { waitUntil: "networkidle" });
     await page.getByTestId("profil-foto-smazat").first().click();
     await page.waitForFunction(() => /^0 \/ 12/.test(document.querySelector("[data-testid=profil-galerie-pocet]")?.textContent ?? ""), null, { timeout: 30000 });
-    await page.getByRole("button", { name: "Odebrat" }).click();
+    await page.getByTestId("profil-titulni-odebrat").click();
+    await page.waitForFunction(() => !document.querySelector("[data-testid=profil-titulni-nahled]"), null, { timeout: 30000 });
+    await page.getByRole("button", { name: "Odebrat", exact: true }).click();
     await page.waitForFunction(() => !document.querySelector("[data-testid=profil-logo-nahled]"), null, { timeout: 30000 });
     await page.getByTestId("profil-zverejnit").uncheck();
     await page.getByTestId("profil-ulozit").click();

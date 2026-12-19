@@ -12,6 +12,8 @@ export interface CompanyProfile {
   email: string | null;
   about: string | null;
   logo: string | null;
+  /** volitelná titulní fotka nad hlavičkou profilu (115) */
+  cover?: string | null;
   gallery: string[];
   verified: boolean;
   since: string;
@@ -41,12 +43,12 @@ export function profileImageUrl(name: string): string {
 }
 
 /**
- * Čitelná adresa obrázku zveřejněného profilu na vlastní doméně: /firma/IČO/logo, /firma/IČO/foto/2.
+ * Čitelná adresa obrázku zveřejněného profilu na vlastní doméně: /firma/IČO/logo, /firma/IČO/titulni, /firma/IČO/foto/2.
  * ?v= podle názvu souboru – po výměně fotky se v mezipaměti nezobrazí stará.
  */
-export function publicImagePath(ico: string, file: string, index?: number): string {
+export function publicImagePath(ico: string, file: string, index?: number | "cover"): string {
   const v = (file.split("/").pop() ?? "").replace(/\.[a-z0-9]+$/i, "").replace(/^[a-z]+-/, "");
-  return `/firma/${ico}/${index === undefined ? "logo" : `foto/${index + 1}`}${v ? `?v=${encodeURIComponent(v)}` : ""}`;
+  return `/firma/${ico}/${index === undefined ? "logo" : index === "cover" ? "titulni" : `foto/${index + 1}`}${v ? `?v=${encodeURIComponent(v)}` : ""}`;
 }
 
 /** Adresa webu firmy pro odkaz (doplní https://), null = neplatná. */
