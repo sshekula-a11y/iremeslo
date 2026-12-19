@@ -2,6 +2,7 @@ import Link from "next/link";
 
 /** Co firma dostane, když se přidá (blok „Přidat svoji firmu zdarma“ na úvodu, u oborů a v adresáři). */
 export const ADD_FIRM_BENEFITS: [string, string][] = [
+  ["Na prvních místech ve vyhledávání", "přidané firmy ukazujeme zákazníkům jako první – před firmami z veřejných registrů"],
   ["Statistiky", "kolik lidí si profil prohlédlo a kliklo na web nebo telefon"],
   ["Poptávky zdarma", "prohlížejte nové poptávky z oboru a kraje a reagujte na ně nabídkou"],
   ["Vlastní logo a fotogalerie", "logo, popis činnosti a až 12 fotek vašich prací"],
@@ -18,7 +19,7 @@ export function AddFirmCta({ ico, title = "Přidat svoji firmu zdarma", classNam
         {title} <span aria-hidden="true" className="text-accent-ink">+</span>
       </h2>
       <p className="mt-1 text-[15px] text-muted">
-        Veřejný profil firmy na iRemeslo – zákazníci vás najdou podle oboru a místa. Profil je zdarma, stačí IČO a e-mail – bez registrace.
+        Veřejný profil firmy na iRemeslo – zákazníci vás najdou podle oboru a místa a ve výsledcích hledání budete nahoře. Profil je zdarma, stačí IČO a e-mail – bez registrace.
       </p>
       <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
         {ADD_FIRM_BENEFITS.map(([t, d]) => (

@@ -131,6 +131,10 @@ export default async function SearchPage({ searchParams }: PageProps<"/hledat">)
               Z veřejného registru ekonomických subjektů (ČSÚ/ARES) podle převažující činnosti – {registry.total.toLocaleString("cs-CZ")}&nbsp;{registry.total === 1 ? "subjekt" : registry.total < 5 ? "subjekty" : "subjektů"}.
               Nejsou registrované na iRemeslo a jejich práci jsme neověřovali; poptávku jim pošlete sami.
             </p>
+            <p className="mt-3 rounded-lg bg-accent-soft px-3 py-2 text-[14px]" data-testid="hledat-prednost">
+              <strong>Je tu vaše firma?</strong> Firmy přidané na iRemeslo ukazujeme nahoře, před tímto seznamem z registru.{" "}
+              <Link href="/pridat-firmu" className="font-semibold text-accent-ink underline">Přidejte firmu zdarma</Link> – stačí IČO a e-mail.
+            </p>
             <ul className="mt-4 divide-y divide-line">
               {registry.items.map((f) => (
                 <li key={f.ico} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5" data-testid="registr-firma">

@@ -162,6 +162,8 @@ async function verejne() {
     const regN = await reg.locator("[data-testid=registr-firma]").count();
     expect(regN >= 5 && regN <= 20, `firem z registru je ${regN}, čekáno 5–20`);
     expect(/Brno/.test(await reg.locator("[data-testid=registr-firma]").first().innerText()), "první firma z registru není z Brna");
+    // motivace přidat firmu ručně: u seznamu z registru výzva „firmy přidané na iRemeslo jsou nahoře“ s odkazem na formulář
+    expect(await reg.locator("[data-testid=hledat-prednost] a[href='/pridat-firmu']").count() === 1, "u firem z registru chybí výzva k přidání firmy (přednost ve výsledcích)");
     expect(/ares\.gov\.cz\/ekonomicke-subjekty\?ico=\d{8}/.test(await reg.locator("[data-testid=registr-firma] a[href*='ares.gov.cz']").first().getAttribute("href") ?? ""), "chybí odkaz IČO do ARES");
     // velký okres (dříve dotaz přes 3 s = limit anonymního návštěvníka → sekce chyběla) a celý kraj bez okresu
     for (const [q, what] of [["doprava-logistika/stehovani&misto=Plzeň", "stěhování Plzeň"], ["stavebnictvi&misto=Praha", "stavebnictví Praha"]]) {
@@ -193,13 +195,13 @@ async function verejne() {
     await page.goto(base + "/dum/zavady", { waitUntil: "networkidle" });
     expect(/\/prihlaseni/.test(page.url()), `/dum bez přihlášení: ${page.url()}`);
   }, page);
-  await step("„Přidat svoji firmu zdarma“: úvod (pod ověřením ARES), /firmy, /obory, /adresar – 6 výhod a formulář Přidat firmu", async () => {
+  await step("„Přidat svoji firmu zdarma“: úvod (pod ověřením ARES), /firmy, /obory, /adresar – 7 výhod (i přednost ve vyhledávání) a formulář Přidat firmu", async () => {
     for (const path of ["/", "/firmy", "/obory", "/adresar"]) {
       await checkPage(page, path, errors);
       const box = page.getByTestId("pridat-firmu");
       expect(await box.count() === 1, `${path}: chybí blok Přidat svoji firmu`);
       const text = await box.innerText();
-      for (const w of ["Statistiky", "Poptávky zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
+      for (const w of ["Na prvních místech ve vyhledávání", "Statistiky", "Poptávky zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
         expect(text.includes(w), `${path}: v bloku chybí „${w}“`);
       expect(await box.locator("a[href='/pridat-firmu']").count() === 1, `${path}: blok neodkazuje na formulář Přidat firmu`);
     }
@@ -210,13 +212,13 @@ async function verejne() {
     }));
     expect(order, "na úvodu má být blok pod ověřením v ARES");
   }, page);
-  await step("ceník: balíček Firemní profil 0 Kč natrvalo se 6 výhodami a registrací, otázka v FAQ", async () => {
+  await step("ceník: balíček Firemní profil 0 Kč natrvalo se 7 výhodami (i přednost ve vyhledávání) a registrací, otázka v FAQ", async () => {
     await checkPage(page, "/cenik", errors);
     const box = page.getByTestId("cenik-zdarma");
     expect(await box.count() === 1, "v ceníku chybí balíček zdarma");
     const text = flat(await box.innerText());
     expect(/0\s*Kč/.test(text) && /zdarma natrvalo/.test(text), "balíček zdarma bez 0 Kč natrvalo");
-    for (const w of ["Statistiky", "Poptávky zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
+    for (const w of ["Na prvních místech ve vyhledávání", "Statistiky", "Poptávky zdarma", "logo a fotogalerie", "Odkaz na váš web", "Kontakt", "Reference"])
       expect(text.includes(w), `v balíčku zdarma chybí „${w}“`);
     expect(await box.locator("a[href='/pridat-firmu']").count() === 1, "balíček zdarma neodkazuje na formulář Přidat firmu");
     const all = await page.locator("main").innerText();
