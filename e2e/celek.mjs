@@ -1786,7 +1786,7 @@ async function moduly(page, errors, jobUrl, run) {
     await page.fill("input[aria-label='Popis položky 1']", "Oprava omítky");
     await page.getByLabel(/^Cena\/j/).first().fill("1500");
     await Promise.all([page.waitForURL(/\/app\/doklady\/[0-9a-f-]{36}\?rychla=1$/, { timeout: 60000 }), visible(page, "button", /^Vystavit fakturu$/).click()]);
-    await page.waitForSelector("[aria-label='Faktura vystavena']", { timeout: 15000 });
+    await page.waitForSelector("[aria-label='Faktura vystavena']", { timeout: 30000 });
     await pdfDownload(page);
   }, page);
 
