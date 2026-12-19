@@ -249,7 +249,8 @@ async function verejne() {
     await checkPage(page, "/obchodni-podminky", errors);
     const vop = flat(await page.getByTestId("vop-profil-zdarma").innerText().catch(() => ""));
     expect(/bezplatně a na dobu neurčitou/.test(vop) && /firemní profil/.test(vop) && /reagovat na ně nabídkou/.test(vop), "v obchodních podmínkách chybí bezplatný firemní profil");
-    expect(/verze 1\.3/.test(await page.locator("article header").innerText()), "obchodní podmínky nemají novou verzi 1.3");
+    expect(/přednostně, před firmami převzatými z veřejných registrů/.test(flat(await page.getByTestId("vop-prednost").innerText().catch(() => ""))), "v obchodních podmínkách chybí přednost zveřejněných profilů ve vyhledávání");
+    expect(/verze 1\.4/.test(await page.locator("article header").innerText()), "obchodní podmínky nemají novou verzi 1.4");
   }, page);
   await step("přidat firmu bez registrace: tlačítka vedou rovnou na formulář IČO + e-mail (bez hesla)", async () => {
     await checkPage(page, "/", errors);

@@ -119,6 +119,11 @@ export default function TermsPage() {
               a ověřená hodnocení zákazníků. Telefon a e-mail může uživatel na profilu skrýt a celý profil může kdykoli
               přestat zveřejňovat.
             </li>
+            <li data-testid="vop-prednost">
+              Firmy se zveřejněným profilem zobrazuje provozovatel ve výsledcích vyhledávání podle oboru a místa
+              <strong> přednostně, před firmami převzatými z veřejných registrů</strong> (např. ČSÚ/ARES). Pořadí mezi
+              zveřejněnými profily určuje provozovatel, zpravidla podle data zveřejnění; na konkrétní umístění nemá uživatel nárok.
+            </li>
             <li>
               Uživatel odpovídá za pravdivost a zákonnost obsahu profilu a za to, že má k fotografiím a logu potřebná práva
               (čl. 5 odst. 4). Provozovatel může profil skrýt, pokud porušuje právní předpisy, práva třetích osob nebo tyto
