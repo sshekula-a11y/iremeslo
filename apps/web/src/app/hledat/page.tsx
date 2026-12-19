@@ -7,7 +7,8 @@ import { DataLayerEvent } from "@/components/DataLayerEvent";
 import { catalogNode, categoryByPath } from "@/lib/catalog/server";
 import { catalogHref } from "@/lib/catalog";
 import { OKRESY } from "@/lib/directory";
-import { providerCount, resolvePlace } from "@/lib/places";
+import { providerCount, resolvePlace, searchProviders } from "@/lib/places";
+import { profileImageUrl } from "@/lib/profile";
 import { aresHref, registryNaceLabel, searchRegistry } from "@/lib/registry";
 import { mapyConfigured, mapyHref, searchMapy } from "@/lib/mapy";
 
@@ -42,8 +43,9 @@ export default async function SearchPage({ searchParams }: PageProps<"/hledat">)
   const breadcrumb = node && !("redirect" in node) ? node.breadcrumbs.map((b) => b.name).join(" › ") : cat?.name ?? "";
   const place = misto ? await resolvePlace(misto) : null;
   const region = place?.region ?? null;
-  const [count, registry, mapy] = await Promise.all([
+  const [count, providers, registry, mapy] = await Promise.all([
     cat ? providerCount(cat.id, region) : Promise.resolve(0),
+    cat ? searchProviders(cat.id, region) : Promise.resolve([]),
     cat && place ? searchRegistry(cat.id, place) : Promise.resolve(null),
     cat && place?.city && mapyConfigured() ? searchMapy(cat.name, place.city) : Promise.resolve([]),
   ]);
@@ -91,6 +93,25 @@ export default async function SearchPage({ searchParams }: PageProps<"/hledat">)
                 ? <>Na obor „{cat.name}“ se specializuje {count} {firem(count)} s IČO ověřeným v ARES. Zadejte poptávku zdarma a bez registrace – pošleme ji jim e-mailem a nabídky porovnáte na jednom místě.</>
                 : <>Nevadí – zadejte poptávku zdarma a bez registrace. Zveřejníme ji a pošleme firmám z oboru „{cat.name}“, jakmile se zaregistrují. Nic neplatíte a k ničemu se nezavazujete.</>}
             </p>
+            {providers.length > 0 && (
+              <ul className="mt-4 divide-y divide-line border-y border-line" data-testid="hledat-profily">
+                {providers.map((f) => (
+                  <li key={f.ico} className="py-3" data-testid="hledat-profil">
+                    <Link href={`/firma/${f.ico}`} className="group flex items-start gap-3">
+                      {f.logo
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={profileImageUrl(f.logo)} alt="" className="size-12 shrink-0 rounded-lg bg-white object-contain p-0.5 ring-1 ring-line" />
+                        : <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-lg bg-paper font-display text-[18px] font-extrabold text-ink ring-1 ring-line">{f.name.slice(0, 1)}</span>}
+                      <span className="min-w-0">
+                        <span className="font-semibold text-ink group-hover:text-accent-ink group-hover:underline">{f.name}</span>
+                        <span className="ml-2 whitespace-nowrap rounded-full bg-ok-soft px-2 py-0.5 text-[12px] font-semibold text-ok">✓ ověřená</span>
+                        <span className="line-clamp-2 block text-[13px] text-muted">{[f.city, f.about].filter(Boolean).join(" · ")}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
             {misto && !region && (
               <p className="mt-2 text-[14px] text-muted" data-testid="hledat-misto-nezname">Obec „{misto}“ jsme nepoznali – kraj vyberete ve formuláři poptávky.</p>
             )}

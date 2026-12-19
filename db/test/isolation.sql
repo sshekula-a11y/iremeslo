@@ -2640,5 +2640,33 @@ delete from app.error_log where source in ('email', 'adresar');
 select t_eq((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and p.proname = 'is_listina'
   and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')), 1, '113: pomocné funkce mají pevnou search_path');
 
+-- ---------- hledání ukáže zveřejněné profily ověřených firem (114) ----------
+reset role;
+delete from provider_categories where company_id = :'company_a';
+insert into provider_categories (company_id, category_id) values (:'company_a', :'cat_dsg');
+update inquiry_alert_settings set regions = '{praha}' where company_id = :'company_a';
+update app.company_profiles set published = true, about = 'Malujeme byty v Praze.' where company_id = :'company_a';
+select set_config('app.ares', 'on', false) \g /dev/null
+update companies set ico_verified_at = coalesce(ico_verified_at, now()) where id = :'company_a';
+select set_config('app.ares', 'off', false) \g /dev/null
+set role anon;
+select t_eq(jsonb_array_length(public.search_providers(:'cat_dsg', 'praha')), 1, '114: hledání vypíše firmu se zveřejněným profilem');
+select t_text((public.search_providers(:'cat_dsg', 'praha')->0->>'ico'), '25020137', '114: s IČO pro odkaz na profil');
+select t_text((public.search_providers(:'cat_dsg', 'praha')->0->>'about'), 'Malujeme byty v Praze.', '114: s krátkým popisem');
+select t_eq(jsonb_array_length(public.search_providers(:'cat_auto', 'praha')), 1, '114: specialista i u nadřazeného oboru');
+select t_eq(jsonb_array_length(public.search_providers(:'cat_dsg', 'jihomoravsky')), 0, '114: mimo oblast působení se nevypíše');
+select t_eq(jsonb_array_length(public.search_providers(:'cat_dsg', null)), 1, '114: bez kraje (místo nepoznané) se vypíše');
+reset role;
+update app.company_profiles set published = false where company_id = :'company_a';
+set role anon;
+select t_eq(jsonb_array_length(public.search_providers(:'cat_dsg', 'praha')), 0, '114: nezveřejněný profil se nevypíše (zůstane jen v počtu)');
+select t_eq(public.search_provider_count(:'cat_dsg', 'praha'), 1, '114: počet ověřených firem se nemění');
+reset role;
+update app.company_profiles set published = true where company_id = :'company_a';
+update auth.users set banned_until = now() + interval '1 day' where id = '00000000-0000-0000-0000-00000000000a';
+select t_eq(jsonb_array_length(public.search_providers(:'cat_dsg', 'praha')), 0, '114: profil zablokovaného majitele se nevypíše');
+update auth.users set banned_until = null where id = '00000000-0000-0000-0000-00000000000a';
+delete from provider_categories where company_id = :'company_a';
+
 \echo
 \echo 'VŠECHNY DATABÁZOVÉ TESTY PROŠLY'

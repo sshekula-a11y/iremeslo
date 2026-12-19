@@ -31,3 +31,13 @@ export async function providerCount(categoryId: string, region: string | null): 
   const { data } = await anon().rpc("search_provider_count", { p_category: categoryId, p_region: region });
   return typeof data === "number" ? data : 0;
 }
+
+/** Ověřená firma na iRemeslo se zveřejněným profilem (výsledek hledání). */
+export interface ProviderHit { ico: string; name: string; city: string | null; logo: string | null; about: string }
+
+/** Firmy registrované na iRemeslo se zveřejněným profilem pro obor v kraji – ve výsledcích mají přednost před registrem. */
+export async function searchProviders(categoryId: string, region: string | null, limit = 20): Promise<ProviderHit[]> {
+  const { data, error } = await anon().rpc("search_providers", { p_category: categoryId, p_region: region, p_limit: limit });
+  if (error || !Array.isArray(data)) return [];
+  return data as ProviderHit[];
+}

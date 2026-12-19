@@ -995,6 +995,11 @@ async function testy() {
       const ld = await p2.page.locator("script[type='application/ld+json']").allInnerTexts();
       expect(ld.some((t) => t.includes("HomeAndConstructionBusiness") && t.includes("00000019")), "veřejný profil: chybí strukturovaná data firmy");
       await p2.page.waitForTimeout(1500);  // zápis zobrazení (profile_event) z prohlížeče
+      // hledání (114): ověřená firma se zveřejněným profilem je ve výsledcích nahoře, před firmami z registru
+      await p2.page.goto(base + "/hledat?sluzba=remeslne-prace/maliri-naterace/malovani-interieru&misto=Brno", { waitUntil: "domcontentloaded" });
+      const hit = p2.page.locator("[data-testid=hledat-profil] a[href='/firma/00000019']");
+      expect(await hit.count() === 1, "hledání: zveřejněný profil zkušební firmy chybí ve výsledcích");
+      expect((await hit.innerText()).includes(COMPANY), "hledání: u profilu chybí název firmy");
     } finally { await p2.page.context().close(); }
     await page.reload({ waitUntil: "networkidle" });
     const after = Number((await page.getByTestId("profil-stat-30-zobrazeni").innerText()).replace(/\D/g, ""));
