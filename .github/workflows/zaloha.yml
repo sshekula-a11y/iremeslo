@@ -1,0 +1,96 @@
+# Noční záloha databáze iŘemeslo (Supabase Postgres 17).
+#
+# Výsledek: šifrovaný soubor zaloha-RRRR-MM-DD.dump.gpg jako artefakt běhu (drží se 30 dní).
+# Repozitář je veřejný – proto se záloha VŽDY šifruje (AES256) a nešifrovaný soubor se nikam nenahrává.
+#
+# Potřebné tajné údaje (GitHub → Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL    – připojovací řetězec „Session pooler“ ze Supabase (Connect), včetně hesla
+#   BACKUP_PASSPHRASE  – heslo k šifrování záloh; uložit i do správce hesel, bez něj zálohu nelze otevřít
+#
+# Obnova (lokálně):
+#   gpg --decrypt zaloha-RRRR-MM-DD.dump.gpg > zaloha.dump
+#   pg_restore --list zaloha.dump | head          # kontrola obsahu
+#   pg_restore --no-owner --dbname "<cílová databáze>" zaloha.dump
+name: Záloha databáze
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # každou noc 02:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zaloha
+  cancel-in-progress: false
+
+jobs:
+  zaloha:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Kontrola nastavení
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Chybí tajný údaj SUPABASE_DB_URL nebo BACKUP_PASSPHRASE (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Instalace pg_dump 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Výpis databáze
+        run: |
+          set -euo pipefail
+          umask 077
+          SOUBOR="zaloha-$(date -u +%F).dump"
+          echo "SOUBOR=$SOUBOR" >> "$GITHUB_ENV"
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" \
+            --format=custom --compress=9 --no-password \
+            --schema=public --schema=app --schema=auth --schema=storage \
+            --schema=cron --schema=supabase_migrations \
+            --exclude-table-data=cron.job_run_details \
+            --file="$SOUBOR"
+
+      - name: Kontrola výpisu
+        run: |
+          set -euo pipefail
+          VELIKOST=$(stat -c %s "$SOUBOR")
+          POLOZEK=$(/usr/lib/postgresql/17/bin/pg_restore --list "$SOUBOR" | grep -c "TABLE DATA" || true)
+          echo "Velikost: $VELIKOST B, tabulek s daty: $POLOZEK"
+          if [ "$VELIKOST" -lt 100000 ] || [ "$POLOZEK" -lt 50 ]; then
+            echo "::error::Záloha je podezřele malá ($VELIKOST B, $POLOZEK tabulek) – zkontrolujte připojení a oprávnění."
+            exit 1
+          fi
+          for t in "public.companies" "auth.users"; do
+            /usr/lib/postgresql/17/bin/pg_restore --list "$SOUBOR" | grep -q "TABLE DATA ${t%%.*} ${t#*.} " \
+              || { echo "::error::V záloze chybí data tabulky $t"; exit 1; }
+          done
+
+      - name: Šifrování
+        run: |
+          set -euo pipefail
+          umask 077
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output "$SOUBOR.gpg" "$SOUBOR" <<< "$BACKUP_PASSPHRASE"
+          shred -u "$SOUBOR"
+          sha256sum "$SOUBOR.gpg"
+
+      - name: Uložení šifrované zálohy
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.SOUBOR }}.gpg
+          path: ${{ env.SOUBOR }}.gpg
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0

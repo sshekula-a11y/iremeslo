@@ -104,6 +104,15 @@ async function verejne() {
       expect(cfg.crons?.some((c) => c.path === "/api/zdravi"), `${f}: chybí denní plánovač /api/zdravi`);
     }
   });
+  await step("noční záloha databáze: GitHub Actions, pg_dump 17, šifrováno AES256, nešifrovaný soubor se nenahrává", async () => {
+    const wf = readFileSync(new URL("../.github/workflows/zaloha.yml", import.meta.url), "utf8");
+    expect(/schedule:\s*\n\s*- cron:/.test(wf) && /workflow_dispatch/.test(wf), "záloha nemá noční plán nebo ruční spuštění");
+    expect(/postgresql-client-17/.test(wf) && /pg_dump "\$SUPABASE_DB_URL"/.test(wf), "záloha nepoužívá pg_dump 17 se SUPABASE_DB_URL z tajných údajů");
+    expect(/--symmetric --cipher-algo AES256/.test(wf) && /shred -u "\$SOUBOR"/.test(wf), "záloha se nešifruje nebo nešifrovaný soubor zůstává");
+    expect(/path: \$\{\{ env\.SOUBOR \}\}\.gpg/.test(wf) && !/path: \$\{\{ env\.SOUBOR \}\}\s*$/m.test(wf), "nahrává se jiný než šifrovaný soubor");
+    expect(/secrets\.BACKUP_PASSPHRASE/.test(wf) && !/echo[^\n]*\$(SUPABASE_DB_URL|BACKUP_PASSPHRASE)[^\n]*>>/.test(wf), "heslo zálohy není z tajných údajů nebo se vypisuje");
+    for (const s of ["public", "app", "auth", "storage"]) expect(wf.includes(`--schema=${s}`), `záloha nezahrnuje schéma ${s}`);
+  });
   await step("adresář: skrytí firmy (námitka) přijímá jen platné IČO a běží s limitem proti hromadnému zneužití (113)", async () => {
     const { data, error } = await anonClient().rpc("hide_directory_firm", { p_ico: "abc" });
     expect(!error && data === false, `neplatné IČO: ${error?.message ?? data}`);
