@@ -801,7 +801,7 @@ select 'open', now(), 'uklid', 'Úklid po rekonstrukci ' || g, 'Úklid bytu po r
 from generate_series(1, 3) g;
 set role anon;
 select t_eq((select jsonb_array_length(list_inquiries() -> 'demo')), 0, 'od 5 skutečných poptávek ukázky zmizí');
-select t_eq((select count(*)::int from (select get_inquiry(:'demo1') g) x where g is not null), 0, '… i jejich detail');
+select t_eq((select count(*)::int from (select get_inquiry(:'demo1') g) x where g is not null), 1, '… detail ukázky zůstane dostupný odkazem (116)');
 reset role;
 select t_eq((select count(*)::int from app.inquiries where token_hash = 'realx1' and region is null), 1, 'bez PSČ zůstane kraj prázdný');
 select (submit_inquiry('{"budget_min":"10000","budget_max":"20000","category":"malovani","title":"Výmalba bytu 3+1","description":"Výmalba tří pokojů, kuchyně a chodby.","city":"Zlín","zip":"760 01","term":"flexible","contact_name":"Ivo","contact_phone":"777 123 456","contact_email":"ivo@example.cz"}'::jsonb) ->> 'id') as zin \gset

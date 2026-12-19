@@ -1109,6 +1109,9 @@ async function testy() {
     const slug = new URL(z.url()).pathname.split("/").pop();
     expect((await z.locator("h1").innerText()).startsWith(`Test e2e ${st.run}`), `název poptávky nezačíná velkým písmenem: ${await z.locator("h1").innerText()}`);
     expect(slug.startsWith(`test-e2e-${st.run}-vymalovani-bytu-brno-`), `adresa poptávky není z textu: ${slug}`);
+    // ukázka (is_demo) je dostupná odkazem i ve chvíli, kdy ji seznamy už skrývají (od 5 skutečných poptávek) – označená a bez indexace
+    expect(/Ukázka – nejde o skutečnou zakázku/.test(await z.locator("main").innerText()), "detail ukázkové poptávky není označený jako ukázka");
+    expect(/noindex/.test(await z.locator("meta[name=robots]").first().getAttribute("content") ?? ""), "ukázková poptávka nemá noindex");
     // stará adresa s ID (odkazy z e-mailů) trvale přesměruje na čitelnou, i s parametry
     const sb = await supabaseAs(st.email);
     const { data: inq } = await sb.rpc("get_inquiry_by_slug", { p_slug: slug });
