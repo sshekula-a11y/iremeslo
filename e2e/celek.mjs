@@ -162,6 +162,21 @@ async function verejne() {
     const regN = await reg.locator("[data-testid=registr-firma]").count();
     expect(regN >= 5 && regN <= 20, `firem z registru je ${regN}, čekáno 5–20`);
     expect(/Brno/.test(await reg.locator("[data-testid=registr-firma]").first().innerText()), "první firma z registru není z Brna");
+    // zveřejněné profily firem z iRemeslo (114) jsou ve výsledcích nahoře – stejně jako je vrací databáze
+    {
+      const { data: cat } = await anonClient().from("categories").select("id").eq("path", "cisteni-uklid/cisteni-fasad").single();
+      const { data: prof } = await anonClient().rpc("search_providers", { p_category: cat.id, p_region: "stredocesky", p_limit: 20 });
+      expect(Array.isArray(prof), "search_providers nevrací seznam");
+      await page.goto(base + "/hledat?sluzba=cisteni-uklid/cisteni-fasad&misto=Nymburk", { waitUntil: "domcontentloaded" });
+      const shown = await page.locator("[data-testid=hledat-profil] a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+      expect(shown.join() === prof.map((f) => `/firma/${f.ico}`).join(), `hledání: profily na stránce (${shown.join()}) ≠ z databáze (${prof.map((f) => f.ico).join()})`);
+      if (prof.length) expect(await page.locator("main [data-testid=hledat-profily]").evaluate((el) => {
+        const r = document.querySelector("[data-testid=hledat-registr]");
+        return !r || !!(el.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING);
+      }), "hledání: zveřejněné profily nejsou nad firmami z registru");
+      console.log(`  hledání: zveřejněných profilů ${prof.length}`);
+      await page.goto(base + "/hledat?sluzba=auto-moto/autoservisy&misto=Brno", { waitUntil: "domcontentloaded" });
+    }
     // motivace přidat firmu ručně: u seznamu z registru výzva „firmy přidané na iRemeslo jsou nahoře“ s odkazem na formulář
     expect(await reg.locator("[data-testid=hledat-prednost] a[href='/pridat-firmu']").count() === 1, "u firem z registru chybí výzva k přidání firmy (přednost ve výsledcích)");
     expect(/ares\.gov\.cz\/ekonomicke-subjekty\?ico=\d{8}/.test(await reg.locator("[data-testid=registr-firma] a[href*='ares.gov.cz']").first().getAttribute("href") ?? ""), "chybí odkaz IČO do ARES");
@@ -997,11 +1012,10 @@ async function testy() {
       const ld = await p2.page.locator("script[type='application/ld+json']").allInnerTexts();
       expect(ld.some((t) => t.includes("HomeAndConstructionBusiness") && t.includes("00000019")), "veřejný profil: chybí strukturovaná data firmy");
       await p2.page.waitForTimeout(1500);  // zápis zobrazení (profile_event) z prohlížeče
-      // hledání (114): ověřená firma se zveřejněným profilem je ve výsledcích nahoře, před firmami z registru
+      // hledání (114): zkušební firma se zveřejněným profilem se zákazníkům ve výsledcích NEukáže (jako v počtu firem);
+      // že se tam skutečné zveřejněné profily ukazují nahoře, hlídá fáze „verejne“ a test databáze
       await p2.page.goto(base + "/hledat?sluzba=remeslne-prace/maliri-naterace/malovani-interieru&misto=Brno", { waitUntil: "domcontentloaded" });
-      const hit = p2.page.locator("[data-testid=hledat-profil] a[href='/firma/00000019']");
-      expect(await hit.count() === 1, "hledání: zveřejněný profil zkušební firmy chybí ve výsledcích");
-      expect((await hit.innerText()).includes(COMPANY), "hledání: u profilu chybí název firmy");
+      expect(await p2.page.locator("[data-testid=hledat-profil] a[href='/firma/00000019']").count() === 0, "hledání: zkušební firma se ukazuje zákazníkům ve výsledcích");
     } finally { await p2.page.context().close(); }
     await page.reload({ waitUntil: "networkidle" });
     const after = Number((await page.getByTestId("profil-stat-30-zobrazeni").innerText()).replace(/\D/g, ""));
