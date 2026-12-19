@@ -113,6 +113,34 @@ async function verejne() {
     expect(/secrets\.BACKUP_PASSPHRASE/.test(wf) && !/echo[^\n]*\$(SUPABASE_DB_URL|BACKUP_PASSPHRASE)[^\n]*>>/.test(wf), "heslo zálohy není z tajných údajů nebo se vypisuje");
     for (const s of ["public", "app", "auth", "storage"]) expect(wf.includes(`--schema=${s}`), `záloha nezahrnuje schéma ${s}`);
   });
+  await step("veřejný profil firmy: velké logo, titulní fotka, rychlé údaje; fotky na čitelné adrese /firma/IČO/foto/N, zvětšení na stránce", async () => {
+    const { data: list } = await anonClient().rpc("company_profile_list");
+    const ico = (list ?? []).map((x) => x.ico).find((i) => i !== "00000019");
+    if (!ico) { console.log("    (žádný zveřejněný profil – přeskočeno)"); return; }
+    await checkPage(page, `/firma/${ico}`, errors);
+    expect(await page.getByTestId("profil-hlavicka").count() === 1 && await page.getByTestId("profil-udaje").count() === 1, "profil bez úvodní karty nebo rychlých údajů");
+    const logo = page.getByTestId("profil-logo");
+    if (await logo.count()) {
+      const box = await logo.boundingBox();
+      expect(box && box.width >= 120, `logo je malé (${box?.width}px)`);
+      const src = await logo.getAttribute("src");
+      expect(new RegExp(`^/firma/${ico}/logo`).test(src ?? ""), `logo není na čitelné adrese: ${src}`);
+      const r = await fetch(base + src);
+      expect(r.ok && /^image\//.test(r.headers.get("content-type") ?? "") && /^inline/.test(r.headers.get("content-disposition") ?? ""), `logo: HTTP ${r.status} ${r.headers.get("content-disposition")}`);
+    }
+    const fotky = page.getByTestId("profil-foto");
+    if (await fotky.count()) {
+      const href = await fotky.first().getAttribute("href");
+      expect(new RegExp(`^/firma/${ico}/foto/1`).test(href ?? ""), `fotka není na čitelné adrese: ${href}`);
+      const r = await fetch(base + href);
+      expect(r.ok && /^inline/.test(r.headers.get("content-disposition") ?? ""), `fotka se nabízí ke stažení nebo chybí: HTTP ${r.status}`);
+      await fotky.first().click();
+      await page.getByTestId("profil-lightbox-foto").waitFor({ timeout: 10000 });
+      expect(/[?&]foto=1/.test(page.url()), "zvětšená fotka nemá odkaz ?foto=1");
+      await page.keyboard.press("Escape");
+    }
+    expect((await fetch(base + `/firma/${ico}/foto/99`)).status === 404, "neexistující fotka nevrací 404");
+  }, page);
   await step("adresář: skrytí firmy (námitka) přijímá jen platné IČO a běží s limitem proti hromadnému zneužití (113)", async () => {
     const { data, error } = await anonClient().rpc("hide_directory_firm", { p_ico: "abc" });
     expect(!error && data === false, `neplatné IČO: ${error?.message ?? data}`);
@@ -1018,6 +1046,13 @@ async function testy() {
           .evaluate((img) => img.complete && img.naturalWidth > 0);
         expect(loaded, `veřejný profil: obrázek ${sel} se nenačetl`);
       }
+      // čitelné adresy obrázků na vlastní doméně a zvětšení fotky na stránce (ne stažení souboru)
+      expect(/^\/firma\/00000019\/logo\?v=/.test(await p2.page.getByTestId("profil-logo").getAttribute("src") ?? ""), "veřejný profil: logo není na adrese /firma/IČO/logo");
+      expect(/^\/firma\/00000019\/foto\/1\?v=/.test(await p2.page.getByTestId("profil-foto").first().getAttribute("href") ?? ""), "veřejný profil: fotka není na adrese /firma/IČO/foto/1");
+      await p2.page.getByTestId("profil-foto").first().click();
+      await p2.page.getByTestId("profil-lightbox-foto").waitFor({ timeout: 10000 });
+      expect(/[?&]foto=1/.test(p2.page.url()) && /^1 \/ 1$/.test(await p2.page.getByTestId("profil-lightbox-pocet").innerText()), "veřejný profil: fotka se nezvětšila na stránce");
+      await p2.page.keyboard.press("Escape");
       expect(await p2.page.getByTestId("profil-bez-referenci").count() === 1, "veřejný profil: chybí sekce referencí");
       const ld = await p2.page.locator("script[type='application/ld+json']").allInnerTexts();
       expect(ld.some((t) => t.includes("HomeAndConstructionBusiness") && t.includes("00000019")), "veřejný profil: chybí strukturovaná data firmy");

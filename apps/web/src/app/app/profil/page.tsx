@@ -111,7 +111,6 @@ export default async function ProfilePage({ searchParams }: PageProps<"/app/prof
       <section aria-labelledby="profil-nahled" className="space-y-3">
         <h2 id="profil-nahled" className="font-display text-[22px] font-extrabold">Náhled profilu</h2>
         <div className="rounded-2xl bg-paper p-3 ring-1 ring-line sm:p-4">
-          <h3 className="mb-3 font-display text-[24px] font-extrabold">{p.name}</h3>
           <CompanyProfileView p={p} preview />
         </div>
       </section>

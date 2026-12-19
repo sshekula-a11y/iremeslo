@@ -9,7 +9,7 @@ import { checkIcoForDirectory } from "@/lib/ico-check";
 import { getDirectoryFirm, naceLabel, nearbyFirms, okresByCode } from "@/lib/directory";
 import { SITE_URL } from "@/lib/site";
 import { hideFirm } from "./actions";
-import { getPublicProfile, profileImageUrl, webHref, type CompanyProfile } from "@/lib/profile";
+import { getPublicProfile, publicImagePath, webHref, type CompanyProfile } from "@/lib/profile";
 import { CompanyProfileView } from "@/components/CompanyProfileView";
 import { AddFirmCta } from "@/components/AddFirmCta";
 import { ProfileView } from "./ProfileTracker";
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/firma/[ico]">): P
       description: (profile.about ?? `${profile.name} (IČO ${profile.ico})${obory ? ` – ${obory}` : ""}${profile.city ? `, ${profile.city}` : ""}.`).slice(0, 155)
         + (profile.rating.count ? ` Hodnocení ${String(profile.rating.avg).replace(".", ",")}/5.` : ""),
       alternates: { canonical: `/firma/${profile.ico}` },
-      ...(profile.logo ? { openGraph: { images: [profileImageUrl(profile.logo)] } } : {}),
+      ...(profile.logo || profile.gallery[0] ? { openGraph: { images: [SITE_URL + publicImagePath(profile.ico, profile.gallery[0] ?? profile.logo, profile.gallery[0] ? 0 : undefined)] } } : {}),
     };
   }
   if (!f) return { title: "Firma nenalezena", robots: { index: false, follow: true } };
@@ -163,8 +163,8 @@ function ProfilePage({ p }: { p: CompanyProfile }) {
           identifier: { "@type": "PropertyValue", propertyID: "IČO", value: p.ico },
           ...(p.city ? { address: { "@type": "PostalAddress", addressLocality: p.city, addressCountry: "CZ" } } : {}),
           ...(p.about ? { description: p.about } : {}),
-          ...(p.logo ? { logo: profileImageUrl(p.logo) } : {}),
-          ...(p.gallery.length ? { image: p.gallery.map(profileImageUrl) } : {}),
+          ...(p.logo ? { logo: SITE_URL + publicImagePath(p.ico, p.logo) } : {}),
+          ...(p.gallery.length ? { image: p.gallery.map((g, i) => SITE_URL + publicImagePath(p.ico, g, i)) } : {}),
           ...(p.phone ? { telephone: p.phone } : {}),
           ...(web ? { sameAs: [web] } : {}),
           ...(p.rating.count && p.rating.avg ? { aggregateRating: { "@type": "AggregateRating", ratingValue: p.rating.avg, reviewCount: p.rating.count, bestRating: 5, worstRating: 1 } } : {}),
@@ -172,18 +172,11 @@ function ProfilePage({ p }: { p: CompanyProfile }) {
       />
       <ProfileView ico={p.ico} />
       <SiteHeader />
-      <header className="bg-ink text-white">
-        <div className="mx-auto max-w-3xl px-5 pb-8 pt-6 sm:pt-10">
-          <nav aria-label="Drobečková navigace" className="text-[13px] text-white/60">
-            <Link href="/obory" className="hover:text-white">Obory a řemeslníci</Link>
-          </nav>
-          <h1 className="mt-3 font-display text-[30px] font-extrabold leading-[1.1] tracking-tight sm:text-[40px]" data-testid="firma-nazev">{p.name}</h1>
-          <p className="num mt-2 text-[16px] text-white/80">
-            IČO {p.ico}{p.city ? ` · ${p.city}` : ""}{p.categories.length ? ` · ${p.categories.slice(0, 2).join(", ")}` : ""}
-          </p>
-        </div>
-      </header>
-      <div className="mx-auto max-w-3xl space-y-8 px-5 py-8">
+      <div className="mx-auto max-w-5xl space-y-6 px-4 pb-28 pt-5 sm:px-5 sm:pb-10">
+        <nav aria-label="Drobečková navigace" className="text-[13px] text-muted">
+          <Link href="/obory" className="hover:text-ink">Obory a řemeslníci</Link>
+          {p.categories[0] && <> › <span>{p.categories[0]}</span></>}
+        </nav>
         <CompanyProfileView p={p} />
         <p className="border-t border-line pt-6 text-[13px] text-muted">
           Profil spravuje firma sama. IČO je ověřené v ARES; DPH, insolvenci a živnosti si ověříte na <Link href={`/overit-ico?ico=${p.ico}`} prefetch={false} className="font-semibold text-accent-ink underline">stránce Ověřit IČO</Link>.

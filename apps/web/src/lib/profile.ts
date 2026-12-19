@@ -40,6 +40,15 @@ export function profileImageUrl(name: string): string {
   return `${SUPABASE_URL}/storage/v1/object/public/${PROFILE_BUCKET}/${name.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+/**
+ * Čitelná adresa obrázku zveřejněného profilu na vlastní doméně: /firma/IČO/logo, /firma/IČO/foto/2.
+ * ?v= podle názvu souboru – po výměně fotky se v mezipaměti nezobrazí stará.
+ */
+export function publicImagePath(ico: string, file: string, index?: number): string {
+  const v = (file.split("/").pop() ?? "").replace(/\.[a-z0-9]+$/i, "").replace(/^[a-z]+-/, "");
+  return `/firma/${ico}/${index === undefined ? "logo" : `foto/${index + 1}`}${v ? `?v=${encodeURIComponent(v)}` : ""}`;
+}
+
 /** Adresa webu firmy pro odkaz (doplní https://), null = neplatná. */
 export function webHref(web: string | null): string | null {
   const w = (web ?? "").trim();
