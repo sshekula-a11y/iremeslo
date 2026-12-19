@@ -52,10 +52,10 @@ export function CompanyProfileView({ p, preview = false }: { p: CompanyProfile; 
             {p.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={img(p.logo)} alt={`Logo ${p.name}`} data-testid="profil-logo"
-                className="size-28 shrink-0 rounded-2xl bg-white object-contain p-2 ring-1 ring-line sm:size-36" />
+                className="size-32 shrink-0 rounded-2xl bg-white object-contain p-2 ring-1 ring-line sm:size-40" />
             ) : (
               <span aria-hidden="true"
-                className="grid size-28 shrink-0 place-items-center rounded-2xl bg-accent font-display text-[52px] font-extrabold text-white sm:size-36 sm:text-[64px]">
+                className="grid size-32 shrink-0 place-items-center rounded-2xl bg-accent font-display text-[56px] font-extrabold text-white sm:size-40 sm:text-[72px]">
                 {p.name.trim().charAt(0).toUpperCase()}
               </span>
             )}

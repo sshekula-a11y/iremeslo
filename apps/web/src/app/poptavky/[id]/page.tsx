@@ -18,15 +18,24 @@ type ContactAccess = { email_verified: boolean; has_company: boolean; verified: 
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Poptávka podle čitelné adresy (poptavam-nahozeni-omitky-nymburk-60fefcc9), nebo podle staré adresy s ID. */
+/**
+ * Poptávka podle čitelné adresy (poptavam-nahozeni-omitky-nymburk-60fefcc9), nebo podle staré adresy s ID.
+ * Chyba spojení s databází se zkusí ještě jednou; trvalá chyba vyhodí výjimku (chybová stránka),
+ * ne 404 – jinak by existující poptávka vypadala jako smazaná.
+ */
 async function load(param: string): Promise<PublicInquiry | null> {
-  const supabase = await createClient();
-  if (UUID.test(param)) {
-    const { data } = await supabase.rpc("get_inquiry", { p_id: param });
-    return (data as PublicInquiry | null) ?? null;
+  const byId = UUID.test(param);
+  if (!byId && !/^[a-z0-9-]{1,100}$/.test(param)) return null;
+  const call = async () => {
+    const supabase = await createClient();
+    return byId ? supabase.rpc("get_inquiry", { p_id: param }) : supabase.rpc("get_inquiry_by_slug", { p_slug: param });
+  };
+  let { data, error } = await call();
+  if (error) {
+    await new Promise((r) => setTimeout(r, 800));
+    ({ data, error } = await call());
   }
-  if (!/^[a-z0-9-]{1,100}$/.test(param)) return null;
-  const { data } = await supabase.rpc("get_inquiry_by_slug", { p_slug: param });
+  if (error) throw new Error(`poptávka: ${error.message.slice(0, 200)}`);
   return (data as PublicInquiry | null) ?? null;
 }
 

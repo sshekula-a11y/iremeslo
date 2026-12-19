@@ -454,6 +454,8 @@ async function verejne() {
     // hledání podle názvu v rámci oboru i podle IČO
     await page.fill("[data-testid=adresar-filtr] input[name=q]", "elektro");
     await Promise.all([page.waitForURL(/q=elektro/, { timeout: 30000 }), page.click("[data-testid=adresar-filtr] button[type=submit]")]);
+    // seznam se po změně adresy ještě překresluje – počkat na výsledky hledání
+    await page.waitForFunction(() => { const li = [...document.querySelectorAll("[data-testid=adresar-seznam] li")]; return li.length > 0 && li.every((x) => /elektro/i.test(x.textContent ?? "")); }, null, { timeout: 30000 }).catch(() => {});
     const hits = await page.locator("[data-testid=adresar-seznam] li").allInnerTexts();
     expect(hits.length > 0 && hits.every((r) => /elektro/i.test(r)), `hledání názvu: ${hits.length} výsledků, ne všechny obsahují „elektro“`);
     const ico = (await page.locator("[data-testid=adresar-seznam] a").first().getAttribute("href")).split("/").pop();
